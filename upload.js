@@ -1,0 +1,199 @@
+"use strict";
+/* Baufoto: Upload-Warteschlange, Projektliste, Verbindungstest (klassisches Skript, gemeinsamer Scope mit den anderen Dateien) */
+/* ---------- Upload-Warteschlange ---------- */
+function rv(p){return (p.rev&&p.rev>1)?"_r"+p.rev:""}
+function jname(p){return p.base+((p.jrev&&p.jrev>1)?"_r"+p.jrev:"")+".jpg"}
+function metaOf(p){
+  return {
+    app:"Baufoto "+VERSION, project:p.project, location:p.loc, photo:jname(p),
+    annotated:p.annBlob?(p.base+"_bemasst"+rv(p)+".jpg"):null,
+    taken:new Date(p.time).toISOString(), comment:p.note||"", revision:p.rev||1,
+    loupes:(p.loupes||[]).map(function(l){return {source:[l.rx,l.ry,l.rw,l.rh],position:[l.px,l.py],zoom:l.sc}}),
+    dimensions:(p.dims||[]).map(function(d){
+      return {axis:[d.x1,d.y1,d.x2,d.y2], points:d.ts, segments:d.vals, total:chainTotal(d)};
+    })
+  };
+}
+function jobFile(p,k){
+  if(k==="jpg") return {name:jname(p),blob:p.blob};
+  if(k==="ann") return {name:p.base+"_bemasst"+rv(p)+".jpg",blob:p.annBlob};
+  return {name:p.base+rv(p)+".json",blob:new Blob([JSON.stringify(metaOf(p),null,2)],{type:"application/json"})};
+}
+function toB64(blob){
+  return new Promise(function(res){var r=new FileReader();r.onload=function(){res(String(r.result).split(",")[1]||"")};r.readAsDataURL(blob)});
+}
+function noteFile(n,i){return "Seite-"+pad(i+1,2)+((n.rev&&n.rev>1)?"_r"+n.rev:"")+".jpg"}
+function metaName(n){return "Verknuepfung"+((n.rev&&n.rev>1)?"_r"+n.rev:"")+".json"}
+function noteNames(n){var a=n.pages.map(function(_,i){return noteFile(n,i)}); a.push(metaName(n)); return a}
+function noteAllUp(n){return noteNames(n).every(function(x){return n.up[x]})}
+function projForFlow(name){return S.plist.indexOf(name)>=0?name:safeName(name)}
+function nextJob(){
+  var list=S.photos.slice().sort(function(a,b){return a.time-b.time});
+  for(var i=0;i<list.length;i++){
+    var p=list[i]; if(p.fail||p.deleted) continue;
+    var pend=pendingParts(p); if(pend.length) return {p:p,k:pend[0]};
+  }
+  var ns=S.notes.slice().sort(function(a,b){return a.time-b.time});
+  for(var j=0;j<ns.length;j++){
+    var n=ns[j]; if(n.fail||n.deleted||!n.ready) continue;
+    var nms=noteNames(n); for(var pg=0;pg<nms.length;pg++){ if(!n.up[nms[pg]]) return {n:n,i:pg,name:nms[pg]}; }
+  }
+  return null;
+}
+// Ergebnis: ok | dup | auth | bad | nofolder | retry | net
+function sendFile(cfg,payload){
+  var ctrl=new AbortController(), to=setTimeout(function(){ctrl.abort()},90000);
+  var body={key:cfg.key,project:payload.project,location:payload.location,filename:payload.filename,data:payload.data};
+  if(payload.area) body.area=payload.area;
+  return fetch(cfg.url,{
+    method:"POST", headers:{"Content-Type":"text/plain;charset=UTF-8"},   // einfache Anfrage: kein CORS-Vorabaufruf nötig
+    body:JSON.stringify(body),
+    mode:"cors", credentials:"omit", cache:"no-store", referrerPolicy:"no-referrer", signal:ctrl.signal
+  }).then(function(r){
+    clearTimeout(to);
+    if(r.status>=200&&r.status<300) return "ok";
+    if(r.status===409) return "dup";
+    if(r.status===401||r.status===403) return "auth";
+    if(r.status===400||r.status===413) return "bad";
+    if(r.status===404) return "nofolder";
+    return "retry";
+  },function(){clearTimeout(to);return "net"});
+}
+function schedulePump(){
+  clearTimeout(S.retryTimer);
+  S.retryTimer=setTimeout(pump,S.retryMs);
+  S.retryMs=Math.min(S.retryMs*2,300000);
+}
+function pump(){
+  if(S.pumping) return Promise.resolve();
+  var cfg=getCfg();
+  if(!cfg||!online()){renderStatus();return Promise.resolve()}
+  S.pumping=true; clearTimeout(S.retryTimer); wakeOn();
+  function step(){
+    var job=nextJob();
+    if(!job){S.current=null;return Promise.resolve("idle")}
+    var o=job.p||job.n;
+    S.current=o.id; renderStatus(); renderList(); renderNoteList();
+    var prep;
+    if(job.p){
+      var f=jobFile(job.p,job.k);
+      prep=toB64(f.blob).then(function(d){return {project:projForFlow(o.project),location:safeName(o.loc),filename:f.name,data:d,area:""}});
+    } else {
+      prep=noteBlob(job.n,job.i).then(toB64).then(function(d){return {project:projForFlow(o.project),location:job.n.folder,filename:job.name,data:d,area:NOTE_AREA}});
+    }
+    return prep.then(function(pl){return sendFile(cfg,pl)}).then(function(r){
+      function save(){return job.p?savePhoto(job.p):saveNote(job.n)}
+      function after(){renderStatus();renderList();renderNoteList();return step()}
+      if(r==="ok"||r==="dup"){
+        if(job.p) job.p.up[job.k]=true; else job.n.up[job.name]=true;
+        S.authFail=false; S.retryMs=15000;
+        return save().then(after);
+      }
+      if(r==="bad"){
+        o.fail={part:job.k||job.name,msg:"Der Flow hat die Datei abgelehnt (400). Prüfe Namen und Dateigröße."};
+        return save().then(after);
+      }
+      if(r==="nofolder"){
+        o.fail={part:job.k||job.name,msg:"Den Projektordner „"+o.project+"“ gibt es im Team nicht. Lege ihn in Teams an oder wähle ein vorhandenes Projekt."};
+        return save().then(after);
+      }
+      if(r==="auth"){S.authFail=true;return "auth"}
+      return r;   // net / retry
+    });
+  }
+  return step().then(function(r){
+    S.pumping=false; wakeOff(); S.current=null; renderStatus(); renderList(); renderNoteList();
+    if(r==="net"||r==="retry") schedulePump();
+  },function(){S.pumping=false; wakeOff();S.current=null;renderStatus();renderList();renderNoteList();schedulePump()});
+}
+
+/* ---------- Projektliste (aus den Teams-Ordnern) ---------- */
+function fetchList(url,key){
+  var ctrl=new AbortController(), to=setTimeout(function(){ctrl.abort()},30000);
+  return fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify({key:key,action:"list"}),
+    mode:"cors",credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",signal:ctrl.signal}).then(function(r){
+    clearTimeout(to);
+    if(r.status===401||r.status===403) throw new Error("Schlüssel abgelehnt (401).");
+    if(!r.ok) throw new Error("Der Flow antwortet mit Fehler "+r.status+".");
+    return r.json();
+  },function(){clearTimeout(to);throw new Error("Keine Antwort. Prüfe Netz, Adresse und die CORS-Kopfzeile.")}).then(function(j){
+    if(!j||!Array.isArray(j.projects)) throw new Error("Unerwartete Antwort des Flows.");
+    var out=[];
+    j.projects.forEach(function(n){ if(typeof n==="string"){n=n.trim(); if(n&&n.length<=120&&out.indexOf(n)<0&&n.toLowerCase()!=="forms") out.push(n)} });
+    if(out.length>3000) out=out.slice(0,3000);
+    out.sort(function(a,b){return a.localeCompare(b,"de",{numeric:true,sensitivity:"base"})});
+    return out;
+  });
+}
+function refreshList(manual){
+  var c=getCfg(); if(!c||!c.listUrl||!online()){ if(manual&&!$("projModal").hidden) $("projInfo").textContent=!c||!c.listUrl?"Keine Projektliste eingerichtet (Einstellungen).":"Offline. Es wird die zuletzt geladene Liste gezeigt."; return Promise.resolve(); }
+  return fetchList(c.listUrl,c.key).then(function(l){
+    S.plist=l; S.plistTime=Date.now(); store.set("bf_plist",l); store.set("bf_plist_t",S.plistTime);
+    if(!$("projModal").hidden) renderProjList();
+  },function(e){ if(!$("projModal").hidden) $("projInfo").textContent="Liste konnte nicht aktualisiert werden: "+e.message });
+}
+function renderProjList(){
+  var q=$("projSearch").value.trim().toLowerCase(), rows=[];
+  S.plist.forEach(function(n){rows.push({n:n,t:""})});
+  S.projects.forEach(function(n){ if(S.plist.indexOf(n)<0) rows.push({n:n,t:S.plist.length?"nicht im Team":"lokal"}) });
+  rows=rows.filter(function(r){return !q||r.n.toLowerCase().indexOf(q)>=0});
+  var total=rows.length; rows=rows.slice(0,150);
+  $("projList").innerHTML=rows.map(function(r){
+    return '<button type="button" role="option" aria-selected="'+(r.n===S.project)+'" data-p="'+esc(r.n)+'">'+esc(r.n)+(r.t?'<span class="tag">'+r.t+'</span>':'')+'</button>';
+  }).join("")||'<div class="empty" style="padding:14px">Keine Treffer.</div>';
+  var age=S.plistTime?" Stand "+new Date(S.plistTime).toLocaleString("de-DE")+".":"";
+  if(!$("projInfo").getAttribute("data-msg")) $("projInfo").textContent=(S.plist.length?S.plist.length+" Projekte aus Teams.":"Noch keine Projektliste geladen.")+age+(total>150?" Es werden 150 von "+total+" Treffern gezeigt, bitte weiter eingrenzen.":"");
+}
+function openProjModal(){
+  $("projSearch").value=""; $("projNewBox").hidden=true; $("projInfo").removeAttribute("data-msg");
+  $("projModal").hidden=false; renderProjList(); refreshList(true); $("projSearch").focus();
+}
+function pickProject(n){
+  S.project=n; store.set("bf_project",n); $("projModal").hidden=true; renderAll();
+}
+var pendingNew=null;
+function startNewProject(){
+  var v=$("projSearch").value.trim().slice(0,80);
+  if(!v){$("projInfo").setAttribute("data-msg","1");$("projInfo").textContent="Tippe oben den Namen des neuen Projekts ein und wähle dann „Neues Projekt …“.";return}
+  if(S.plist.indexOf(v)>=0||S.projects.indexOf(v)>=0){pickProject(v);return}
+  pendingNew=v;
+  $("projNewWarn").textContent=S.plist.length
+    ? "„"+v+"“ gibt es als Ordner im Team nicht. Der Name muss genau dem Projektordner im Teams-Kanal entsprechen, sonst passen die Fotos nicht zum Protokoll und der Upload wird abgelehnt. Lege den Ordner zuerst in Teams an."
+    : "Es ist keine Projektliste geladen. Der Name muss genau dem Projektordner im Teams-Kanal entsprechen.";
+  $("projNewBox").hidden=false;
+}
+$("projBtn").addEventListener("click",openProjModal);
+$("projClose").addEventListener("click",function(){$("projModal").hidden=true});
+$("projRefresh").addEventListener("click",function(){$("projInfo").removeAttribute("data-msg");refreshList(true)});
+$("projSearch").addEventListener("input",function(){$("projInfo").removeAttribute("data-msg");$("projNewBox").hidden=true;renderProjList()});
+$("projList").addEventListener("click",function(e){var b=e.target.closest("button");if(b)pickProject(b.getAttribute("data-p"))});
+$("projNew").addEventListener("click",startNewProject);
+$("projNewNo").addEventListener("click",function(){$("projNewBox").hidden=true});
+$("projNewYes").addEventListener("click",function(){
+  if(!pendingNew) return;
+  if(S.projects.indexOf(pendingNew)<0){S.projects.push(pendingNew);store.set("bf_projects",S.projects)}
+  var n=pendingNew; pendingNew=null; pickProject(n);
+});
+
+/* ---------- Verbindungstest ---------- */
+function showResult(cls,msg){ $("cfgResult").innerHTML='<div class="result '+cls+'">'+esc(msg)+'</div>'; }
+function testConnection(){
+  var url=$("cfgUrl").value.trim(), key=$("cfgKey").value;
+  if(!urlAllowed(url)){showResult("bad","Diese Adresse ist nicht erlaubt. Erwartet wird eine Power-Automate-Adresse (https://…powerplatform.com/… oder …logic.azure.com/…).");return}
+  if(!key){showResult("bad","Bitte einen Schlüssel eintragen.");return}
+  showResult("warn","Teste die Verbindung …");
+  // Ungültige Testdatei: bei richtigem Schlüssel antwortet der Flow mit 400, bei falschem mit 401. Es wird nichts gespeichert.
+  sendFile({url:url,key:key},{project:"_verbindungstest",location:"_test",filename:"test.txt",data:"AA=="}).then(function(r){
+    if(r==="bad"||r==="nofolder"){
+      showResult("ok","Verbindung steht, der Schlüssel wird akzeptiert.");
+      var lu=$("cfgListUrl").value.trim();
+      if(lu){ if(!urlAllowed(lu)){showResult("bad","Die Adresse der Projektliste ist nicht erlaubt.");return}
+        fetchList(lu,key).then(function(l){showResult("ok","Verbindung steht, der Schlüssel wird akzeptiert. Projektliste: "+l.length+" Projekte gefunden.")},function(e){showResult("bad","Foto-Flow in Ordnung, aber die Projektliste fehlt: "+e.message)}) }
+    }
+    else if(r==="auth") showResult("bad","Der Flow lehnt den Schlüssel ab (401). Prüfe den Schlüssel im Flow und hier.");
+    else if(r==="ok"||r==="dup") showResult("warn","Der Flow hat die ungültige Testdatei angenommen. Seine Prüfungen greifen nicht. Bitte den Flow nach der Anleitung kontrollieren.");
+    else if(r==="net") showResult("bad","Keine Antwort. Prüfe das Netz, die Adresse und ob der Flow die Antwort mit dem Header „Access-Control-Allow-Origin“ sendet.");
+    else showResult("bad","Der Flow antwortet mit einem Fehler. Prüfe, ob er eingeschaltet ist und die Lizenz stimmt.");
+  });
+}
+

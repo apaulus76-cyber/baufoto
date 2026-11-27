@@ -1,7 +1,7 @@
 {
   "name": "Baufoto",
   "short_name": "Baufoto",
-  "description": "Baustellenfotos mit Verortung, Kommentar und Maßen, Upload nach OneDrive",
+  "description": "Baustellenfotos mit Verortung, Kommentar und Maßen, Upload in den Teams-Projektordner",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

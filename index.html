@@ -22,6 +22,8 @@
     <div class="row">
       <button id="projBtn" type="button" class="projbtn" aria-label="Projekt wählen"></button>
       
+      <button id="notesBtn" type="button" aria-label="Besprechungsnotizen">Notizen</button>
+      <button id="protBtn" type="button" aria-label="Baustellenprotokoll">Protokoll</button>
       <button id="settingsBtn" type="button" aria-label="Einstellungen">Einstellungen</button>
     </div>
   </div>
@@ -49,8 +51,9 @@
   <div class="target" id="target"></div>
 
   <h2>Aufnahmen</h2>
+  <div class="row" style="margin-bottom:8px"><button class="small" id="remBtn" type="button">Frühere Fotos aus Teams</button></div>
   <div id="list"></div>
-  <p class="hint">Fotos werden zuerst auf diesem Gerät gespeichert und automatisch in den Projektordner im Team hochgeladen, sobald eine Verbindung besteht. Gelöschte Fotos verschwinden nur auf diesem Gerät, nicht im Team.</p>
+  <p class="hint">Fotos werden zuerst auf diesem Gerät gespeichert und automatisch in den Projektordner im Team hochgeladen, sobald eine Verbindung besteht. Gelöschte Fotos verschwinden nur auf diesem Gerät, nicht im Team. Zum Verschieben ein Foto gedrückt halten und auf die neue Stelle ziehen.</p>
 </main>
 
 <div class="bar">
@@ -77,6 +80,11 @@
       <button type="button" id="mRotL" style="flex:1" aria-label="90 Grad nach links drehen">↺ Links drehen</button>
       <button type="button" id="mRotR" style="flex:1" aria-label="90 Grad nach rechts drehen">↻ Rechts drehen</button>
     </div>
+    <div class="row" style="margin-bottom:12px">
+      <button type="button" id="mFwd" style="flex:1" aria-label="Foto in der Liste nach vorn schieben">← Nach vorn</button>
+      <button type="button" id="mBack" style="flex:1" aria-label="Foto in der Liste nach hinten schieben">Nach hinten →</button>
+    </div>
+    <div class="mnotes" id="mNotes"></div>
     <label for="mLoc">Verortung</label>
     <select id="mLoc" style="width:100%;margin-bottom:12px"></select>
     <label for="mNote">Kommentar</label>
@@ -120,6 +128,7 @@
     <button id="toolChain" class="tool" type="button" aria-pressed="false">Kettenmaß</button>
     <button id="toolEdit" class="tool" type="button" aria-pressed="false">Bearbeiten</button>
     <button id="toolPan" class="tool" type="button" aria-pressed="false">Hand</button>
+    <button id="toolLoupe" class="tool" type="button" aria-pressed="false">Lupe</button>
     <button id="zoomOut" type="button" aria-label="Verkleinern">−</button>
     <span class="zoomlbl" id="zoomLbl">100 %</span>
     <button id="zoomIn" type="button" aria-label="Vergrößern">+</button>
@@ -146,7 +155,12 @@
           <option value="1">Fein</option><option value="1.5">Mittel</option><option value="2.2">Groß</option>
         </select>
       </label>
-      <button id="edDel" type="button" disabled>Löschen</button>
+      <button id="edDel" type="button" disabled>Maß löschen</button>
+      <button id="edDelPt" type="button" disabled>Messpunkt löschen</button>
+      <label>Lupe
+        <select id="edLoupeScale" aria-label="Vergrößerung der Lupe" disabled><option value="2">×2</option><option value="3">×3</option><option value="4">×4</option><option value="6">×6</option></select>
+      </label>
+      <button id="edDelLoupe" type="button" disabled>Lupe löschen</button>
     </div>
     <div class="edinfo" id="edInfo"></div>
     <label class="snap"><input type="checkbox" id="edSnap" checked> Waagerecht und senkrecht einrasten</label>
@@ -162,6 +176,101 @@
     <button class="small" id="liveDone" type="button">Fertig</button>
     <button class="shutter" id="shutter" type="button" aria-label="Foto aufnehmen"></button>
     <span id="liveCount" style="min-width:90px;text-align:right;font-size:14px"></span>
+  </div>
+</div>
+
+<!-- Baustellenprotokoll -->
+<div class="modal" id="protModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Baustellenprotokoll">
+    <h2 style="margin-top:0">Baustellenprotokoll</h2>
+    <div class="help">Projekt „<span id="protProj"></span>“. Notizen in Copilot zu JSON machen lassen, die Antwort hier einfügen.</div>
+    <div class="row" style="margin:8px 0"><button class="small" id="protPrompt" type="button">Copilot-Anweisung kopieren</button><button class="small" id="protPaste" type="button">Aus Zwischenablage einfügen</button></div>
+    <textarea id="protJson" rows="7" style="width:100%" placeholder="JSON von Copilot hier einfügen" spellcheck="false"></textarea>
+    <div class="field" style="margin-top:8px"><label for="protNr">Protokoll-Nr. (wird aus Teams ermittelt)</label><input id="protNr" inputmode="numeric" maxlength="4" style="width:90px"></div>
+    <div class="help">Fotos für die Fotodokumentation (Reihenfolge = Abb. 1, 2, …):</div>
+    <div class="photos" id="protPhotos"></div>
+    <div class="result" id="protMsg" hidden></div>
+    <div class="help" id="protInfo"></div>
+    <div class="acts">
+      <button type="button" id="protCheck">Prüfen</button>
+      <button type="button" id="protDl" disabled>Word-Datei laden</button>
+      <button type="button" id="protUp" class="primary" disabled>In Teams ablegen</button>
+      <button type="button" id="protClose">Schließen</button>
+    </div>
+  </div>
+</div>
+
+<!-- Frühere Fotos aus Teams -->
+<div class="modal" id="remModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Frühere Fotos aus Teams">
+    <h2 style="margin-top:0">Frühere Fotos aus Teams</h2>
+    <div class="field"><label for="remLoc">Ort im Projekt „<span id="remProj"></span>“</label><select id="remLoc" style="width:100%"></select></div>
+    <div class="help" id="remInfo"></div>
+    <div class="photos" id="remGrid"></div>
+    <div class="acts">
+      <button type="button" id="remAll">Alle für Offline laden</button>
+      <button type="button" id="remClose" class="primary">Schließen</button>
+    </div>
+  </div>
+</div>
+<div class="modal" id="remView" hidden style="z-index:50">
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Foto aus Teams">
+    <img id="remImg" alt="">
+    <div class="meta" id="remMeta"></div>
+    <div class="acts"><button type="button" id="remViewClose" class="primary" style="flex:1">Schließen</button></div>
+  </div>
+</div>
+
+<!-- Notizen: Liste -->
+<div class="editor" id="notes" hidden>
+  <div class="edtop">
+    <button id="notesClose" type="button">Schließen</button>
+    <strong id="notesTitle" style="flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></strong>
+    <button id="noteNew" type="button" class="primary">+ Neue Notiz</button>
+  </div>
+  <div class="nlist" id="noteList"></div>
+</div>
+
+<!-- Notizen: Editor -->
+<div class="editor" id="noteEd" hidden>
+  <div class="edtop">
+    <button id="ntBack" type="button">Zurück</button>
+    <input type="text" id="ntTitle" maxlength="60" placeholder="Titel der Notiz" aria-label="Titel der Notiz" autocomplete="off" style="flex:1;min-height:42px">
+    <button id="ntDone" type="button" class="primary">Fertig</button>
+  </div>
+  <div class="edtools" role="group" aria-label="Werkzeug">
+    <button id="ntPen" class="tool" type="button" aria-pressed="true">Stift</button>
+    <button id="ntHl" class="tool" type="button" aria-pressed="false">Marker</button>
+    <button id="ntEr" class="tool" type="button" aria-pressed="false">Radierer</button>
+    <span id="ntCols" class="cols" role="group" aria-label="Farbe"></span>
+    <select id="ntW" aria-label="Strichstärke"><option value="0">Fein</option><option value="1" selected>Mittel</option><option value="2">Dick</option></select>
+    <button id="ntUndo" type="button" aria-label="Rückgängig">↶</button>
+    <button id="ntRedo" type="button" aria-label="Wiederholen">↷</button>
+    <button id="ntZoomOut" type="button" aria-label="Verkleinern">−</button>
+    <span class="zoomlbl" id="ntZoomLbl">100 %</span>
+    <button id="ntZoomIn" type="button" aria-label="Vergrößern">+</button>
+  </div>
+  <div class="edstage" id="ntStage"><canvas id="ntCv" aria-label="Notizseite"></canvas></div>
+  <div class="edbot">
+    <div class="row">
+      <button id="ntPrev" class="step" type="button" aria-label="Vorherige Seite">‹</button>
+      <span id="ntPg" style="flex:1;text-align:center;font-weight:600"></span>
+      <button id="ntNext" class="step" type="button" aria-label="Nächste Seite">›</button>
+      <button id="ntAdd" type="button">+ Seite</button>
+      <button id="ntDelPg" type="button" class="danger">Seite löschen</button>
+    </div>
+    <div class="row opts">
+      <label>Papier
+        <select id="ntPaper" aria-label="Papier"><option value="blank">Blanko</option><option value="lined">Liniert</option><option value="grid">Kariert</option></select>
+      </label>
+      <label>Ort
+        <select id="ntLoc" aria-label="Ort der Notiz"></select>
+      </label>
+      <label class="snap"><input type="checkbox" id="ntFinger"> Auch mit dem Finger zeichnen</label>
+      <button id="ntDel" type="button" class="danger">Notiz löschen</button>
+    </div>
+    <div class="row" style="font-size:13px;color:var(--muted)"><span id="ntPhotoLbl"></span><button id="ntUnlink" type="button" class="small" hidden>Foto lösen</button></div>
+    <div class="edinfo" id="ntInfo"></div>
   </div>
 </div>
 
@@ -189,7 +298,7 @@
       <button id="cfgTest" type="button">Verbindung testen</button>
       <button id="cfgSave" type="button" class="primary">Speichern</button>
     </div>
-    <h2 class="sec">Bericht und Sicherung</h2>
+    <h2 class="sec">Bericht, Sicherung und Löschen</h2>
     <div class="field">
       <label for="expLoc">Projekt „<span id="expProj"></span>“, Umfang</label>
       <select id="expLoc" style="width:100%"></select>
@@ -199,17 +308,30 @@
       <button id="zipBtn" type="button">Sicherung (ZIP)</button>
     </div>
     <div id="expResult"></div>
+    <div class="acts"><button id="wipeBtn" type="button" class="danger" style="flex:1">Fotos dieses Umfangs vom Gerät löschen …</button></div>
+    <div id="wipeResult"></div>
+    <p class="help">Zum Aufräumen nach einem Test oder wenn etwas schiefgelaufen ist. Der Umfang oben (alle Orte oder ein Ort) gilt auch hier, und es wird nachgefragt. Fotos, die schon im Teams-Ordner liegen, bleiben dort.</p>
     <p class="help">Der PDF-Bericht zeigt je Foto Ort, Zeit, Kommentar und Maße (mit eingezeichneten Maßen, falls vorhanden). Die ZIP-Sicherung enthält Originalfotos, bemaßte Fotos und Metadaten des gewählten Projekts, sortiert nach Ort. Beides entsteht nur auf diesem Gerät.</p>
     <h2 class="sec">Speicher</h2>
     <p class="help" id="storInfo"></p>
     <div class="acts"><button id="cleanBtn" type="button" class="danger" style="flex:1">Hochgeladene Fotos vom Gerät löschen</button></div>
+    <div class="acts"><button id="remClear" type="button" style="flex:1">Gemerkte Teams-Vorschauen vom Gerät löschen</button></div>
     <div id="cleanResult"></div>
     <p class="help">Gelöscht werden nur Fotos, die vollständig im Teams-Ordner angekommen sind. Wartende und fehlerhafte Fotos bleiben. Prüfe vorher im Teams-Ordner, ob alles da ist.</p>
+    <p class="help" id="verInfo"></p>
     <div class="acts"><button id="cfgClose" type="button" style="flex:1">Schließen</button></div>
   </div>
 </div>
 
 <div class="toast" id="toast" hidden role="status"></div>
-<script src="app.js"></script>
+<script src="core.js"></script>
+<script src="photos.js"></script>
+<script src="upload.js"></script>
+<script src="dims.js"></script>
+<script src="export.js"></script>
+<script src="notes.js"></script>
+<script src="remote.js"></script>
+<script src="protokoll.js"></script>
+<script src="main.js"></script>
 </body>
 </html>

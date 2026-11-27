@@ -1,6 +1,6 @@
 // Baufoto Service Worker: App-Dateien offline verfügbar machen. Anfragen an andere Server (Flow) werden nie angefasst.
-var CACHE = "baufoto-v2";
-var FILES = ["./","index.html","style.css","app.js","manifest.webmanifest","icon-192.png","icon-512.png"];
+var CACHE = "baufoto-v6";
+var FILES = ["./","index.html","style.css","core.js","photos.js","upload.js","dims.js","export.js","notes.js","remote.js","protokoll.js","main.js","manifest.webmanifest","icon-192.png","icon-512.png"];
 self.addEventListener("install",function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(FILES)}).then(function(){return self.skipWaiting()}));
 });

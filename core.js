@@ -1,0 +1,122 @@
+"use strict";
+/* Baufoto: Grundlagen: Hilfen, Zustand, Datenbank, Konfiguration (klassisches Skript, gemeinsamer Scope mit den anderen Dateien) */
+var VERSION = "1.4";
+var DEFAULT_LOCS = ["Behandlung 1","Behandlung 2","Behandlung 3","Behandlung 4","Behandlung 5","Aufzug","Parksituation","Hygiene","Technik","Labor","Flur","Treppenhaus"];
+var NOTE_AREA = "03 Notizen";
+var MAX_SIDE = 2400;                 // längste Bildkante gespeichert und hochgeladen
+var $ = function(id){return document.getElementById(id)};
+
+/* ---------- Hilfen ---------- */
+var store = {
+  get:function(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
+  set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},
+  del:function(k){try{localStorage.removeItem(k)}catch(e){}}
+};
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function pad(n,l){n=String(n);while(n.length<(l||2))n="0"+n;return n}
+function stamp(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"_"+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds())}
+// Ordner- und Dateinamen: verbotene Zeichen ersetzen (der Flow lehnt sie ab)
+function safeName(s,max){
+  s = String(s==null?"":s).replace(/[\/\\:*?"<>|#%\u0000-\u001f]/g,"-").replace(/\.{2,}/g,".").replace(/^[.\s]+/,"").trim();
+  if(s.length>(max||80)) s = s.slice(0,max||80).trim();
+  return s || "Ohne Name";
+}
+var toastTimer=null;
+function toast(msg){
+  var t=$("toast"); t.textContent=msg; t.hidden=false;
+  clearTimeout(toastTimer); toastTimer=setTimeout(function(){t.hidden=true},4500);
+}
+
+/* ---------- Zustand ---------- */
+var S = {
+  projects: store.get("bf_projects",[]),
+  project: store.get("bf_project",null),
+  plist: store.get("bf_plist",[]),
+  plistTime: store.get("bf_plist_t",0),
+  custom: store.get("bf_custom",[]),
+  loc: store.get("bf_loc",DEFAULT_LOCS[0]),
+  photos: [],
+  notes: [],
+  persisted: null,
+  updateReady: false,
+  simOffline: false,
+  pumping: false,
+  current: null,
+  retryTimer: null,
+  retryMs: 15000,
+  authFail: false,
+  noDb: false
+};
+function allLocs(){return DEFAULT_LOCS.concat(S.custom)}
+
+/* ---------- IndexedDB ---------- */
+var dbp=null;
+function openDB(){
+  if(dbp) return dbp;
+  dbp = new Promise(function(res,rej){
+    if(!window.indexedDB){rej(new Error("no idb"));return}
+    var r=indexedDB.open("baufoto",3);
+    r.onupgradeneeded=function(){
+      var d=r.result;
+      if(!d.objectStoreNames.contains("photos")) d.createObjectStore("photos",{keyPath:"id"});
+      if(!d.objectStoreNames.contains("notes")) d.createObjectStore("notes",{keyPath:"id"});
+      if(!d.objectStoreNames.contains("remote")) d.createObjectStore("remote",{keyPath:"id"});
+    };
+    r.onblocked=function(){toast("Bitte die App in anderen Fenstern oder Tabs schließen und neu öffnen.")};
+    r.onsuccess=function(){ r.result.onversionchange=function(){r.result.close()}; res(r.result)};
+    r.onerror=function(){rej(r.error)};
+  });
+  return dbp;
+}
+function dbAll(){return dbAllS("photos")}
+function dbAllS(store){
+  return openDB().then(function(db){return new Promise(function(res,rej){
+    var q=db.transaction(store).objectStore(store).getAll();
+    q.onsuccess=function(){res(q.result)}; q.onerror=function(){rej(q.error)};
+  })});
+}
+function dbWrite(fn){return dbWriteS("photos",fn)}
+function dbWriteS(store,fn){
+  if(S.noDb) return Promise.resolve();
+  return openDB().then(function(db){return new Promise(function(res,rej){
+    var t=db.transaction(store,"readwrite"); fn(t.objectStore(store));
+    t.oncomplete=function(){res()}; t.onerror=function(){rej(t.error)}; t.onabort=function(){rej(t.error)};
+  })});
+}
+function savePhoto(p){ if(p.deleted) return Promise.resolve(); return dbWrite(function(st){st.put(p)}).catch(function(){toast("Speichern auf dem Gerät ist fehlgeschlagen.")}); }
+function removePhoto(id){ return dbWrite(function(st){st.delete(id)}); }
+function saveNote(n){ if(n.deleted) return Promise.resolve(); return dbWriteS("notes",function(st){st.put(n)}).catch(function(){toast("Speichern der Notiz auf dem Gerät ist fehlgeschlagen.")}); }
+function removeNote(id){ return dbWriteS("notes",function(st){st.delete(id)}); }
+function seq(p){return p.ord!=null?p.ord:p.time}
+
+/* ---------- Konfiguration (Flow-URL und Schlüssel) ---------- */
+function getCfg(){
+  var url=store.get("bf_url",""), key=store.get("bf_key","");
+  return (url && key) ? {url:url,key:key,listUrl:store.get("bf_lurl","")} : null;
+}
+function urlAllowed(u){
+  try{
+    var x=new URL(u), h=x.hostname.toLowerCase();
+    if(x.protocol==="http:") return h==="localhost"||h==="127.0.0.1";
+    if(x.protocol!=="https:") return false;
+    return /\.powerplatform\.com$/.test(h)||/\.logic\.azure\.com$/.test(h)||/\.api\.flow\.microsoft\.com$/.test(h);
+  }catch(e){return false}
+}
+
+
+/* ---------- Datensicherheit: was liegt nur auf diesem Gerät? ---------- */
+function unsynced(){
+  var n=0, oldest=0;
+  S.photos.forEach(function(p){ if(photoState(p)!=="u"){ n++; if(!oldest||p.time<oldest) oldest=p.time; } });
+  S.notes.forEach(function(x){
+    if(x.deleted||noteEmpty(x)) return;
+    if(!x.ready||!noteAllUp(x)){ n++; if(!oldest||x.time<oldest) oldest=x.time; }
+  });
+  return {n:n,oldest:oldest};
+}
+var wake=null;
+function wakeOn(){
+  if(!navigator.wakeLock||wake) return;
+  navigator.wakeLock.request("screen").then(function(l){wake=l;l.addEventListener("release",function(){wake=null})}).catch(function(){});
+}
+function wakeOff(){ if(wake){ try{wake.release()}catch(e){} wake=null; } }
