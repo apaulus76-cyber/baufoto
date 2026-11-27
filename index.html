@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://*.powerplatform.com https://*.logic.azure.com https://*.api.flow.microsoft.com http://localhost:* http://127.0.0.1:*; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b6b5c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Baufoto">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<title>Baufoto</title>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Projekt</h1>
+    <div class="row">
+      <button id="projBtn" type="button" class="projbtn" aria-label="Projekt wählen"></button>
+      
+      <button id="settingsBtn" type="button" aria-label="Einstellungen">Einstellungen</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="status" aria-live="polite">
+    <div class="top">
+      <span class="pill on" id="netPill"><span class="dot"></span><span id="netText">Online</span></span>
+      <span class="row">
+        <button class="small" id="retryBtn" type="button" hidden>Erneut versuchen</button>
+        <button class="small" id="netToggle" type="button">Offline testen</button>
+      </span>
+    </div>
+    <div class="queue" id="queueText"></div>
+    <div id="alerts"></div>
+  </div>
+
+  <h2>Verortung</h2>
+  <div class="chips" id="chips"></div>
+  <div class="add row" id="newLocRow">
+    <input type="text" id="newLocName" placeholder="Eigene Verortung, z. B. Flur EG" aria-label="Eigene Verortung" maxlength="60" autocomplete="off">
+    <button class="primary" id="newLocOk" type="button">Hinzufügen</button>
+  </div>
+  <div class="target" id="target"></div>
+
+  <h2>Aufnahmen</h2>
+  <div id="list"></div>
+  <p class="hint">Fotos werden zuerst auf diesem Gerät gespeichert und automatisch in den Projektordner im Team hochgeladen, sobald eine Verbindung besteht. Gelöschte Fotos verschwinden nur auf diesem Gerät, nicht im Team.</p>
+</main>
+
+<div class="bar">
+  <div class="noteRow">
+    <input type="text" id="note" placeholder="Kommentar für die nächsten Fotos (optional)" aria-label="Kommentar vor der Aufnahme" maxlength="300" autocomplete="off">
+  </div>
+  <div class="in">
+    <label class="shoot" for="cam">Foto</label>
+    <button class="lib" id="liveBtn" type="button">Live-Kamera</button>
+    <label class="lib" for="lib">Mediathek</label>
+    <input type="file" id="cam" accept="image/*" capture="environment">
+    <input type="file" id="lib" accept="image/*" multiple>
+  </div>
+</div>
+
+<!-- Foto-Detail -->
+<div class="modal" id="modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Foto bearbeiten">
+    <img id="mImg" alt="">
+    <div class="meta" id="mMeta"></div>
+    <button type="button" class="primary" id="mDims" style="width:100%;margin-bottom:10px">Maße einzeichnen</button>
+    <div class="dimsum" id="mDimList"></div>
+    <div class="row" style="margin-bottom:12px">
+      <button type="button" id="mRotL" style="flex:1" aria-label="90 Grad nach links drehen">↺ Links drehen</button>
+      <button type="button" id="mRotR" style="flex:1" aria-label="90 Grad nach rechts drehen">↻ Rechts drehen</button>
+    </div>
+    <label for="mLoc">Verortung</label>
+    <select id="mLoc" style="width:100%;margin-bottom:12px"></select>
+    <label for="mNote">Kommentar</label>
+    <textarea id="mNote" placeholder="z. B. Riss in der Wand, Steckdose fehlt" maxlength="500"></textarea>
+    <div class="acts">
+      <button id="mDel" type="button" class="danger">Löschen</button>
+      <button id="mCancel" type="button">Abbrechen</button>
+      <button id="mSave" class="primary" type="button">Speichern</button>
+    </div>
+  </div>
+</div>
+
+<!-- Projekt wählen -->
+<div class="modal" id="projModal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Projekt wählen">
+    <h2 style="margin-top:0">Projekt wählen</h2>
+    <input type="search" id="projSearch" placeholder="Suchen …" aria-label="Projekt suchen" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;margin-bottom:8px">
+    <div class="help" id="projInfo"></div>
+    <div class="plist" id="projList" role="listbox"></div>
+    <div id="projNewBox" hidden>
+      <div class="result warn" id="projNewWarn"></div>
+      <div class="acts"><button type="button" id="projNewNo">Zurück</button><button type="button" id="projNewYes" class="primary">Trotzdem anlegen</button></div>
+    </div>
+    <div class="acts">
+      <button type="button" id="projNew">Neues Projekt …</button>
+      <button type="button" id="projRefresh">Liste aktualisieren</button>
+      <button type="button" id="projClose" class="primary">Schließen</button>
+    </div>
+  </div>
+</div>
+
+<!-- Maß-Editor -->
+<div class="editor" id="editor" hidden>
+  <div class="edtop">
+    <button id="edCancel" type="button">Abbrechen</button>
+    <button id="edUndo" type="button">Zurück</button>
+    <button id="edDone" class="primary" type="button">Fertig</button>
+  </div>
+  <div class="edtools" role="group" aria-label="Werkzeug">
+    <button id="toolSingle" class="tool" type="button" aria-pressed="true">Einzelmaß</button>
+    <button id="toolChain" class="tool" type="button" aria-pressed="false">Kettenmaß</button>
+    <button id="toolEdit" class="tool" type="button" aria-pressed="false">Bearbeiten</button>
+    <button id="toolPan" class="tool" type="button" aria-pressed="false">Hand</button>
+    <button id="zoomOut" type="button" aria-label="Verkleinern">−</button>
+    <span class="zoomlbl" id="zoomLbl">100 %</span>
+    <button id="zoomIn" type="button" aria-label="Vergrößern">+</button>
+    <button id="edNewChain" type="button" hidden>Neue Kette</button>
+  </div>
+  <div class="edstage" id="edStage"><canvas id="edCanvas" aria-label="Foto mit Maßlinien"></canvas></div>
+  <div class="edbot">
+    <div class="edhelp" id="edHelp"></div>
+    <div class="row">
+      <button id="segPrev" class="step" type="button" aria-label="Vorheriges Maß" disabled>‹</button>
+      <input type="text" id="edVal" inputmode="decimal" placeholder="Messwert eintragen" aria-label="Messwert" disabled autocomplete="off">
+      <select id="edUnit" aria-label="Einheit"><option>mm</option><option>cm</option><option>m</option></select>
+      <button id="segNext" class="step" type="button" aria-label="Nächstes Maß" disabled>›</button>
+    </div>
+    <div class="row opts">
+      <label>Farbe
+        <select id="edCol" aria-label="Farbe">
+          <option value="auto">Auto</option><option value="0">Weiß</option><option value="1">Schwarz</option>
+          <option value="2">Gelb</option><option value="3">Cyan</option><option value="4">Magenta</option><option value="5">Orange</option>
+        </select>
+      </label>
+      <label>Größe
+        <select id="edScale" aria-label="Linienstärke und Textgröße">
+          <option value="1">Fein</option><option value="1.5">Mittel</option><option value="2.2">Groß</option>
+        </select>
+      </label>
+      <button id="edDel" type="button" disabled>Löschen</button>
+    </div>
+    <div class="edinfo" id="edInfo"></div>
+    <label class="snap"><input type="checkbox" id="edSnap" checked> Waagerecht und senkrecht einrasten</label>
+  </div>
+</div>
+
+<!-- Live-Kamera -->
+<div class="live" id="live" hidden>
+  <video id="liveVideo" playsinline muted autoplay></video>
+  <div class="livetop" id="liveChips"></div>
+  <div class="flash" id="flash"></div>
+  <div class="livebot">
+    <button class="small" id="liveDone" type="button">Fertig</button>
+    <button class="shutter" id="shutter" type="button" aria-label="Foto aufnehmen"></button>
+    <span id="liveCount" style="min-width:90px;text-align:right;font-size:14px"></span>
+  </div>
+</div>
+
+<!-- Einstellungen -->
+<div class="modal" id="settings" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Einstellungen">
+    <h2 style="margin-top:0">Upload in den Teams-Projektordner</h2>
+    <div class="field">
+      <label for="cfgUrl">Adresse des Flows (HTTP-URL)</label>
+      <input type="url" id="cfgUrl" placeholder="https://…powerplatform.com/…" autocomplete="off" autocapitalize="off" spellcheck="false">
+    </div>
+    <div class="field">
+      <label for="cfgListUrl">Adresse der Projektliste (zweiter Flow, optional)</label>
+      <input type="url" id="cfgListUrl" placeholder="https://…powerplatform.com/…" autocomplete="off" autocapitalize="off" spellcheck="false">
+    </div>
+    <div class="field">
+      <label for="cfgKey">Schlüssel (gilt für beide Flows)</label>
+      <input type="password" id="cfgKey" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label class="snap" style="margin-top:8px"><input type="checkbox" id="cfgShow"> Schlüssel anzeigen</label>
+    </div>
+    <p class="help">Adresse und Schlüssel werden nur auf diesem Gerät gespeichert und nur an diese Adresse gesendet. Erlaubt sind Adressen von Power Automate (powerplatform.com, logic.azure.com).</p>
+    <div id="cfgResult"></div>
+    <div class="acts">
+      <button id="cfgClear" type="button" class="danger">Entfernen</button>
+      <button id="cfgTest" type="button">Verbindung testen</button>
+      <button id="cfgSave" type="button" class="primary">Speichern</button>
+    </div>
+    <h2 class="sec">Bericht und Sicherung</h2>
+    <div class="field">
+      <label for="expLoc">Projekt „<span id="expProj"></span>“, Umfang</label>
+      <select id="expLoc" style="width:100%"></select>
+    </div>
+    <div class="acts">
+      <button id="pdfBtn" type="button" class="primary">PDF-Bericht</button>
+      <button id="zipBtn" type="button">Sicherung (ZIP)</button>
+    </div>
+    <div id="expResult"></div>
+    <p class="help">Der PDF-Bericht zeigt je Foto Ort, Zeit, Kommentar und Maße (mit eingezeichneten Maßen, falls vorhanden). Die ZIP-Sicherung enthält Originalfotos, bemaßte Fotos und Metadaten des gewählten Projekts, sortiert nach Ort. Beides entsteht nur auf diesem Gerät.</p>
+    <h2 class="sec">Speicher</h2>
+    <p class="help" id="storInfo"></p>
+    <div class="acts"><button id="cleanBtn" type="button" class="danger" style="flex:1">Hochgeladene Fotos vom Gerät löschen</button></div>
+    <div id="cleanResult"></div>
+    <p class="help">Gelöscht werden nur Fotos, die vollständig im Teams-Ordner angekommen sind. Wartende und fehlerhafte Fotos bleiben. Prüfe vorher im Teams-Ordner, ob alles da ist.</p>
+    <div class="acts"><button id="cfgClose" type="button" style="flex:1">Schließen</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>
