@@ -142,12 +142,12 @@ function renderProjList(){
   S.plist.forEach(function(n){rows.push({n:n,t:""})});
   S.projects.forEach(function(n){ if(S.plist.indexOf(n)<0) rows.push({n:n,t:S.plist.length?"nicht im Team":"lokal"}) });
   rows=rows.filter(function(r){return !q||r.n.toLowerCase().indexOf(q)>=0});
-  var total=rows.length; rows=rows.slice(0,150);
+  var total=rows.length; rows=rows.slice(0,1000);
   $("projList").innerHTML=rows.map(function(r){
     return '<button type="button" role="option" aria-selected="'+(r.n===S.project)+'" data-p="'+esc(r.n)+'">'+esc(r.n)+(r.t?'<span class="tag">'+r.t+'</span>':'')+'</button>';
   }).join("")||'<div class="empty" style="padding:14px">Keine Treffer.</div>';
   var age=S.plistTime?" Stand "+new Date(S.plistTime).toLocaleString("de-DE")+".":"";
-  if(!$("projInfo").getAttribute("data-msg")) $("projInfo").textContent=(S.plist.length?S.plist.length+" Projekte aus Teams.":"Noch keine Projektliste geladen.")+age+(total>150?" Es werden 150 von "+total+" Treffern gezeigt, bitte weiter eingrenzen.":"");
+  if(!$("projInfo").getAttribute("data-msg")) $("projInfo").textContent=(S.plist.length?S.plist.length+" Projekte aus Teams.":"Noch keine Projektliste geladen.")+age+(total>1000?" Es werden 1000 von "+total+" Treffern gezeigt, bitte weiter eingrenzen.":"");
 }
 function openProjModal(){
   $("projSearch").value=""; $("projNewBox").hidden=true; $("projInfo").removeAttribute("data-msg");

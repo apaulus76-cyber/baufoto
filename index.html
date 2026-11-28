@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://*.powerplatform.com https://*.logic.azure.com https://*.api.flow.microsoft.com http://localhost:* http://127.0.0.1:*; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#0b6b5c">
+<meta name="theme-color" content="#2b7bf0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BauLog">
@@ -14,6 +14,8 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="themes.css">
+<script src="theme.js"></script>
 <title>BauLog</title>
 </head>
 <body>
@@ -472,7 +474,17 @@
 <!-- Einstellungen -->
 <div class="modal" id="settings" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-label="Einstellungen">
-    <h2 style="margin-top:0">Upload in den Teams-Projektordner</h2>
+    <h2 style="margin-top:0">Darstellung</h2>
+    <div class="field design-field">
+      <label for="designSel">Design der App</label>
+      <select id="designSel" style="width:100%">
+        <option value="a">Klar: Himmelblau mit Kacheln</option>
+        <option value="b">Fokus: weiß, Menü zum Wischen</option>
+        <option value="c">Ruhig: Glas, große Aufnahmetaste</option>
+      </select>
+      <div class="help">Gilt nur auf diesem Gerät und ändert nichts an deinen Daten.</div>
+    </div>
+    <h2 class="sec">Upload in den Teams-Projektordner</h2>
     <div class="field">
       <label for="cfgUrl">Adresse des Flows (HTTP-URL)</label>
       <input type="url" id="cfgUrl" placeholder="https://…powerplatform.com/…" autocomplete="off" autocapitalize="off" spellcheck="false">
