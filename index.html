@@ -11,8 +11,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BauLog">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-baulog-192.png">
+<link rel="apple-touch-icon" href="icon-baulog-180.png">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="themes.css">
 <script src="theme.js"></script>
@@ -403,7 +403,7 @@
   <div class="edtop">
     <button id="flClose" type="button">Schließen</button>
     <strong id="flTitle" style="flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></strong>
-    <button id="flNew" type="button" class="primary">+ Grundriss</button>
+    <button id="flSync" type="button">Team abgleichen</button><button id="flNew" type="button" class="primary">+ Grundriss</button>
   </div>
   <div class="nlist" id="flList"></div>
 </div>
@@ -421,6 +421,8 @@
     <button id="fvFitB" type="button">Einpassen</button>
     <button id="fvObjB" class="tool" type="button" aria-pressed="false">Objekt</button>
     <button id="fvMvB" class="tool" type="button" aria-pressed="false">Verschieben</button>
+    <button id="fvShB" class="tool" type="button" aria-pressed="false">Form</button>
+    <button id="fvListB" class="tool" type="button" aria-pressed="false">Bauteile</button>
     <button id="fvPinB" class="tool" type="button" aria-pressed="false">Foto</button>
     <button id="fvAngB" class="tool" type="button" aria-pressed="false">Winkel zeigen</button>
     <button id="fvStyB" class="tool" type="button" aria-pressed="false">Symbole: einfach</button>
