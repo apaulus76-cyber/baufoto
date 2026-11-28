@@ -253,3 +253,6 @@ button.on{background:var(--bad);color:#fff;border-color:var(--bad)}
   .editor>.edbot>.ntcop{flex:1 1 100%;padding:0}
   .editor>.edbot>.ntcop summary{padding:4px 8px;min-height:0}
 }
+
+body:has(#floorView:not([hidden])) #modal{z-index:35}
+body:has(#floorView:not([hidden])) #editor{z-index:36}

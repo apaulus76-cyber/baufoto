@@ -48,6 +48,7 @@ function sendFile(cfg,payload){
   var ctrl=new AbortController(), to=setTimeout(function(){ctrl.abort()},90000);
   var body={key:cfg.key,project:payload.project,location:payload.location,filename:payload.filename,data:payload.data};
   if(payload.area) body.area=payload.area;
+  if(payload.create) body.create=true;
   return fetch(cfg.url,{
     method:"POST", headers:{"Content-Type":"text/plain;charset=UTF-8"},   // einfache Anfrage: kein CORS-Vorabaufruf nötig
     body:JSON.stringify(body),
@@ -86,7 +87,8 @@ function pump(){
     } else {
       prep=noteBlob(job.n,job.i).then(toB64).then(function(d){return {project:projForFlow(o.project),location:job.n.folder,filename:job.name,data:d,area:NOTE_AREA}});
     }
-    return prep.then(function(pl){return sendFile(cfg,pl)}).then(function(r){
+    var mk=o.project+"|"+(job.p?o.loc:job.n.folder);
+    return prep.then(function(pl){ if(S.mkdirOk&&S.mkdirOk[mk]) pl.create=true; return sendFile(cfg,pl)}).then(function(r){
       function save(){return job.p?savePhoto(job.p):saveNote(job.n)}
       function after(){renderStatus();renderList();renderNoteList();return step()}
       if(r==="ok"||r==="dup"){
@@ -98,8 +100,13 @@ function pump(){
         o.fail={part:job.k||job.name,msg:"Der Flow hat die Datei abgelehnt (400). Prüfe Namen und Dateigröße."};
         return save().then(after);
       }
+      if(r==="nofolder"&&!(S.mkdirOk&&S.mkdirOk[mk])&&!(S.mkdirNo&&S.mkdirNo[mk])){
+        S.mkdirOk=S.mkdirOk||{}; S.mkdirNo=S.mkdirNo||{};
+        if(window.confirm("Der Ordner für „"+o.project+"“ / „"+(job.p?safeName(o.loc):job.n.folder)+"“ fehlt im Team.\n\nJetzt anlegen und die Datei dort ablegen?")){ S.mkdirOk[mk]=true; return step() }
+        S.mkdirNo[mk]=true;
+      }
       if(r==="nofolder"){
-        o.fail={part:job.k||job.name,msg:"Den Projektordner „"+o.project+"“ gibt es im Team nicht. Lege ihn in Teams an oder wähle ein vorhandenes Projekt."};
+        o.fail={part:job.k||job.name,msg:"Den Projektordner „"+o.project+"“ gibt es im Team nicht. Lege ihn in Teams an oder wähle ein vorhandenes Projekt. (Das automatische Anlegen klappt nur, wenn der Flow die Angabe „create“ auswertet.)"};
         return save().then(after);
       }
       if(r==="auth"){S.authFail=true;return "auth"}

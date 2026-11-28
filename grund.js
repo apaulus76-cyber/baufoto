@@ -2,7 +2,7 @@
 /* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
 /* BauLog: Grundriss-Editor (Schritt 1): Wände mit freien Winkeln, Maße tippen, Maße sperren, Unterlage mit Maßstab, Kontrolle, Export mit Legende.
    Alle Maße in Millimetern. Gespeichert wird auf dem Gerät (Datenbank "floors"). Export als Planbild geht über die Pläne in den Team-Ordner Plaene. */
-var fv={selO:null,selR:null,drawKind:"wall",objType:"door",hadPinch:false,f:null,mode:"sel",sel:null,selN:null,chain:null,ptr:{},s:0.1,tx:0,ty:0,drag:null,pan:null,pinch:null,undo:[],cal:null,legend:true,snap:true,panel:"",mouse:null,moveEnd:"b",imgUrl:null,img:null,list:[],saveT:null,delArm:0};
+var fv={selPin:null,objCat:"bau",mvWhat:"plan",showAng:false,selO:null,selR:null,drawKind:"wall",objType:"door",hadPinch:false,f:null,mode:"sel",sel:null,selN:null,chain:null,ptr:{},s:0.1,tx:0,ty:0,drag:null,pan:null,pinch:null,undo:[],cal:null,legend:true,snap:true,panel:"",mouse:null,moveEnd:"b",imgUrl:null,img:null,list:[],saveT:null,delArm:0};
 var FV_OT={
   door:{n:"Tür",c:"T",wall:true,w:900,h:2100,sill:0},
   window:{n:"Fenster",c:"F",wall:true,w:1200,h:1400,sill:900},
@@ -13,6 +13,44 @@ var FV_OT={
   shaft:{n:"Schacht",c:"Sch",w:500,d:500,h:2600},
   pier:{n:"Mauervorsprung",c:"MV",w:250,d:1000,h:2600}
 };
+var FV_MAT={ziegel:{n:"Ziegel",c:"#d98c6a",t:240},kalk:{n:"Kalksandstein",c:"#c9d2dc",t:175},beton:{n:"Beton",c:"#8f9aa6",t:200},ytong:{n:"Ytong (Porenbeton)",c:"#e6dfbd",t:175},tb:{n:"Trockenbau",c:"#a9cbe8",t:100},holz:{n:"Holz",c:"#c9a36b",t:120},sonst:{n:"Sonstiges",c:"#cfcfcf",t:0}};
+var FV_RUN={abw:{n:"Abwasserleitung",c:"#7b4a12",d:[10,4,2,4]},saug:{n:"Saugleitung",c:"#7a3fb0",d:[12,5]},n230:{n:"Netzleitung 230 V",c:"#d11a2a",d:[]},steu:{n:"Steuerleitung Saugmaschine",c:"#e07b00",d:[6,4]},klin:{n:"Klingelleitung",c:"#d6409f",d:[2,4]},lan:{n:"LAN-Kabel",c:"#1a6fd1",d:[2,3]},leer:{n:"Leerrohr Multimedia",c:"#0a8f8f",d:[14,4]}};
+var FV_CAT={bau:"Bauliches",el:"Elektro",dat:"Daten",lic:"Licht",was:"Wasser",den:"Dental",hz:"Heizung/Klima",lei:"Leitungen"};
+var FV_CATC={el:"#c62828",dat:"#1565c0",lic:"#8d6e00",was:"#00838f",den:"#2e7d32",hz:"#ef6c00"};
+/* Symbole: z = übliche Höhe über Fertigfußboden (OKFF) in mm, frei änderbar. g = Zeichen in der normnahen Darstellung (nicht gegen die Norm geprüft) */
+var FV_SYM={
+  sd1:{n:"Steckdose 1-fach",c:"SD",cat:"el",z:300,mount:"wall",g:"sock",k:1},
+  sd2:{n:"Steckdose 2-fach",c:"SD2",cat:"el",z:300,mount:"wall",g:"sock",k:2},
+  sd3:{n:"Steckdose 3-fach",c:"SD3",cat:"el",z:300,mount:"wall",g:"sock",k:3},
+  ls:{n:"Lichtschalter",c:"LS",cat:"el",z:1050,mount:"wall",g:"switch"},
+  tö:{n:"Türöffner-Taster",c:"TÖ",cat:"el",z:1050,mount:"wall"},
+  kl:{n:"Klingeltaster",c:"KL",cat:"el",z:1050,mount:"wall"},
+  cee:{n:"CEE-Steckdose 400 V",c:"CEE",cat:"el",z:300,mount:"wall"},
+  per:{n:"Perilex-Steckdose 400 V",c:"PER",cat:"el",z:300,mount:"wall"},
+  ka:{n:"Kabelauslass",c:"KA",cat:"el",z:2000,mount:"wall",g:"circle"},
+  wt:{n:"Wandraumthermostat",c:"WT",cat:"hz",z:1500,mount:"wall"},
+  lan1:{n:"LAN-Dose einfach",c:"L1",cat:"dat",z:300,mount:"wall"},
+  lan2:{n:"LAN-Dose Duplex",c:"L2",cat:"dat",z:300,mount:"wall"},
+  lr:{n:"Leerrohr-Auslass Multimedia",c:"LR",cat:"dat",z:300,mount:"wall",g:"circle"},
+  dl:{n:"Deckenleuchte",c:"DL",cat:"lic",z:2600,mount:"free",g:"ceil"},
+  wl:{n:"Wandleuchte",c:"WL",cat:"lic",z:1800,mount:"wall",g:"wlamp"},
+  wb:{n:"Waschbecken",c:"WB",cat:"was",z:850,mount:"wall",w:500,d:400},
+  kw:{n:"Kaltwasser-Anschluss",c:"KW",cat:"was",z:500,mount:"wall"},
+  ww:{n:"Warmwasser-Anschluss",c:"WW",cat:"was",z:500,mount:"wall"},
+  kwe:{n:"Kaltwassereckventil",c:"KWE",cat:"was",z:300,mount:"wall"},
+  bo:{n:"Boiler",c:"BO",cat:"was",z:1500,mount:"wall",w:400,d:400},
+  dle:{n:"Durchlauferhitzer",c:"DLE",cat:"was",z:1500,mount:"wall",w:250,d:120},
+  aw:{n:"Abwasseranschluss",c:"AW",cat:"was",z:50,mount:"wall"},
+  ibe:{n:"Installationspunkt Behandlungseinheit (Boden)",c:"IBE",cat:"den",z:0,mount:"free"},
+  dev:{n:"Drucklufteckventil",c:"DEV",cat:"den",z:300,mount:"wall"},
+  dk:{n:"Druckluftkupplung",c:"DK",cat:"den",z:1050,mount:"wall"},
+  hk:{n:"Heizkörper",c:"HK",cat:"hz",z:300,mount:"wall",w:1000,d:100},
+  fbh:{n:"Fußbodenheizung (Verteiler)",c:"FBH",cat:"hz",z:300,mount:"wall",w:400,d:150},
+  dh:{n:"Deckenheizung",c:"DH",cat:"hz",z:2600,mount:"free",w:1200,d:600},
+  kli:{n:"Klimaanlage (Innengerät)",c:"KLI",cat:"hz",z:2200,mount:"wall",w:900,d:250}
+};
+Object.keys(FV_SYM).forEach(function(k){FV_SYM[k].sym=true});
+function fvT(k){return FV_OT[k]||FV_SYM[k]}
 var FV_SNAP_PX=16, FV_HIT_PX=12, FV_MIN=10, FV_MAX=200000;
 
 /* ---------- Hilfen ---------- */
@@ -25,7 +63,7 @@ function fvAng(w){var a=fvN(w.a),b=fvN(w.b),d=Math.atan2(-(b.y-a.y),b.x-a.x)*180
 function fvScr(p){return {x:p.x*fv.s+fv.tx,y:p.y*fv.s+fv.ty}}
 function fvWorld(x,y){return {x:(x-fv.tx)/fv.s,y:(y-fv.ty)/fv.s}}
 function fvStage(){var s=$("fvStage");return {w:s.clientWidth||1,h:s.clientHeight||1}}
-function fvSnapshot(){var f=fv.f;return JSON.stringify({n:f.nodes,w:f.walls,nid:f.nid,wid:f.wid,o:f.objs,oid:f.oid,r:f.rooms})}
+function fvSnapshot(){var f=fv.f;return JSON.stringify({n:f.nodes,w:f.walls,nid:f.nid,wid:f.wid,o:f.objs,oid:f.oid,r:f.rooms,pn:f.pins||[],bgm:f.bg?{ox:f.bg.ox,oy:f.bg.oy,s:f.bg.s,cal:f.bg.cal,lock:f.bg.lock,how:f.bg.how,scaleN:f.bg.scaleN}:null})}
 function fvPush(){fv.undo.push(fvSnapshot()); if(fv.undo.length>60) fv.undo.shift()}
 function fvTouch(){fvClampObjs(); fv.f.ver=(fv.f.ver||0)+1; fv.f.time=Date.now(); clearTimeout(fv.saveT); fv.saveT=setTimeout(fvSaveNow,250)}
 function fvSaveNow(){
@@ -41,10 +79,12 @@ function fvAddWall(a,b){
   if(a===b||fvWallBetween(a,b)) return null;
   var w={id:fv.f.wid++,a:a,b:b,lock:false,len:0};
   if(fv.drawKind==="slope"&&fv.mode==="draw"){w.kind="slope";w.h=2000;w.side=1}
+  else if(/^run:/.test(fv.drawKind)&&fv.mode==="draw"){w.kind="run";w.rt=fv.drawKind.slice(4);w.z=0}
   fv.f.walls.push(w); return w;
 }
 function fvO(id){var a=fv.f.objs;for(var i=0;i<a.length;i++) if(a[i].id===id) return a[i];return null}
 function fvIsSlope(w){return w.kind==="slope"}
+function fvIsRun(w){return w.kind==="run"}
 function fvObjGeo(o){
   var w=o.wall!=null?fvW(o.wall):null; if(!w) return null;
   var a=fvN(w.a),b=fvN(w.b),L=Math.hypot(b.x-a.x,b.y-a.y)||1e-9,ux=(b.x-a.x)/L,uy=(b.y-a.y)/L;
@@ -52,8 +92,8 @@ function fvObjGeo(o){
 }
 function fvClampObjs(){
   var f=fv.f; if(!f||!f.objs) return;
-  f.objs=f.objs.filter(function(o){return !FV_OT[o.type].wall||fvW(o.wall)});
-  f.objs.forEach(function(o){var g=FV_OT[o.type].wall&&fvObjGeo(o); if(g&&o.pos+o.w>g.L) o.pos=Math.max(0,g.L-o.w)});
+  f.objs=f.objs.filter(function(o){return !fvT(o.type).wall||fvW(o.wall)});
+  f.objs.forEach(function(o){var g=fvT(o.type).wall&&fvObjGeo(o); if(g&&o.pos+o.w>g.L) o.pos=Math.max(0,g.L-o.w)});
 }
 /* Knoten verschieben; gesperrte Wände behalten ihre Länge (Näherung durch wiederholtes Zurechtrücken).
    Passt es nicht (Abweichung über 0,5 mm), wird nichts geändert. */
@@ -61,9 +101,15 @@ function fvMove(id,x,y,extraFixed){
   var f=fv.f, back=f.nodes.map(function(n){return {id:n.id,x:n.x,y:n.y}});
   var fixed={}; fixed[id]=true; (extraFixed||[]).forEach(function(k){fixed[k]=true});
   var n0=fvN(id); n0.x=x; n0.y=y;
-  var locked=f.walls.filter(function(w){return w.lock});
-  for(var it=0;it<200&&locked.length;it++){
+  var locked=f.walls.filter(function(w){return w.lock}),alocked=f.walls.filter(function(w){return w.alock&&w.ang!=null});
+  for(var it=0;it<300&&(locked.length||alocked.length);it++){
     var worst=0;
+    alocked.forEach(function(w){
+      var a=fvN(w.a),b=fvN(w.b),nx=-Math.sin(w.ang),ny=Math.cos(w.ang),e=(b.x-a.x)*nx+(b.y-a.y)*ny;
+      if(Math.abs(e)>worst) worst=Math.abs(e); if(Math.abs(e)<1e-4) return;
+      if(fixed[w.a]&&fixed[w.b]) return;
+      if(fixed[w.a]){b.x-=nx*e;b.y-=ny*e} else if(fixed[w.b]){a.x+=nx*e;a.y+=ny*e} else {a.x+=nx*e/2;a.y+=ny*e/2;b.x-=nx*e/2;b.y-=ny*e/2}
+    });
     locked.forEach(function(w){
       var a=fvN(w.a),b=fvN(w.b),dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1e-9,e=d-w.len;
       if(Math.abs(e)>worst) worst=Math.abs(e);
@@ -76,7 +122,7 @@ function fvMove(id,x,y,extraFixed){
     });
     if(worst<0.01) break;
   }
-  var bad=locked.some(function(w){return Math.abs(fvLen(w)-w.len)>0.5});
+  var bad=locked.some(function(w){return Math.abs(fvLen(w)-w.len)>0.5})||alocked.some(function(w){var a=fvN(w.a),b=fvN(w.b);return Math.abs((b.x-a.x)*-Math.sin(w.ang)+(b.y-a.y)*Math.cos(w.ang))>0.5});
   if(bad){ back.forEach(function(o){var n=fvN(o.id);n.x=o.x;n.y=o.y}); return false }
   return true;
 }
@@ -88,7 +134,7 @@ function fvNodeAt(sx,sy,r){
 function fvWallAt(sx,sy,r,skipSlope){
   var best=null,bd=r||FV_HIT_PX;
   fv.f.walls.forEach(function(w){
-    if(skipSlope&&fvIsSlope(w)) return;
+    if(skipSlope&&w.kind) return;
     var a=fvScr(fvN(w.a)),b=fvScr(fvN(w.b)),dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy||1e-9,t=Math.max(0,Math.min(1,((sx-a.x)*dx+(sy-a.y)*dy)/l2)),px=a.x+t*dx,py=a.y+t*dy,d=Math.hypot(sx-px,sy-py);
     if(d<=bd){bd=d;best={w:w,t:t}}
   });
@@ -98,7 +144,8 @@ function fvWallAt(sx,sy,r,skipSlope){
 function fvSplit(w,t){
   var a=fvN(w.a),b=fvN(w.b),n=fvAddNode({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}), old=w.b, d=Math.hypot(b.x-a.x,b.y-a.y)*t, dk=fv.drawKind;
   fv.drawKind="wall"; w.b=n.id; var nw=fvAddWall(n.id,old); fv.drawKind=dk;
-  if(w.kind){nw.kind=w.kind;nw.h=w.h;nw.side=w.side}
+  if(w.kind){nw.kind=w.kind;nw.h=w.h;nw.side=w.side;nw.rt=w.rt;nw.z=w.z}
+  ["t","mat","ref"].forEach(function(k){if(w[k]!=null)nw[k]=w[k]}); if(w.alock){nw.alock=true;nw.ang=w.ang}
   if(w.lock){w.len=fvLen(w);nw.lock=true;nw.len=fvLen(nw)}
   fv.f.objs.forEach(function(o){ if(o.wall===w.id&&o.pos+o.w/2>d){o.wall=nw.id;o.pos=Math.max(0,o.pos-d)} });
   return n;
@@ -119,32 +166,39 @@ function fvPrevAng(id){
 function fvObjAt(sx,sy){
   var best=null,bd=1e9;
   (fv.f.objs||[]).forEach(function(o){
-    var t=FV_OT[o.type],d;
+    var t=fvT(o.type),d;
     if(t.wall){
       var g=fvObjGeo(o); if(!g) return;
       var A=fvScr({x:g.a.x+g.ux*o.pos,y:g.a.y+g.uy*o.pos}),B=fvScr({x:g.a.x+g.ux*(o.pos+o.w),y:g.a.y+g.uy*(o.pos+o.w)}),dx=B.x-A.x,dy=B.y-A.y,l2=dx*dx+dy*dy||1e-9,u=Math.max(0,Math.min(1,((sx-A.x)*dx+(sy-A.y)*dy)/l2));
       d=Math.hypot(sx-(A.x+u*dx),sy-(A.y+u*dy)); if(d>14) return;
     }else{
-      var C=fvScr({x:o.x,y:o.y}),r=-(o.rot||0)*Math.PI/180,lx=(sx-C.x)*Math.cos(r)-(sy-C.y)*Math.sin(r),ly=(sx-C.x)*Math.sin(r)+(sy-C.y)*Math.cos(r),hw=o.w*fv.s/2+6,hd=(o.d||o.w)*fv.s/2+6;
+      var C=fvScr({x:o.x,y:o.y}),r=-(o.rot||0)*Math.PI/180,lx=(sx-C.x)*Math.cos(r)-(sy-C.y)*Math.sin(r),ly=(sx-C.x)*Math.sin(r)+(sy-C.y)*Math.cos(r),small=t.sym&&!t.w,hw=small?18:o.w*fv.s/2+6,hd=small?18:(o.d||o.w)*fv.s/2+6;
+      if(t.sym&&t.mount==="wall") ly-=small?12:(o.d||t.d)*fv.s/2;
       if(Math.abs(lx)>hw||Math.abs(ly)>hd) return; d=Math.hypot(lx,ly)*0.5;
     }
     if(d<bd){bd=d;best=o}
   });
   return best;
 }
-function fvRoomAt(w){
+function fvRoomAt(w,rooms){
   var hit=null;
-  fvRooms().forEach(function(r){
+  (rooms||fvRooms()).forEach(function(r){
     var inside=false,n=r.nodes.length;
     for(var i=0,j=n-1;i<n;j=i++){var a=fvN(r.nodes[i]),b=fvN(r.nodes[j]); if(((a.y>w.y)!==(b.y>w.y))&&(w.x<(b.x-a.x)*(w.y-a.y)/(b.y-a.y)+a.x)) inside=!inside}
     if(inside) hit=r;
   });
   return hit;
 }
+/* Auf welcher Seite der Wand (Normale n = (-uy, ux)) liegt ein geschlossener Raum? +1 oder -1, Standard +1 */
+function fvWallInner(w,rooms){
+  var a=fvN(w.a),b=fvN(w.b),L=Math.hypot(b.x-a.x,b.y-a.y)||1,nx=-(b.y-a.y)/L,ny=(b.x-a.x)/L,mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+  var r1=fvRoomAt({x:mx+nx*150,y:my+ny*150},rooms),r2=fvRoomAt({x:mx-nx*150,y:my-ny*150},rooms);
+  return (r2&&!r1)?-1:1;
+}
 /* Geschlossene Räume: Gruppen, in denen jeder Punkt genau zwei Wände hat */
 function fvRooms(){
   var f=fv.f,deg={},adj={}; f.nodes.forEach(function(n){deg[n.id]=0;adj[n.id]=[]});
-  f.walls.forEach(function(w){if(fvIsSlope(w)) return; deg[w.a]++;deg[w.b]++;adj[w.a].push(w.b);adj[w.b].push(w.a)});
+  f.walls.forEach(function(w){if(w.kind) return; deg[w.a]++;deg[w.b]++;adj[w.a].push(w.b);adj[w.b].push(w.a)});
   var seen={},rooms=[];
   f.nodes.forEach(function(n){
     if(seen[n.id]) return;
@@ -181,9 +235,26 @@ function fvPaintPlan(x,view,W,H,o){
     x.beginPath(); r.nodes.forEach(function(k,i){var p=P(fvN(k)); if(i) x.lineTo(p.x,p.y); else x.moveTo(p.x,p.y)}); x.closePath();
     x.fillStyle="rgba(43,123,240,.07)"; x.fill();
   });
+  // Wanddicke und Material (maßstäbliches Band)
+  var rms=fvRooms();
+  f.walls.forEach(function(w){
+    if(w.kind||!w.t) return;
+    var a=P(fvN(w.a)),c=P(fvN(w.b)),L=Math.hypot(c.x-a.x,c.y-a.y)||1,nx=-(c.y-a.y)/L,ny=(c.x-a.x)/L,t=w.t*s,ins=fvWallInner(w,rms),off=w.ref==="i"?-ins*t/2:w.ref==="o"?ins*t/2:0;
+    var m=FV_MAT[w.mat]; x.beginPath(); x.moveTo(a.x+nx*(off-t/2),a.y+ny*(off-t/2)); x.lineTo(c.x+nx*(off-t/2),c.y+ny*(off-t/2)); x.lineTo(c.x+nx*(off+t/2),c.y+ny*(off+t/2)); x.lineTo(a.x+nx*(off+t/2),a.y+ny*(off+t/2)); x.closePath();
+    x.fillStyle=m?m.c:"#d4dae3"; x.globalAlpha=0.8; x.fill(); x.globalAlpha=1; x.strokeStyle="#44546a"; x.lineWidth=1; x.stroke();
+    if(w.vs){ var vs=w.vs,wl=fvLen(w),u0=Math.max(0,vs.pos)/wl,u1=Math.min(wl,vs.pos+vs.len)/wl,ex=(c.x-a.x),ey=(c.y-a.y),tt=Math.max(t,(o.lw||3)*1.2)+(o.lw||3)*2.2;
+      x.beginPath(); x.moveTo(a.x+ex*u0+nx*(off-tt/2),a.y+ey*u0+ny*(off-tt/2)); x.lineTo(a.x+ex*u1+nx*(off-tt/2),a.y+ey*u1+ny*(off-tt/2)); x.lineTo(a.x+ex*u1+nx*(off+tt/2),a.y+ey*u1+ny*(off+tt/2)); x.lineTo(a.x+ex*u0+nx*(off+tt/2),a.y+ey*u0+ny*(off+tt/2)); x.closePath();
+      x.fillStyle="rgba(255,152,0,.35)"; x.fill(); x.strokeStyle="#e65100"; x.lineWidth=1.2; x.setLineDash([4,3]); x.stroke(); x.setLineDash([]) }
+  });
   // Wände
   f.walls.forEach(function(w){
     var a=P(fvN(w.a)),c=P(fvN(w.b)); x.lineCap="round";
+    if(fvIsRun(w)){
+      var rn=FV_RUN[w.rt]||{c:"#444",d:[]},lw2=(o.lw||3)*0.8;
+      if(o.sel===w.id){ x.strokeStyle="#ffb020"; x.lineWidth=lw2+6; x.beginPath(); x.moveTo(a.x,a.y); x.lineTo(c.x,c.y); x.stroke() }
+      x.strokeStyle=w.lock?"#0b7a43":rn.c; x.lineWidth=lw2; x.setLineDash(rn.d.map(function(v){return v*lw2/2.4})); x.lineCap="butt"; x.beginPath(); x.moveTo(a.x,a.y); x.lineTo(c.x,c.y); x.stroke(); x.setLineDash([]); x.lineCap="round";
+      return;
+    }
     if(o.sel===w.id){ x.strokeStyle="#ffb020"; x.lineWidth=(o.lw||3)+6; x.beginPath(); x.moveTo(a.x,a.y); x.lineTo(c.x,c.y); x.stroke() }
     if(fvIsSlope(w)){
       x.strokeStyle=w.lock?"#0b7a43":"#d9480f"; x.lineWidth=(o.lw||3); x.setLineDash([(o.lw||3)*3,(o.lw||3)*2]); x.lineCap="butt";
@@ -197,12 +268,14 @@ function fvPaintPlan(x,view,W,H,o){
     x.beginPath(); x.moveTo(a.x,a.y); x.lineTo(c.x,c.y); x.stroke();
   });
   // Bauliche Objekte
-  (f.objs||[]).forEach(function(ob){fvPaintObj(x,ob,P,s,o)});
+  o.rooms=rms; (f.objs||[]).forEach(function(ob){fvPaintObj(x,ob,P,s,o)});
+  (f.pins||[]).forEach(function(pn,i){fvPaintPin(x,pn,i,P,o)});
   // Maße
   x.font="600 "+fs+"px system-ui,Arial,sans-serif"; x.textAlign="center"; x.textBaseline="middle";
   f.walls.forEach(function(w){
-    var a=P(fvN(w.a)),c=P(fvN(w.b)),L=Math.hypot(c.x-a.x,c.y-a.y),t=fvFmt(fvLen(w))+(fvIsSlope(w)?" · H "+fvNum((w.h||2000)/1000,2)+" m":""),tw=x.measureText(t).width+(w.lock?fs*1.1:0)+fs*0.9;
+    var a=P(fvN(w.a)),c=P(fvN(w.b)),L=Math.hypot(c.x-a.x,c.y-a.y),t=fvFmt(fvLen(w))+(fvIsSlope(w)?" · H "+fvNum((w.h||2000)/1000,2)+" m":"")+(w.vs?" · WV":"")+(w.alock&&o.angles?" ∠":""),tw=x.measureText(t).width+(w.lock?fs*1.1:0)+fs*0.9;
     if(L<tw+6) return;
+    if(fvIsRun(w)&&o.sel!==w.id) return;
     var ang=Math.atan2(c.y-a.y,c.x-a.x); if(ang>Math.PI/2||ang<-Math.PI/2) ang+=Math.PI;
     var fr=fvIsSlope(w)?Math.max(0.18,Math.min(0.5,(tw/2+6)/L)):0.5; x.save(); x.translate(a.x+(c.x-a.x)*fr,a.y+(c.y-a.y)*fr); x.rotate(ang);
     x.fillStyle="rgba(255,255,255,.94)"; x.strokeStyle=w.lock?"#0b7a43":"#9db4d6"; x.lineWidth=1;
@@ -221,6 +294,18 @@ function fvPaintPlan(x,view,W,H,o){
     if(rd.h1) ln.push({t:"Raumhöhe gesamt "+fvFmt((rd.h1||0)+(rd.h2||0))+" mm",b:1});
     ln.forEach(function(l,i){ x.font=(l.b?"600 ":"500 ")+(fs*(l.b?1.05:0.9))+"px system-ui,Arial,sans-serif"; var yy=p.y+(i-(ln.length-1)/2)*fs*1.3; x.save(); x.lineJoin="round"; x.lineWidth=4; x.strokeStyle="rgba(255,255,255,.9)"; x.strokeText(l.t,p.x,yy); x.restore(); x.fillStyle="#4a5f7a"; x.fillText(l.t,p.x,yy) });
   });
+  // Winkel an Ecken
+  if(o.angles){
+    x.font="600 "+(fs*0.88)+"px system-ui,Arial,sans-serif"; x.textAlign="center"; x.textBaseline="middle";
+    f.nodes.forEach(function(n){
+      var ws=f.walls.filter(function(w){return !w.kind&&(w.a===n.id||w.b===n.id)}); if(ws.length!==2) return;
+      var p=P(n),vs=ws.map(function(w){var q=P(fvN(w.a===n.id?w.b:w.a));return Math.atan2(q.y-p.y,q.x-p.x)}),d=vs[1]-vs[0]; d=((d+3*Math.PI)%(2*Math.PI))-Math.PI;
+      var deg=Math.abs(d)*180/Math.PI,r=fs*1.5; x.strokeStyle="#6a1b9a"; x.lineWidth=1.3; x.beginPath(); x.arc(p.x,p.y,r*0.6,vs[0],vs[0]+d,d<0); x.stroke();
+      var mid=vs[0]+d/2,tx=p.x+Math.cos(mid)*r*1.55,ty=p.y+Math.sin(mid)*r*1.55,lk=ws[0].alock&&ws[1].alock;
+      x.lineJoin="round"; x.lineWidth=4; x.strokeStyle="rgba(255,255,255,.95)"; var tt=fvNum(deg,1)+"°"; x.strokeText(tt,tx,ty); x.fillStyle=lk?"#0b7a43":"#6a1b9a"; x.fillText(tt,tx,ty);
+      if(lk) fvLockGlyph(x,tx+x.measureText(tt).width/2+fs*0.5,ty,fs*0.36,"#0b7a43");
+    });
+  }
   // Punkte
   if(o.nodes){
     f.nodes.forEach(function(n){
@@ -228,15 +313,78 @@ function fvPaintPlan(x,view,W,H,o){
     });
   }
 }
+function fvArc(x,c,r,a1,a2){var d=a2-a1; d=((d+3*Math.PI)%(2*Math.PI))-Math.PI; x.beginPath(); x.arc(c.x,c.y,r,a1,a1+d,d<0); x.stroke()}
+function fvDoorMeta(o){return {mode:o.dmode||"swing",open:o.open||"in",hinge:o.hinge||"l"}}
+function fvPaintDoor(x,o,A,B,wp,ux,uy,nx,ny,thin,e,rooms){
+  var dm=fvDoorMeta(o),isg=fvWallInner(fvW(o.wall),rooms),sg=dm.open==="out"?-isg:isg,m={x:nx*sg,y:ny*sg},left={x:-m.y,y:m.x},atA=(dm.hinge==="l")===((left.x*ux+left.y*uy)<0);
+  var pv=atA?A:B,fr=atA?B:A;
+  function ln(p,q){x.beginPath();x.moveTo(p.x,p.y);x.lineTo(q.x,q.y);x.stroke()}
+  if(dm.mode==="swing"){
+    ln(pv,{x:pv.x+m.x*wp,y:pv.y+m.y*wp}); x.setLineDash([thin*3,thin*2]); fvArc(x,pv,wp,Math.atan2(m.y,m.x),Math.atan2(fr.y-pv.y,fr.x-pv.x)); x.setLineDash([]);
+  }else if(dm.mode==="double"){
+    var h=wp/2,mid={x:(A.x+B.x)/2,y:(A.y+B.y)/2};
+    ln(A,{x:A.x+m.x*h,y:A.y+m.y*h}); ln(B,{x:B.x+m.x*h,y:B.y+m.y*h}); x.setLineDash([thin*3,thin*2]);
+    fvArc(x,A,h,Math.atan2(m.y,m.x),Math.atan2(mid.y-A.y,mid.x-A.x)); fvArc(x,B,h,Math.atan2(m.y,m.x),Math.atan2(mid.y-B.y,mid.x-B.x)); x.setLineDash([]);
+  }else{
+    var k=(fr.x-pv.x)/wp*0+0, dx=(fr.x-pv.x)/wp, dy=(fr.y-pv.y)/wp, off=e*1.1, pw=wp*0.55, th=Math.max(2.5,e*0.7);
+    var p0={x:pv.x+m.x*off,y:pv.y+m.y*off},p1={x:p0.x+dx*pw,y:p0.y+dy*pw},tx=-m.x*th,ty=-m.y*th;
+    x.fillStyle="#eef2f7"; x.beginPath(); x.moveTo(p0.x,p0.y); x.lineTo(p1.x,p1.y); x.lineTo(p1.x+m.x*th,p1.y+m.y*th); x.lineTo(p0.x+m.x*th,p0.y+m.y*th); x.closePath(); x.fill(); x.stroke();
+    x.setLineDash([thin*3,thin*2]); var a0={x:p1.x+m.x*th/2,y:p1.y+m.y*th/2},a1={x:p0.x+dx*wp*0.98+m.x*th/2,y:p0.y+dy*wp*0.98+m.y*th/2}; ln(a0,a1); x.setLineDash([]);
+    ln(a1,{x:a1.x-dx*e*1.2+m.x*e*0.7,y:a1.y-dy*e*1.2+m.y*e*0.7}); ln(a1,{x:a1.x-dx*e*1.2-m.x*e*0.7,y:a1.y-dy*e*1.2-m.y*e*0.7});
+  }
+}
 function fvObjLabel(o){
-  var t=FV_OT[o.type],tx=t.c+" "+fvFmt(o.w)+"×"+fvFmt(t.wall?o.h:o.d);
+  var t=fvT(o.type); if(t.sym) return t.c+" +"+fvFmt(o.z||0);
+  if(o.type==="door"&&(o.dmode==="slide")) return "SchT "+fvFmt(o.w)+"×"+fvFmt(o.h);
+  var tx=t.c+" "+fvFmt(o.w)+"×"+fvFmt(t.wall?o.h:o.d);
   if(t.wall&&(o.type==="window")) tx+=" · BRH "+fvFmt(o.sill||0);
   if(o.type==="hole"||o.type==="niche") tx+=" · UK "+fvFmt(o.sill||0);
   if(!t.wall) tx+=" · H "+fvFmt(o.h);
   return tx;
 }
+function fvPaintSym(x,o,P,s,op){
+  var t=fvT(o.type),fs=op.fs||13,u=fs*0.9,sel=op.selO===o.id,C=P({x:o.x,y:o.y}),col=FV_CATC[t.cat]||"#444",norm=op.symStyle==="norm";
+  x.save(); x.translate(C.x,C.y); x.rotate((o.rot||0)*Math.PI/180); x.lineCap="round"; x.lineJoin="round";
+  if(t.w){
+    var wp=(o.w||t.w)*s,dp=(o.d||t.d)*s,y0=t.mount==="wall"?0:-dp/2;
+    x.fillStyle=col; x.globalAlpha=0.22; x.fillRect(-wp/2,y0,wp,dp); x.globalAlpha=1; x.strokeStyle=col; x.lineWidth=1.6; x.strokeRect(-wp/2,y0,wp,dp);
+    if(o.type==="hk"){ x.lineWidth=1; for(var q=-wp/2+wp/8;q<wp/2;q+=wp/8){x.beginPath();x.moveTo(q,y0);x.lineTo(q,y0+dp);x.stroke()} }
+    if(o.type==="dh"||o.type==="kli"){ x.lineWidth=1; x.beginPath(); x.moveTo(-wp/2,y0); x.lineTo(wp/2,y0+dp); x.moveTo(wp/2,y0); x.lineTo(-wp/2,y0+dp); x.stroke() }
+    x.rotate(-(o.rot||0)*Math.PI/180); var cy2=t.mount==="wall"?dp/2:0; x.fillStyle=col; x.font="700 "+(fs*0.8)+"px system-ui,Arial,sans-serif"; x.textAlign="center"; x.textBaseline="middle";
+    var mw=Math.max(wp,dp); if(mw>u*2.2){ var rr=(o.rot||0)*Math.PI/180; x.fillText(t.c,-Math.sin(rr)*cy2,Math.cos(rr)*cy2) }
+  }else if(norm&&t.g){
+    x.strokeStyle=col; x.fillStyle=col; x.lineWidth=1.8;
+    function ln(a,b,c2,d){x.beginPath();x.moveTo(a,b);x.lineTo(c2,d);x.stroke()}
+    if(t.g==="sock"){ x.beginPath(); x.arc(0,0,u*0.75,0,Math.PI,false); x.closePath(); x.fill(); ln(-u*0.95,0,u*0.95,0); ln(0,0,0,-u*0.55); for(var i=1;i<t.k;i++) ln(-u*0.3,-u*0.18*i-u*0.05,u*0.3,-u*0.18*i-u*0.05) }
+    else if(t.g==="switch"){ ln(0,0,0,u*0.7); x.fillStyle="#fff"; x.beginPath(); x.arc(0,u*1.0,u*0.3,0,7); x.fill(); x.stroke(); ln(u*0.2,u*1.2,u*0.9,u*1.8) }
+    else if(t.g==="ceil"){ x.fillStyle="#fff"; x.beginPath(); x.arc(0,0,u*0.8,0,7); x.fill(); x.stroke(); ln(-u*0.57,-u*0.57,u*0.57,u*0.57); ln(u*0.57,-u*0.57,-u*0.57,u*0.57) }
+    else if(t.g==="wlamp"){ ln(0,0,0,u*0.7); ln(-u*0.5,u*0.7,u*0.5,u*1.7); ln(u*0.5,u*0.7,-u*0.5,u*1.7) }
+    else if(t.g==="circle"){ x.fillStyle="#fff"; x.beginPath(); x.arc(0,u*0.6,u*0.55,0,7); x.fill(); x.stroke() }
+  }else{
+    var cy=t.mount==="wall"?u:0; x.fillStyle=col; x.beginPath(); if(x.roundRect) x.roundRect(-u,cy-u,2*u,2*u,u*0.35); else x.rect(-u,cy-u,2*u,2*u); x.fill();
+    x.rotate(-(o.rot||0)*Math.PI/180); var rr2=(o.rot||0)*Math.PI/180; x.fillStyle="#fff"; x.font="700 "+(u*(t.c.length>2?0.62:0.78))+"px system-ui,Arial,sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText(t.c,-Math.sin(rr2)*cy,Math.cos(rr2)*cy);
+  }
+  x.restore();
+  if(sel){ x.save(); x.strokeStyle="#ffb020"; x.lineWidth=3; x.beginPath(); x.arc(C.x,C.y,u*2.1,0,7); x.stroke(); x.restore() }
+  x.save(); x.font="600 "+(fs*0.82)+"px system-ui,Arial,sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.lineJoin="round"; x.lineWidth=3.5; x.strokeStyle="rgba(255,255,255,.95)";
+  var lt="+"+fvFmt(o.z||0),ly=C.y+u*2.5; x.strokeText(lt,C.x,ly); x.fillStyle=col; x.fillText(lt,C.x,ly); x.restore();
+}
+function fvPaintPin(x,pn,i,P,op){
+  var c=P(pn),fs=op.fs||13,r=fs*0.95,sel=op.selPin===pn.id; x.save();
+  x.fillStyle=sel?"#ffb020":"#fff"; x.strokeStyle="#7a3fb0"; x.lineWidth=2.2; x.beginPath(); x.arc(c.x,c.y,r,0,7); x.fill(); x.stroke();
+  x.fillStyle="#7a3fb0"; x.fillRect(c.x-r*0.5,c.y-r*0.3,r,r*0.7); x.beginPath(); x.arc(c.x,c.y+r*0.05,r*0.22,0,7); x.fillStyle="#fff"; x.fill();
+  x.font="700 "+(fs*0.95)+"px system-ui,Arial,sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.lineWidth=4; x.strokeStyle="rgba(255,255,255,.95)"; x.strokeText("F"+(i+1),c.x,c.y-r-fs*0.7); x.fillStyle="#5b2d86"; x.fillText("F"+(i+1),c.x,c.y-r-fs*0.7);
+  x.restore();
+}
+function fvPinAt(px,py){ var best=null,bd=1e9; (fv.f.pins||[]).forEach(function(pn){ var p=fvScr(pn),d=Math.hypot(p.x-px,p.y-py); if(d<22&&d<bd){bd=d;best=pn} }); return best }
+function fvPhotoOf(pn){ return (S.photos||[]).filter(function(p){return p.id===pn.pid})[0] }
+function fvRay(px,py,dx,dy){
+  var best=null; fv.f.walls.forEach(function(w){ if(w.kind) return; var a=fvN(w.a),b=fvN(w.b),ex=b.x-a.x,ey=b.y-a.y,den=dx*ey-dy*ex; if(Math.abs(den)<1e-9) return;
+    var t=((a.x-px)*ey-(a.y-py)*ex)/den,u=((a.x-px)*dy-(a.y-py)*dx)/den; if(t>1&&u>=0&&u<=1&&(best===null||t<best)) best=t });
+  return best;
+}
 function fvPaintObj(x,o,P,s,op){
-  var t=FV_OT[o.type]; if(!t) return; var lw=op.lw||3,fs=op.fs||13,sel=op.selO===o.id,thin=Math.max(1.3,lw*0.45);
+  var t=fvT(o.type); if(!t) return; if(t.sym){fvPaintSym(x,o,P,s,op);return} var lw=op.lw||3,fs=op.fs||13,sel=op.selO===o.id,thin=Math.max(1.3,lw*0.45);
   x.save(); x.lineCap="butt";
   if(t.wall){
     var g=fvObjGeo(o); if(!g){x.restore();return}
@@ -247,10 +395,17 @@ function fvPaintObj(x,o,P,s,op){
     function ln(x1,y1,x2,y2){x.beginPath();x.moveTo(x1,y1);x.lineTo(x2,y2);x.stroke()}
     var e=lw*1.3;
     ln(A.x-nx*e,A.y-ny*e,A.x+nx*e,A.y+ny*e); ln(B.x-nx*e,B.y-ny*e,B.x+nx*e,B.y+ny*e);
-    if(o.type==="door"){ ln(A.x,A.y,A.x+nx*wp,A.y+ny*wp); x.setLineDash([thin*3,thin*2]); var a0=Math.atan2(uy,ux); x.beginPath(); x.arc(A.x,A.y,wp,a0,a0+Math.PI/2,false); x.stroke(); x.setLineDash([]) }
+    if(o.type==="door") fvPaintDoor(x,o,A,B,wp,ux,uy,nx,ny,thin,e,op.rooms);
     else if(o.type==="window"){ [-1,0,1].forEach(function(k){ln(A.x+nx*e*0.6*k,A.y+ny*e*0.6*k,B.x+nx*e*0.6*k,B.y+ny*e*0.6*k)}) }
     else if(o.type==="hole"){ x.setLineDash([thin*3,thin*2]); ln(A.x+nx*e,A.y+ny*e,B.x+nx*e,B.y+ny*e); ln(A.x-nx*e,A.y-ny*e,B.x-nx*e,B.y-ny*e); x.setLineDash([]) }
     else if(o.type==="niche"){ var dp=(o.d||150)*s; x.fillStyle="rgba(120,140,170,.18)"; x.beginPath(); x.moveTo(A.x,A.y); x.lineTo(B.x,B.y); x.lineTo(B.x+nx*dp,B.y+ny*dp); x.lineTo(A.x+nx*dp,A.y+ny*dp); x.closePath(); x.fill(); x.stroke() }
+    if(sel||op.fs>15){
+      var g2=g,L2=g2.L,d1=o.pos,d2=L2-o.pos-o.w,off=lw*2+fs*1.9;
+      x.font="500 "+(fs*0.8)+"px system-ui,Arial,sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.lineJoin="round"; x.lineWidth=3;
+      [[0,o.pos,d1],[o.pos+o.w,L2,d2]].forEach(function(sg){ if(sg[2]<1) return; var p1=P({x:g2.a.x+g2.ux*sg[0],y:g2.a.y+g2.uy*sg[0]}),p2=P({x:g2.a.x+g2.ux*sg[1],y:g2.a.y+g2.uy*sg[1]});
+        var ox=-nx*off,oy=-ny*off; x.strokeStyle="#6a7d95"; x.lineWidth=1; x.beginPath(); x.moveTo(p1.x+ox,p1.y+oy); x.lineTo(p2.x+ox,p2.y+oy); x.stroke();
+        var cx=(p1.x+p2.x)/2+ox,cy=(p1.y+p2.y)/2+oy,tt=fvFmt(sg[2]); x.lineWidth=3; x.strokeStyle="rgba(255,255,255,.95)"; x.strokeText(tt,cx,cy); x.fillStyle="#3a4d66"; x.fillText(tt,cx,cy) });
+    }
     var show=sel||wp>fs*2.2||op.fs>15;
     if(show){ var mx=(A.x+B.x)/2+nx*(lw*2+fs*(o.type==="niche"?(o.d||150)*s/fs+0.9:1.0)),my=(A.y+B.y)/2+ny*(lw*2+fs*(o.type==="niche"?(o.d||150)*s/fs+0.9:1.0));
       x.font="600 "+(fs*0.92)+"px system-ui,Arial,sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.lineJoin="round"; x.lineWidth=4; x.strokeStyle="rgba(255,255,255,.95)"; var tx=fvObjLabel(o); x.strokeText(tx,mx,my); x.fillStyle="#14202b"; x.fillText(tx,mx,my) }
@@ -261,6 +416,15 @@ function fvPaintObj(x,o,P,s,op){
     if(t.round){ x.beginPath(); x.arc(0,0,wp2/2,0,7); x.fill(); x.stroke(); x.lineWidth=thin; x.beginPath(); x.moveTo(-wp2/2*.7,-wp2/2*.7); x.lineTo(wp2/2*.7,wp2/2*.7); x.moveTo(-wp2/2*.7,wp2/2*.7); x.lineTo(wp2/2*.7,-wp2/2*.7); x.stroke() }
     else { x.fillRect(-wp2/2,-dp2/2,wp2,dp2); x.strokeRect(-wp2/2,-dp2/2,wp2,dp2); x.strokeStyle="#14202b"; x.lineWidth=thin; x.beginPath(); if(o.type!=="pier"){x.moveTo(-wp2/2,-dp2/2);x.lineTo(wp2/2,dp2/2);x.moveTo(-wp2/2,dp2/2);x.lineTo(wp2/2,-dp2/2)} x.stroke() }
     x.rotate(-(o.rot||0)*Math.PI/180);
+    if(op.selO===o.id||op.fs>15){
+      var rr=(o.rot||0)*Math.PI/180,cr=Math.cos(rr),sr=Math.sin(rr),hw=o.w/2,hd=(o.d||o.w)/2;
+      x.font="500 "+(fs*0.8)+"px system-ui,Arial,sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.lineJoin="round";
+      [[1,0,hw],[-1,0,hw],[0,1,hd],[0,-1,hd]].forEach(function(d){
+        var dx=d[0]*cr-d[1]*sr,dy=d[0]*sr+d[1]*cr,t=fvRay(o.x,o.y,dx,dy); if(t===null) return; var dist=t-d[2]; if(dist<1) return;
+        var s1={x:o.x+dx*d[2],y:o.y+dy*d[2]},s2={x:o.x+dx*t,y:o.y+dy*t},p1=P(s1),p2=P(s2);
+        x.strokeStyle="#6a7d95"; x.lineWidth=1; x.beginPath(); x.moveTo(p1.x-C.x,p1.y-C.y); x.lineTo(p2.x-C.x,p2.y-C.y); x.stroke();
+        var cx=(p1.x+p2.x)/2-C.x,cy=(p1.y+p2.y)/2-C.y,tt=fvFmt(dist); x.lineWidth=3; x.strokeStyle="rgba(255,255,255,.95)"; x.strokeText(tt,cx,cy); x.fillStyle="#3a4d66"; x.fillText(tt,cx,cy) });
+    }
     x.font="600 "+(fs*0.92)+"px system-ui,Arial,sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.lineJoin="round"; x.lineWidth=4; x.strokeStyle="rgba(255,255,255,.95)";
     var ty=Math.max(wp2,dp2)/2+fs*0.9; x.strokeText(fvObjLabel(o),0,ty); x.fillStyle="#14202b"; x.fillText(fvObjLabel(o),0,ty);
   }
@@ -277,7 +441,7 @@ function fvDraw(){
   var z=fvStage(),dpr=window.devicePixelRatio||1;
   if(c.width!==Math.round(z.w*dpr)||c.height!==Math.round(z.h*dpr)){c.width=Math.round(z.w*dpr);c.height=Math.round(z.h*dpr);c.style.width=z.w+"px";c.style.height=z.h+"px"}
   var x=c.getContext("2d"); x.setTransform(dpr,0,0,dpr,0,0);
-  fvPaintPlan(x,{s:fv.s,tx:fv.tx,ty:fv.ty},z.w,z.h,{grid:true,nodes:true,sel:fv.sel,selN:fv.selN,selO:fv.selO,fs:13,lw:3});
+  fvPaintPlan(x,{s:fv.s,tx:fv.tx,ty:fv.ty},z.w,z.h,{grid:true,nodes:true,sel:fv.sel,selN:fv.selN,selO:fv.selO,selPin:fv.selPin,fs:13,lw:3,angles:fv.showAng,symStyle:fv.f.symStyle});
   // Vorschau beim Zeichnen
   if(fv.mode==="draw"&&fv.chain&&fv.mouse){
     var a=fvN(fv.chain.last),pa=fvScr(a),pb=fvScr(fv.mouse); x.setLineDash([6,5]); x.strokeStyle="#e07b00"; x.lineWidth=2.5; x.beginPath(); x.moveTo(pa.x,pa.y); x.lineTo(pb.x,pb.y); x.stroke(); x.setLineDash([]);
@@ -302,12 +466,23 @@ function fvLegendItems(){
   if(fvRooms().length) it.push({k:"room",t:"Geschlossener Raum mit Fläche in m²"});
   if(f.walls.some(fvIsSlope)) it.push({k:"slope",t:"Höhenlinie Dachschräge (Beschriftung: lichte Höhe, Schraffur zur niedrigen Seite)"});
   var seen={}; (f.objs||[]).forEach(function(o){seen[o.type]=true});
+  if((f.objs||[]).some(function(o){return !fvT(o.type).sym})) it.push({k:"note",t:"Graue Maße: Abstand zu den Wandenden (Türen/Fenster) bzw. zu den Wänden (Stützen, Schächte) in mm"});
   if(seen.door) it.push({k:"door",t:"T Tür (Breite × Höhe)"});
   if(seen.window) it.push({k:"window",t:"F Fenster (Breite × Höhe, BRH = Brüstungshöhe ab OKFF)"});
   if(seen.hole) it.push({k:"hole",t:"DB Durchbruch (Breite × Höhe, UK = Unterkante ab OKFF)"});
   if(seen.niche) it.push({k:"niche",t:"N Wandnische (Breite × Tiefe, UK ab OKFF)"});
   if(seen.column||seen.roundcol||seen.shaft||seen.pier) it.push({k:"column",t:"St Stütze, RSt Rundstütze, Sch Schacht, MV Mauervorsprung (B × T, H = Höhe)"});
   var hr=fvRooms().some(function(r){var d=(f.rooms||{})[r.key];return d&&d.h1}); if(hr) it.push({k:"note",t:"Raumhöhen in mm ab OKFF (Oberkante Fertigfußboden): bis UK abgehängte Decke, bis Rohdecke, gesamt"});
+  var mats={},hasWV=false,hasAng=false; f.walls.forEach(function(w){ if(w.kind) return; if(w.mat) mats[w.mat]=true; if(w.vs) hasWV=true; if(w.alock) hasAng=true });
+  Object.keys(mats).forEach(function(k){ it.push({k:"mat",c:FV_MAT[k].c,t:"Wandmaterial: "+FV_MAT[k].n+" (Band = Wanddicke in mm)"}) });
+  if(hasWV) it.push({k:"wv",t:"WV Wandverstärkung (orange schraffiert, Lage ab Punkt A)"});
+  if(hasAng||fv.showAng) it.push({k:"note",t:"Winkel in Grad (∠ = Winkel gesperrt)"});
+  var runs={}; f.walls.forEach(function(w){ if(fvIsRun(w)) runs[w.rt]=true });
+  Object.keys(runs).forEach(function(k){ it.push({k:"run",c:FV_RUN[k].c,d:FV_RUN[k].d,t:FV_RUN[k].n+" (Zahl = Verlegehöhe über OKFF in mm)"}) });
+  var sy={},sc={}; (f.objs||[]).forEach(function(o){ var t=fvT(o.type); if(t.sym&&!sy[o.type]){sy[o.type]=true; sc[t.cat]=sc[t.cat]||[]; sc[t.cat].push(t)} });
+  Object.keys(sc).forEach(function(c){ it.push({k:"sym",c:FV_CATC[c]||"#444",g:sc[c][0].k,t:FV_CAT[c]+": "+sc[c].map(function(t){return (t.c||"")+" "+t.n}).join(", ")}) });
+  if(Object.keys(sy).length) it.push({k:"note",t:"+Zahl am Symbol = Höhe über OKFF in mm (OKFF = Oberkante Fertigfußboden)"});
+  if((f.pins||[]).length) it.push({k:"pin",t:"F1, F2 … Aufnahmestandort eines Fotos (Foto im Projekt, dort mit Maßlinien)"});
   if(f.bg) it.push({k:"bg",t:f.bg.cal?"Unterlage (Maßstab gesetzt"+(f.bg.lock?", gesperrt":"")+")":"Unterlage (Maßstab NICHT gesetzt, Maße ungültig)"});
   return it;
 }
@@ -331,6 +506,11 @@ function fvLegendBox(x,px,py,items,fs,bottomAnchor,minW){
     else if(i.k==="hole"){x.strokeStyle="#14202b";x.lineWidth=1.4;x.setLineDash([3,2]);[-4,4].forEach(function(k){x.beginPath();x.moveTo(sx,cy+k);x.lineTo(ex,cy+k);x.stroke()});x.setLineDash([])}
     else if(i.k==="niche"){x.fillStyle="rgba(120,140,170,.25)";x.fillRect(sx,cy-fs*0.4,sw,fs*0.8);x.strokeStyle="#14202b";x.lineWidth=1.2;x.strokeRect(sx+0.5,cy-fs*0.4,sw-1,fs*0.8)}
     else if(i.k==="column"){x.fillStyle="#d9dee6";x.fillRect(sx+sw*0.25,cy-fs*0.55,sw*0.5,fs*1.1);x.strokeStyle="#14202b";x.lineWidth=1.2;x.strokeRect(sx+sw*0.25,cy-fs*0.55,sw*0.5,fs*1.1);x.beginPath();x.moveTo(sx+sw*0.25,cy-fs*0.55);x.lineTo(sx+sw*0.75,cy+fs*0.55);x.moveTo(sx+sw*0.25,cy+fs*0.55);x.lineTo(sx+sw*0.75,cy-fs*0.55);x.stroke()}
+    else if(i.k==="pin"){x.fillStyle="#fff";x.strokeStyle="#7a3fb0";x.lineWidth=2;x.beginPath();x.arc(sx+sw/2,cy,fs*0.55,0,7);x.fill();x.stroke();x.fillStyle="#7a3fb0";x.fillRect(sx+sw/2-fs*0.28,cy-fs*0.17,fs*0.56,fs*0.4)}
+    else if(i.k==="mat"){x.fillStyle=i.c;x.fillRect(sx,cy-fs*0.4,sw,fs*0.8);x.strokeStyle="#14202b";x.lineWidth=1;x.strokeRect(sx+0.5,cy-fs*0.4,sw-1,fs*0.8)}
+    else if(i.k==="wv"){x.fillStyle="rgba(230,120,0,.25)";x.fillRect(sx,cy-fs*0.45,sw,fs*0.9);x.strokeStyle="#e67800";x.lineWidth=1.2;for(var q2=sx;q2<ex;q2+=5){x.beginPath();x.moveTo(q2,cy+fs*0.45);x.lineTo(q2+fs*0.5,cy-fs*0.45);x.stroke()}}
+    else if(i.k==="run"){x.strokeStyle=i.c;x.lineWidth=3;x.setLineDash(i.d||[]);x.beginPath();x.moveTo(sx,cy);x.lineTo(ex,cy);x.stroke();x.setLineDash([])}
+    else if(i.k==="sym"){x.fillStyle="#fff";x.fillRect(sx+sw*0.3,cy-fs*0.5,sw*0.4,fs);x.strokeStyle=i.c;x.lineWidth=1.6;x.strokeRect(sx+sw*0.3,cy-fs*0.5,sw*0.4,fs);x.fillStyle=i.c;x.beginPath();x.arc(sx+sw/2,cy,fs*0.2,0,7);x.fill()}
     else if(i.k==="bg"){x.fillStyle="#cfd8e3";x.fillRect(sx,cy-fs*0.5,sw,fs);x.strokeStyle="#7b8ea6";x.lineWidth=1;x.strokeRect(sx+0.5,cy-fs*0.5,sw-1,fs)}
     x.fillStyle="#14202b"; x.fillText(i.t,ex+pad,cy);
   });
@@ -358,7 +538,13 @@ function fvRoomPanel(r){
   return '<div class="edhelp"><b>Raum</b> · '+fvNum(r.area,2)+' m² · Höhen in mm ab Oberkante Fertigfußboden (OKFF)</div><div class="row"><label class="snap">Name <input type="text" id="fvRn" maxlength="40" value="'+esc(d.name||"")+'" style="width:150px;min-height:36px;font-size:16px"></label>'+fvInp("fvRh1","OKFF bis UK abgehängte Decke",d.h1||"",false,76)+fvInp("fvRh2","UK abgehängte Decke bis Rohdecke",d.h2||"",false,76)+'</div><div class="row"><b id="fvRtot">Raumhöhe gesamt (OKFF bis Rohdecke): '+(tot?fvFmt(tot)+' mm':'–')+'</b><button type="button" class="primary" data-a="roomOk">Übernehmen</button></div><div class="help" id="fvMsg">Ohne abgehängte Decke nur das erste Feld ausfüllen (Höhe bis zur Decke).</div>';
 }
 function fvObjPanel(o){
-  var t=FV_OT[o.type],L=0,h='<div class="edhelp"><b>'+t.n+'</b>'+(o.lock?' · Maße gesperrt':'')+'</div><div class="row">',dis=!!o.lock;
+  var t=fvT(o.type),L=0,h='<div class="edhelp"><b>'+t.n+'</b>'+(o.lock?' · Maße gesperrt':'')+'</div><div class="row">',dis=!!o.lock;
+  if(t.sym){
+    h+=fvInp("fvOz","Höhe über OKFF (mm)",fvFmt(o.z||0),dis,76);
+    if(t.w) h+=fvInp("fvOw","Breite",fvFmt(o.w||t.w),dis,70)+fvInp("fvOd","Tiefe",fvFmt(o.d||t.d),dis,70);
+    h+=fvInp("fvOr","Drehung °",fvNum(o.rot||0,1),dis,64)+'</div><div class="row"><button type="button" class="primary" data-a="oApply"'+(dis?' disabled':'')+'>Übernehmen</button><button type="button" data-a="oLock">'+(dis?'Entsperren':'Sperren')+'</button><button type="button" class="danger" data-a="oDel"'+(dis?' disabled':'')+'>Löschen</button></div><div class="help" id="fvMsg">'+(dis?'Gesperrt: Höhe und Lage ändern sich nicht.':'Ziehen verschiebt das Symbol. Die Höhe steht als „+Zahl“ (mm über Fertigfußboden) am Symbol.')+'</div>';
+    return h;
+  }
   h+=fvInp("fvOw","Breite",fvFmt(o.w),dis);
   if(t.wall){
     var g=fvObjGeo(o); L=g?g.L:0;
@@ -366,7 +552,10 @@ function fvObjPanel(o){
     if(o.type==="window") h+=fvInp("fvOs","Brüstungshöhe",fvFmt(o.sill||0),dis);
     if(o.type==="hole"||o.type==="niche") h+=fvInp("fvOs","UK ab OKFF",fvFmt(o.sill||0),dis);
     if(o.type==="niche") h+=fvInp("fvOd","Tiefe",fvFmt(o.d||150),dis);
-    h+=fvInp("fvOp","Abstand von A",fvFmt(o.pos),dis)+'<span class="help" style="margin:0">bis B: '+fvFmt(Math.max(0,L-o.pos-o.w))+' mm</span>';
+    h+=fvInp("fvOp","Abstand zu Wandende A",fvFmt(o.pos),dis,76)+fvInp("fvOq","Abstand zu Wandende B",fvFmt(Math.max(0,L-o.pos-o.w)),dis,76);
+    if(o.type==="door"){ var dm=fvDoorMeta(o);
+      h+='</div><div class="row"><label class="snap">Art <select id="fvOdm"'+(dis?' disabled':'')+'><option value="swing"'+(dm.mode==="swing"?' selected':'')+'>Drehtür</option><option value="double"'+(dm.mode==="double"?' selected':'')+'>Doppeltür</option><option value="slide"'+(dm.mode==="slide"?' selected':'')+'>Schiebetür</option></select></label><label class="snap">'+(dm.mode==="slide"?'läuft':'Öffnung')+' <select id="fvOo"'+(dis?' disabled':'')+'><option value="in"'+(dm.open==="in"?' selected':'')+'>nach innen</option><option value="out"'+(dm.open==="out"?' selected':'')+'>nach außen</option></select></label>'+(dm.mode==="double"?'':'<label class="snap">'+(dm.mode==="slide"?'Flügel parkt':'Band')+' <select id="fvOhg"'+(dis?' disabled':'')+'><option value="l"'+(dm.hinge==="l"?' selected':'')+'>links</option><option value="r"'+(dm.hinge==="r"?' selected':'')+'>rechts</option></select></label>')+'<span class="help" style="margin:0">links/rechts: von der Seite aus gesehen, zu der die Tür aufgeht</span>';
+    }
   }else{
     if(!t.round) h+=fvInp("fvOd","Tiefe",fvFmt(o.d||o.w),dis);
     h+=fvInp("fvOh","Höhe",fvFmt(o.h),dis)+fvInp("fvOr","Drehung °",fvNum(o.rot||0,1),dis,64);
@@ -377,8 +566,12 @@ function fvObjPanel(o){
 function fvPanelHtml(){
   var f=fv.f,h="";
   if(fv.mode==="obj"){
-    var bt=Object.keys(FV_OT).map(function(k){return '<button type="button" class="tool" data-a="otype" data-t="'+k+'" aria-pressed="'+(fv.objType===k?"true":"false")+'">'+FV_OT[k].n+'</button>'}).join("");
-    return '<div class="edhelp"><b>Bauliches Objekt:</b> Art wählen, dann '+(FV_OT[fv.objType].wall?'auf die Wand tippen, an der es sitzt':'an die Stelle im Raum tippen')+'. Maße trägst du danach ein.</div><div class="row">'+bt+'<button type="button" data-a="calOff">Abbrechen</button></div><div class="help" id="fvMsg"></div>';
+    var cat=fv.objCat||"bau",cats=Object.keys(FV_CAT).map(function(k){return '<button type="button" class="tool small" data-a="ocat" data-c="'+k+'" aria-pressed="'+(cat===k?"true":"false")+'">'+FV_CAT[k]+'</button>'}).join(""),bt;
+    if(cat==="bau") bt=Object.keys(FV_OT).map(function(k){return '<button type="button" class="tool" data-a="otype" data-t="'+k+'" aria-pressed="'+(fv.objType===k?"true":"false")+'">'+fvT(k).n+'</button>'}).join("");
+    else if(cat==="lei") bt=Object.keys(FV_RUN).map(function(k){return '<button type="button" class="tool" data-a="orun" data-t="'+k+'" aria-pressed="false" style="border-left:5px solid '+FV_RUN[k].c+'">'+FV_RUN[k].n+'</button>'}).join("");
+    else bt=Object.keys(FV_SYM).filter(function(k){return FV_SYM[k].cat===cat}).map(function(k){return '<button type="button" class="tool" data-a="otype" data-t="'+k+'" aria-pressed="'+(fv.objType===k?"true":"false")+'">'+FV_SYM[k].n+' (+'+FV_SYM[k].z+')</button>'}).join("");
+    var tt=fvT(fv.objType),hint=cat==="lei"?'Leitung wählen, dann Punkte in den Plan tippen (wie Wände zeichnen).':tt.sym?(tt.mount==="wall"?'nahe an eine Wand tippen (rastet ein und dreht sich zum Raum), sonst an die Stelle im Raum':'an die Stelle im Raum tippen')+'. Die Höhe über OKFF ist vorbelegt (in Klammern, mm) und änderbar.':tt.wall?'auf die Wand tippen, an der es sitzt. Maße trägst du danach ein.':'an die Stelle im Raum tippen. Maße trägst du danach ein.';
+    return '<div class="edhelp"><b>Katalog:</b> Gruppe und Art wählen, dann '+hint+'</div><div class="row">'+cats+'</div><div class="row">'+bt+'<button type="button" data-a="calOff">Abbrechen</button></div><div class="help" id="fvMsg"></div>';
   }
   if(fv.panel==="export"){
     return '<div class="edhelp">Jedes Bild enthält Titel, Datum, Legende und einen Maßstabsbalken (1 m).</div><div class="row"><button type="button" class="primary" data-a="expTeam">Als Plan ins Projekt speichern</button><button type="button" data-a="expPng">Bild laden (PNG)</button><button type="button" data-a="panelOff">Schließen</button></div><div class="help" id="fvMsg"></div>';
@@ -388,7 +581,7 @@ function fvPanelHtml(){
     var rooms=fvRooms().map(function(r,i){return "Raum "+(i+1)+": "+fvNum(r.area,2)+" m²"}).join(" · ");
     var open=f.walls.filter(function(w){return !w.lock}).length;
     var rh=fvRooms().map(function(r){var d=(f.rooms||{})[r.key]||{};return '<tr><td colspan="4">'+esc(d.name||"Raum")+' · '+fvNum(r.area,2)+' m²'+(d.h1?' · OKFF–UK '+fvFmt(d.h1)+(d.h2?' + UK–Rohdecke '+fvFmt(d.h2):'')+' = gesamt '+fvFmt((d.h1||0)+(d.h2||0))+' mm':' · Höhe fehlt')+'</td></tr>'}).join("");
-    var oh=(f.objs||[]).map(function(o){return '<tr><td colspan="4">'+esc(FV_OT[o.type].n)+': '+esc(fvObjLabel(o))+(o.lock?' · gesperrt':'')+'</td></tr>'}).join("");
+    var oh=(f.objs||[]).map(function(o){return '<tr><td colspan="4">'+esc(fvT(o.type).n)+': '+esc(fvObjLabel(o))+(o.lock?' · gesperrt':'')+'</td></tr>'}).join("");
     return '<div class="edhelp"><b>Kontrolle:</b> '+f.walls.length+' Linien, '+(f.walls.length-open)+' gesperrt, '+open+' offen. '+(rooms?esc(rooms):"Noch kein geschlossener Raum.")+'</div><div style="max-height:26vh;overflow:auto"><table class="fvtab"><tr><th>Nr.</th><th>Länge</th><th>Winkel</th><th>Status</th></tr>'+rows+rh+oh+'</table></div><div class="row"><button type="button" data-a="panelOff">Schließen</button></div>';
   }
   if(fv.panel==="bg"){
@@ -401,7 +594,11 @@ function fvPanelHtml(){
     h+='<button type="button" data-a="panelOff">Schließen</button></div>';
     if(b){
       h+='<div class="help">'+(b.cal?'Maßstab gesetzt ('+fvNum(b.s,3)+' mm je Bildpunkt'+(b.how?', '+esc(b.how):'')+').':'<b>Maßstab fehlt.</b> Nutze „Maßstab setzen“ (Strecke antippen, echte Länge eintippen)'+(b.paper?' oder gib unten den Planmaßstab ein':'')+'.')+'</div>';
-      if(b.paper&&!b.lock) h+='<div class="row"><label class="snap">Planmaßstab 1:<input type="text" id="fvPaperScale" inputmode="numeric" value="'+(b.scaleN||50)+'" style="width:80px;min-height:40px;font-size:16px"></label><button type="button" data-a="bgPaper">Übernehmen</button></div><div class="help">Gilt nur, wenn das PDF in Originalgröße (nicht „an Seite anpassen“) gedruckt oder gespeichert wurde. Prüfe danach mit „Messen“ eine bekannte Strecke.</div>';
+      if(!b.lock){
+        h+='<div class="row"><label class="snap">Maßstab 1:<input type="text" id="fvPaperScale" inputmode="decimal" value="'+(b.scaleN||50)+'" style="width:84px;min-height:38px;font-size:16px"></label>'+[1,5,10,20,25,50,100,200].map(function(n){return '<button type="button" class="small" data-a="scN" data-n="'+n+'">1:'+n+'</button>'}).join("")+'</div>';
+        if(!b.paper) h+='<div class="row"><label class="snap">Das Bild hat <select id="fvBgUnit"><option value="dpi"'+(b.unitMode!=="mm"?' selected':'')+'>Auflösung (dpi)</option><option value="mm"'+(b.unitMode==="mm"?' selected':'')+'>Breite auf Papier (mm)</option></select> <input type="text" id="fvBgVal" inputmode="decimal" value="'+esc(String(b.unitVal||(b.unitMode==="mm"?297:300)))+'" style="width:84px;min-height:38px;font-size:16px"></label></div>';
+        h+='<div class="row"><button type="button" class="primary" data-a="bgPaper">Maßstab übernehmen</button></div><div class="help">'+(b.paper?'Die Papiergröße kommt aus dem PDF.':'Ein Bild kennt seine Papiergröße nicht: gib die Auflösung (z. B. 300 dpi eines Scans) oder die Breite des Blattes in mm (A4 quer = 297, A3 quer = 420) an.')+' Gilt nur, wenn das Blatt in Originalgröße (nicht „an Seite anpassen“) erzeugt wurde. Prüfe danach mit „Messen“ eine bekannte Strecke. Maßstab 1:1 = Originalgröße, frei wählbar (z. B. 12,5).</div>';
+      }
     }
     return h+'<div class="help" id="fvMsg"></div>';
   }
@@ -415,24 +612,49 @@ function fvPanelHtml(){
   }
   if(fv.mode==="draw"){
     h='<div class="edhelp">'+(fv.chain?'Tippe den nächsten Punkt (oder lass los, wo die Wand enden soll). Auf einen vorhandenen Punkt tippen schließt den Raum. Länge eintippen setzt den Punkt in der gezeigten Richtung.':'Tippe, wo die erste Wand beginnt. Ein vorhandener Punkt oder eine Wand ist als Start möglich.')+'</div>';
-    h+='<div class="row">'+(fv.chain?'<input type="text" id="fvLenIn" inputmode="decimal" placeholder="Länge in mm" style="width:130px;font-size:20px"><button type="button" data-a="lenPlace">Setzen</button><button type="button" class="primary" data-a="endChain">Fertig</button>':'')+'<label class="snap">Linie <select id="fvKind"><option value="wall"'+(fv.drawKind==="wall"?' selected':'')+'>Wand</option><option value="slope"'+(fv.drawKind==="slope"?' selected':'')+'>2-m-Linie (Dachschräge)</option></select></label><label class="snap"><input type="checkbox" id="fvSnap"'+(fv.snap?' checked':'')+'> Winkel einrasten (0°, 90°)</label></div><div class="help" id="fvMsg"></div>';
+    h+='<div class="row">'+(fv.chain?'<input type="text" id="fvLenIn" inputmode="decimal" placeholder="Länge in mm" style="width:130px;font-size:20px"><button type="button" data-a="lenPlace">Setzen</button><button type="button" class="primary" data-a="endChain">Fertig</button>':'')+'<label class="snap">Linie <select id="fvKind"><option value="wall"'+(fv.drawKind==="wall"?' selected':'')+'>Wand</option><option value="slope"'+(fv.drawKind==="slope"?' selected':'')+'>2-m-Linie (Dachschräge)</option><optgroup label="Leitungen">'+Object.keys(FV_RUN).map(function(k){return '<option value="run:'+k+'"'+(fv.drawKind==="run:"+k?' selected':'')+'>'+FV_RUN[k].n+'</option>'}).join("")+'</optgroup></select></label><button type="button" data-a="undo">Zurück</button><label class="snap"><input type="checkbox" id="fvSnap"'+(fv.snap?' checked':'')+'> Winkel einrasten (0°, 90°)</label></div><div class="help" id="fvMsg"></div>';
     return h;
+  }
+  if(fv.mode==="pin"){
+    var ph=(S.photos||[]).filter(function(p){return p.project===S.project}).sort(function(a,b){return b.time-a.time}).slice(0,60);
+    if(!ph.length) return '<div class="edhelp">In diesem Projekt gibt es noch keine Fotos. Erst Fotos aufnehmen, dann hier einem Standort zuordnen.</div><div class="row"><button type="button" data-a="calOff">Abbrechen</button></div>';
+    return '<div class="edhelp"><b>Foto im Grundriss:</b> '+(fv.pinPh?'Jetzt an die Stelle im Plan tippen, von der aus das Foto aufgenommen wurde.':'Foto antippen, dann in den Plan tippen.')+'</div><div class="row" style="flex-wrap:nowrap;overflow-x:auto">'+ph.map(function(p){return '<button type="button" class="ph" data-a="pinPh" data-id="'+p.id+'" style="flex:0 0 auto;width:74px;height:74px;padding:0;'+(fv.pinPh===p.id?'outline:3px solid #7a3fb0':'')+'" title="'+esc(p.note||p.base)+'"><img alt="'+esc(p.base)+'" src="'+(p.thumbAnn||p.thumb)+'" style="width:100%;height:100%;object-fit:cover"></button>'}).join("")+'</div><div class="row"><button type="button" data-a="calOff">Fertig</button></div><div class="help" id="fvMsg"></div>';
+  }
+  if(fv.selPin!=null){
+    var pn=(f.pins||[]).filter(function(q){return q.id===fv.selPin})[0];
+    if(pn){ var pp=fvPhotoOf(pn); return '<div class="edhelp"><b>Foto F'+((f.pins||[]).indexOf(pn)+1)+'</b>'+(pp?' · '+esc(pp.base):' · Foto nicht mehr vorhanden')+'. Ziehen verschiebt den Standort.</div><div class="row"><button type="button" class="primary" data-a="pinOpen"'+(pp?'':' disabled')+'>Foto öffnen (Maßlinien eintragen)</button><button type="button" class="danger" data-a="pinDel">Standort entfernen</button></div><div class="help" id="fvMsg">Im geöffneten Foto kannst du wie gewohnt „Maße“ einzeichnen.</div>' }
+  }
+  if(fv.mode==="mv"){
+    return '<div class="edhelp"><b>Verschieben:</b> Mit dem Finger auf der Fläche ziehen. Der Maßstab bleibt unverändert.</div><div class="row"><label class="snap">Was verschieben <select id="fvMvWhat"><option value="plan"'+(fv.mvWhat==="plan"?' selected':'')+'>Grundriss (Wände, Objekte)</option><option value="bg"'+(fv.mvWhat==="bg"?' selected':'')+'>nur die Unterlage</option><option value="all"'+(fv.mvWhat==="all"?' selected':'')+'>beides zusammen</option></select></label>'+fvInp("fvRot","Grundriss drehen um (°)",'0',false,64)+'<button type="button" data-a="rotOk">Drehen</button><button type="button" class="primary" data-a="calOff">Fertig</button></div><div class="help" id="fvMsg">'+(fv.f.bg&&fv.f.bg.lock&&fv.mvWhat!=="plan"?'Die Unterlage ist gesperrt (unter „Unterlage“ entsperren).':'Tipp: Ist die Unterlage gesperrt, bleibt sie beim Verschieben des Grundrisses stehen.')+'</div>';
   }
   // Bearbeiten
   if(fv.selO!=null&&fvO(fv.selO)) return fvObjPanel(fvO(fv.selO));
   if(fv.selR!=null){var rr=fvRooms().filter(function(r){return r.key===fv.selR})[0]; if(rr) return fvRoomPanel(rr)}
   if(fv.sel!=null&&fvW(fv.sel)){
     var w=fvW(fv.sel);
-    h='<div class="edhelp"><b>'+(fvIsSlope(w)?'2-m-Linie (Dachschräge)':'Wand')+'</b> · Winkel zur Waagerechten: '+fvNum(fvAng(w),1)+'°</div><div class="row"><input type="text" id="fvWLen" inputmode="decimal" value="'+fvFmt(fvLen(w))+'"'+(w.lock?' disabled':'')+' style="width:130px;font-size:20px" aria-label="Länge in mm"><span class="help" style="margin:0">mm</span>';
+    h='<div class="edhelp"><b>'+(fvIsSlope(w)?'2-m-Linie (Dachschräge)':fvIsRun(w)?esc((FV_RUN[w.rt]||{n:"Leitung"}).n):'Wand')+'</b>'+(w.kind?' · Winkel zur Waagerechten: '+fvNum(fvAng(w),1)+'°':'')+'</div><div class="row"><input type="text" id="fvWLen" inputmode="decimal" value="'+fvFmt(fvLen(w))+'"'+(w.lock?' disabled':'')+' style="width:130px;font-size:20px" aria-label="Länge in mm"><span class="help" style="margin:0">mm</span>';
     h+='<button type="button" data-a="wLen"'+(w.lock?' disabled':'')+'>Länge übernehmen</button>';
     h+='<button type="button" data-a="wLock">'+(w.lock?'Entsperren':'Maß sperren')+'</button><button type="button" class="danger" data-a="wDel"'+(w.lock?' disabled':'')+'>Wand löschen</button></div>';
     if(fvIsSlope(w)) h+='<div class="row">'+fvInp("fvSlH","Lichte Höhe an der Linie",fvFmt(w.h||2000),false,76)+'<span class="help" style="margin:0">mm</span><button type="button" data-a="slH">Höhe übernehmen</button><button type="button" data-a="slSide">Schraffur-Seite wechseln</button></div>';
+    if(fvIsRun(w)) h+='<div class="row">'+fvInp("fvRz","Verlegehöhe über OKFF",fvFmt(w.z||0),false,76)+'<span class="help" style="margin:0">mm (0 = auf dem Boden / im Boden)</span><button type="button" data-a="rzOk">Übernehmen</button></div>';
+    if(!w.kind||fvIsSlope(w)){
+      h+='<div class="row">'+fvInp("fvWa","Winkel zur Waagerechten (°)",fvNum(fvAng(w),1),!!w.alock,70)+'<button type="button" data-a="wAng"'+(w.alock?' disabled':'')+'>Winkel übernehmen</button><button type="button" data-a="wAngLock">'+(w.alock?'Winkel entsperren':'Winkel sperren')+'</button></div>';
+    }
+    if(!w.kind){
+      h+='<div class="row">'+fvInp("fvWt","Wanddicke (mm)",w.t||"",false,70)+'<label class="snap">Material <select id="fvWm"><option value="">nicht angegeben</option>'+Object.keys(FV_MAT).map(function(k){return '<option value="'+k+'"'+(w.mat===k?' selected':'')+'>'+FV_MAT[k].n+'</option>'}).join("")+'</select></label><label class="snap">Gemessene Linie liegt <select id="fvWr"><option value="c"'+((w.ref||"c")==="c"?' selected':'')+'>in der Wandmitte</option><option value="i"'+(w.ref==="i"?' selected':'')+'>an der Rauminnenseite</option><option value="o"'+(w.ref==="o"?' selected':'')+'>an der Außenseite</option></select></label></div>';
+      h+='<div class="row"><label class="snap"><input type="checkbox" id="fvWv"'+(w.vs?' checked':'')+'> Wandverstärkung vorhanden</label>'+(w.vs?fvInp("fvVp","ab Punkt A (mm)",fvFmt(w.vs.pos),false,70)+fvInp("fvVl","Länge (mm)",fvFmt(w.vs.len),false,70)+'<label class="snap">Hinweis <input type="text" id="fvVt" maxlength="60" value="'+esc(w.vs.txt||"")+'" placeholder="z. B. für Monitorarm" style="width:170px;min-height:36px;font-size:16px"></label>':'')+'<button type="button" data-a="wDet">Wanddaten übernehmen</button></div>';
+    }
     h+='<div class="row"><label class="snap">Beim Ändern bewegt sich Punkt <select id="fvEnd"><option value="b"'+(fv.moveEnd==="b"?' selected':'')+'>B (Ende)</option><option value="a"'+(fv.moveEnd==="a"?' selected':'')+'>A (Anfang)</option></select></label></div><div class="help" id="fvMsg">'+(w.lock?'Dieses Maß ist gesperrt. Zum Ändern erst entsperren.':'')+'</div>';
     return h;
   }
   if(fv.selN!=null&&fvN(fv.selN)){
     var n=fvN(fv.selN),ws=f.walls.filter(function(w){return w.a===n.id||w.b===n.id});
-    return '<div class="edhelp"><b>Punkt</b> · '+ws.length+' Wand'+(ws.length===1?'':'e')+' · Ziehen verschiebt ihn; gesperrte Wände behalten ihr Maß.</div><div class="row"><button type="button" class="danger" data-a="nDel">Punkt löschen</button></div><div class="help" id="fvMsg"></div>';
+    var nw=ws.filter(function(w){return !w.kind}),hh='<div class="edhelp"><b>Punkt</b> · '+ws.length+' Linie'+(ws.length===1?'':'n')+' · Ziehen verschiebt ihn; gesperrte Wände behalten ihr Maß.</div>';
+    if(nw.length===2){
+      var ca=fvCornerAngle(n,nw[0],nw[1]),lk=nw[0].alock&&nw[1].alock;
+      hh+='<div class="row">'+fvInp("fvNa","Winkel zwischen den Wänden (°)",fvNum(ca,1),!!lk,70)+'<button type="button" data-a="nAng"'+(lk?' disabled':'')+'>Winkel übernehmen</button><button type="button" data-a="nAngLock">'+(lk?'Winkel entsperren':'Winkel sperren')+'</button></div>';
+    }
+    return hh+'<div class="row"><button type="button" class="danger" data-a="nDel">Punkt löschen</button></div><div class="help" id="fvMsg"></div>';
   }
   return '<div class="edhelp">'+(f.walls.length?'Wand, Objekt oder Raumfläche antippen: Maße, Höhen und Sperren. Raum antippen = Raumhöhen eintragen. Punkt ziehen: verschieben. Leere Fläche ziehen oder zwei Finger: Ansicht bewegen.':'Tippe auf „Wand zeichnen“ und setze die Eckpunkte des Raums. Beliebige Winkel sind möglich.')+'</div><div class="help" id="fvMsg"></div>';
 }
@@ -441,14 +663,14 @@ function fvRenderPanel(keepFocus){
   p.innerHTML=fvPanelHtml();
   $("fvSel").setAttribute("aria-pressed",fv.mode==="sel"?"true":"false"); $("fvDrawB").setAttribute("aria-pressed",fv.mode==="draw"?"true":"false");
   $("fvCalB").setAttribute("aria-pressed",fv.mode==="cal"&&fv.cal&&fv.cal.kind==="set"?"true":"false"); $("fvMeasB").setAttribute("aria-pressed",fv.mode==="cal"&&fv.cal&&fv.cal.kind==="meas"?"true":"false");
-  $("fvLeg").setAttribute("aria-pressed",fv.legend?"true":"false"); $("fvObjB").setAttribute("aria-pressed",fv.mode==="obj"?"true":"false"); $("fvUndoB").disabled=!fv.undo.length;
+  $("fvLeg").setAttribute("aria-pressed",fv.legend?"true":"false"); $("fvObjB").setAttribute("aria-pressed",fv.mode==="obj"?"true":"false"); $("fvMvB").setAttribute("aria-pressed",fv.mode==="mv"?"true":"false"); $("fvPinB").setAttribute("aria-pressed",fv.mode==="pin"?"true":"false"); $("fvAngB").setAttribute("aria-pressed",fv.showAng?"true":"false"); if(fv.f){ $("fvStyB").textContent=fv.f.symStyle==="norm"?"Symbole: Norm":"Symbole: einfach"; $("fvStyB").setAttribute("aria-pressed",fv.f.symStyle==="norm"?"true":"false") } $("fvUndoB").disabled=!fv.undo.length;
   if(keepFocus&&id&&$(id)){ $(id).value=val; $(id).focus() }
 }
-function fvSelect(wid,nid,oid,rk){fv.sel=wid;fv.selN=nid;fv.selO=oid==null?null:oid;fv.selR=rk==null?null:rk;fvRenderPanel();fvDraw()}
+function fvSelect(wid,nid,oid,rk){fv.selPin=null;fv.sel=wid;fv.selN=nid;fv.selO=oid==null?null:oid;fv.selR=rk==null?null:rk;fvRenderPanel();fvDraw()}
 function fvMode(m){
   fv.mode=m; fv.chain=null; fv.cal=null; fv.panel=""; fv.mouse=null; if(fv.f){fv.selN=null;fvCleanNodes()}
   if(m==="cal") fv.cal={kind:"set"};
-  if(m!=="sel"){fv.sel=null;fv.selN=null;fv.selO=null;fv.selR=null}
+  fv.selPin=null; if(m!=="sel"){fv.sel=null;fv.selN=null;fv.selO=null;fv.selR=null}
   fvRenderPanel(); fvDraw();
 }
 
@@ -506,7 +728,7 @@ function fvDelNode(){
   fvPush(); f.walls=f.walls.filter(function(w){return w.a!==n.id&&w.b!==n.id}); f.nodes=f.nodes.filter(function(k){return k.id!==n.id}); fv.selN=null; fvCleanNodes(); fvTouch(); fvRenderPanel(); fvDraw();
 }
 function fvUndo(){
-  if(!fv.undo.length) return; var s=JSON.parse(fv.undo.pop()),f=fv.f; f.nodes=s.n;f.walls=s.w;f.nid=s.nid;f.wid=s.wid;f.objs=s.o||[];f.oid=s.oid||1;f.rooms=s.r||{};
+  if(!fv.undo.length) return; var s=JSON.parse(fv.undo.pop()),f=fv.f; f.nodes=s.n;f.walls=s.w;f.nid=s.nid;f.wid=s.wid;f.objs=s.o||[];f.oid=s.oid||1;f.rooms=s.r||{}; f.pins=s.pn||[]; if(f.bg&&s.bgm) Object.assign(f.bg,s.bgm);
   if(fv.sel!=null&&!fvW(fv.sel)) fv.sel=null; if(fv.selO!=null&&!fvO(fv.selO)) fv.selO=null; if(fv.selN!=null&&!fvN(fv.selN)) fv.selN=null; if(fv.chain&&!fvN(fv.chain.last)) fv.chain=null;
   fvTouch(); fvRenderPanel(); fvDraw();
 }
@@ -566,9 +788,12 @@ function fvDown(e){
   if(!fv.f) return; var c=$("fvCan"); try{c.setPointerCapture(e.pointerId)}catch(x){}
   var p=fvPos(e); fv.ptr[e.pointerId]={x:p.x,y:p.y,t:Date.now(),mx:0};
   var ids=Object.keys(fv.ptr);
-  if(ids.length>=2){ fv.drag=null; fv.pan=null; fv.hadPinch=true; var a=fv.ptr[ids[0]],b=fv.ptr[ids[1]]; fv.pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2}; return }
+  if(ids.length>=2){ fv.drag=null; fv.pan=null; fv.mvDrag=null; fv.hadPinch=true; var a=fv.ptr[ids[0]],b=fv.ptr[ids[1]]; fv.pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2}; return }
   var w=fvWorld(p.x,p.y);
   if(e.button===1||e.button===2){ fv.pan={x:p.x,y:p.y,tx:fv.tx,ty:fv.ty}; return }
+  if(fv.mode==="pin"){ return }
+  if(fv.mode==="sel"){ var hp=fvPinAt(p.x,p.y); if(hp){ fvSelect(null,null,null,null); fv.selPin=hp.id; fv.drag={pin:hp.id,moved:false,x:p.x,y:p.y}; fvRenderPanel(); fvDraw(); return } }
+  if(fv.mode==="mv"){ fv.mvDrag={x:p.x,y:p.y,wx:w.x,wy:w.y,snap:null}; return }
   if(fv.mode==="sel"){
     var n=fvNodeAt(p.x,p.y);
     if(n){ fv.drag={id:n.id,moved:false,x:p.x,y:p.y}; fvSelect(null,n.id); return }
@@ -576,7 +801,7 @@ function fvDown(e){
     if(ho){
       fvSelect(null,null,ho.id);
       if(ho.lock){ fvMsg("Dieses Objekt ist gesperrt und lässt sich nicht verschieben."); return }
-      var gg=FV_OT[ho.type].wall?fvObjGeo(ho):null;
+      var gg=fvT(ho.type).wall?fvObjGeo(ho):null;
       fv.drag={obj:ho.id,moved:false,x:p.x,y:p.y,grab:gg?((w.x-gg.a.x)*gg.ux+(w.y-gg.a.y)*gg.uy)-ho.pos:{dx:w.x-ho.x,dy:w.y-ho.y}}; return;
     }
     var hw=fvWallAt(p.x,p.y); if(hw){ fvSelect(hw.w.id,null); return }
@@ -585,8 +810,68 @@ function fvDown(e){
     fv.mouse=w; fvDraw();
   }
 }
+function fvMovePlan(dx,dy,what){
+  var f=fv.f;
+  if(what!=="bg"){ f.nodes.forEach(function(n){n.x+=dx;n.y+=dy}); f.objs.forEach(function(o){ if(o.x!=null){o.x+=dx;o.y+=dy} }); }
+  if(what!=="plan"&&f.bg&&!f.bg.lock){ f.bg.ox+=dx; f.bg.oy+=dy }
+}
+function fvRotatePlan(){
+  var f=fv.f,d=num($("fvRot").value); if(d===null||d===0||Math.abs(d)>360){fvMsg("Bitte einen Drehwinkel in Grad eingeben (z. B. 90 oder -15).","bad");return}
+  if(!f.nodes.length){return}
+  var cx=0,cy=0; f.nodes.forEach(function(n){cx+=n.x;cy+=n.y}); cx/=f.nodes.length; cy/=f.nodes.length;
+  var r=d*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+  function rot(p){var x=p.x-cx,y=p.y-cy;p.x=cx+x*c-y*s;p.y=cy+x*s+y*c}
+  fvPush(); f.nodes.forEach(rot); f.objs.forEach(function(o){ if(o.x!=null){rot(o); o.rot=(((o.rot||0)+d)%360+360)%360; if(o.rot>180) o.rot-=360} });
+  f.walls.forEach(function(w){ if(w.alock){var a=fvN(w.a),b=fvN(w.b);w.ang=Math.atan2(b.y-a.y,b.x-a.x)} });
+  fvTouch(); fvRenderPanel(); fvDraw(); fvMsg("Grundriss um "+d+"° gedreht. Winkelsperren bleiben erhalten.","ok");
+}
+function fvCornerAngle(n,w1,w2){
+  var o1=fvN(w1.a===n.id?w1.b:w1.a),o2=fvN(w2.a===n.id?w2.b:w2.a),a1=Math.atan2(o1.y-n.y,o1.x-n.x),a2=Math.atan2(o2.y-n.y,o2.x-n.x),d=((a2-a1+3*Math.PI)%(2*Math.PI))-Math.PI;
+  return Math.abs(d)*180/Math.PI;
+}
+function fvSetWallAngle(){
+  var w=fvW(fv.sel); if(!w) return; if(w.alock){fvMsg("Der Winkel ist gesperrt. Erst entsperren.","bad");return}
+  if(w.lock&&false) return;
+  var th=num($("fvWa").value); if(th===null||th<-360||th>360){fvMsg("Bitte einen Winkel in Grad eingeben (0 = waagerecht).","bad");return}
+  var mv=fv.moveEnd==="a"?w.a:w.b,fx=fv.moveEnd==="a"?w.b:w.a,o=fvN(fx),m=fvN(mv),L=fvLen(w),r=th*Math.PI/180,dx=Math.cos(r),dy=-Math.sin(r),cx=fv.moveEnd==="a"?(o.x-m.x):(m.x-o.x),cy=fv.moveEnd==="a"?(o.y-m.y):(m.y-o.y);
+  // Richtung a->b: gleiche Orientierung wie bisher
+  var ax=fvN(w.b).x-fvN(w.a).x,ay=fvN(w.b).y-fvN(w.a).y; if(dx*ax+dy*ay<0){dx=-dx;dy=-dy}
+  var px=fv.moveEnd==="a"?o.x-dx*L:o.x+dx*L,py=fv.moveEnd==="a"?o.y-dy*L:o.y+dy*L;
+  fvPush(); if(!fvMove(mv,px,py,[fx])){fv.undo.pop();fvRenderPanel();fvMsg("Das geht nicht: gesperrte Maße oder Winkel lassen die Änderung nicht zu.","bad");return}
+  fvTouch(); fvRenderPanel(); fvDraw(); fvMsg("Winkel gesetzt: "+fvNum(fvAng(w),1)+"°.","ok");
+}
+function fvToggleAngLock(w){ if(w.alock){w.alock=false}else{var a=fvN(w.a),b=fvN(w.b);w.alock=true;w.ang=Math.atan2(b.y-a.y,b.x-a.x)} }
+function fvSetCorner(){
+  var n=fvN(fv.selN); if(!n) return; var ws=fv.f.walls.filter(function(w){return !w.kind&&(w.a===n.id||w.b===n.id)}); if(ws.length!==2) return;
+  var tau=num($("fvNa").value); if(tau===null||tau<=0||tau>=180){fvMsg("Bitte einen Winkel zwischen 0 und 180 Grad eingeben.","bad");return}
+  if(ws[1].alock){fvMsg("Die zweite Wand hat einen gesperrten Winkel. Erst entsperren.","bad");return}
+  var f1=fvN(ws[0].a===n.id?ws[0].b:ws[0].a),f2=fvN(ws[1].a===n.id?ws[1].b:ws[1].a),a1=Math.atan2(f1.y-n.y,f1.x-n.x),a2=Math.atan2(f2.y-n.y,f2.x-n.x),d=((a2-a1+3*Math.PI)%(2*Math.PI))-Math.PI,sg=d<0?-1:1,L2=Math.hypot(f2.x-n.x,f2.y-n.y),na=a1+sg*tau*Math.PI/180;
+  fvPush(); if(!fvMove(f2.id,n.x+Math.cos(na)*L2,n.y+Math.sin(na)*L2,[n.id,f1.id])){fv.undo.pop();fvRenderPanel();fvMsg("Das geht nicht: gesperrte Maße oder Winkel lassen die Änderung nicht zu.","bad");return}
+  fvTouch(); fvRenderPanel(); fvDraw(); fvMsg("Winkel gesetzt: "+fvNum(fvCornerAngle(n,ws[0],ws[1]),1)+"°.","ok");
+}
+function fvWallDetails(){
+  var w=fvW(fv.sel); if(!w||w.kind) return;
+  var tv=$("fvWt").value.trim(),t=tv?num(tv):null,mat=$("fvWm").value,ref=$("fvWr").value,vsOn=$("fvWv").checked;
+  if(tv&&(t===null||t<20||t>2000)){fvMsg("Wanddicke: bitte 20 bis 2000 mm eingeben.","bad");return}
+  if(mat&&!t&&FV_MAT[mat].t) t=FV_MAT[mat].t;
+  var vs=null; if(vsOn){
+    var L=fvLen(w),pos=$("fvVp")?num($("fvVp").value):0,len=$("fvVl")?num($("fvVl").value):Math.min(1000,L);
+    if(pos===null||len===null||pos<0||len<10||pos+len>L+0.5){fvMsg("Verstärkung: Abstand und Länge müssen auf die Wand passen (Wandlänge "+fvFmt(L)+" mm).","bad");return}
+    vs={pos:pos,len:len,txt:$("fvVt")?$("fvVt").value.trim().slice(0,60):""};
+  }
+  fvPush(); if(t) w.t=t; else delete w.t; if(mat) w.mat=mat; else delete w.mat; w.ref=ref; if(vs) w.vs=vs; else delete w.vs; fvTouch(); fvRenderPanel(); fvDraw(); fvMsg("Wanddaten übernommen.","ok");
+}
 function fvPlaceObj(p,sx,sy){
-  var t=FV_OT[fv.objType],f=fv.f,o;
+  var t=fvT(fv.objType),f=fv.f,o;
+  if(t.sym){
+    o={id:f.oid++,type:fv.objType,x:p.x,y:p.y,rot:0,z:t.z,w:t.w||0,d:t.d||0,h:0,lock:false};
+    if(t.mount==="wall"){
+      var hw=fvWallAt(sx,sy,34,true);
+      if(hw){ var a=fvN(hw.w.a),b=fvN(hw.w.b),L=fvLen(hw.w),ux=(b.x-a.x)/L,uy=(b.y-a.y)/L,nx=-uy,ny=ux,isg=fvWallInner(hw.w),mx=nx*isg,my=ny*isg,q={x:a.x+ux*hw.t*L,y:a.y+uy*hw.t*L},tt=hw.w.t||0,fo=tt?((hw.w.ref==="i"?0:hw.w.ref==="o"?isg*tt:isg*tt/2)):0;
+        o.x=q.x+nx*fo; o.y=q.y+ny*fo; o.rot=Math.atan2(-mx,my)*180/Math.PI; if(t.w&&o.rot!=null) o.rot=Math.round(o.rot*10)/10 }
+    }
+    fvPush(); f.objs.push(o); fvTouch(); fvMode("sel"); fvSelect(null,null,o.id); return;
+  }
   if(t.wall){
     var hit=fvWallAt(sx,sy,26,true); if(!hit){fvMsg("Tippe auf eine Wand, an der das Objekt sitzen soll.","bad");return}
     var L=fvLen(hit.w),bw=Math.min(t.w,L),pos=Math.max(0,Math.min(L-bw,hit.t*L-bw/2));
@@ -598,10 +883,11 @@ function fvPlaceObj(p,sx,sy){
 }
 function fvObjApply(){
   var o=fvO(fv.selO); if(!o) return; if(o.lock){fvMsg("Gesperrt. Zum Ändern erst entsperren.","bad");return}
-  var t=FV_OT[o.type],v={};
+  var t=fvT(o.type),v={};
   function get(id,lo,hi,key){var e=$(id); if(!e) return; var n=num(e.value); if(n===null||n<lo||n>hi) throw id; v[key]=n}
-  try{ get("fvOw",10,20000,"w"); get("fvOh",10,20000,"h"); get("fvOs",0,20000,"sill"); get("fvOd",10,20000,"d"); get("fvOp",0,1000000,"pos"); get("fvOr",-360,360,"rot") }
+  try{ get("fvOz",0,20000,"z"); get("fvOw",10,20000,"w"); get("fvOh",10,20000,"h"); get("fvOs",0,20000,"sill"); get("fvOd",10,20000,"d"); get("fvOp",0,1000000,"pos"); get("fvOq",0,1000000,"q"); get("fvOr",-360,360,"rot") }
   catch(e){fvMsg("Bitte gültige Werte eingeben (Maße 10 bis 20000 mm).","bad");return}
+  if(t.wall&&v.q!=null){ var g0=fvObjGeo(o),w0=v.w!=null?v.w:o.w,q0=Math.max(0,g0.L-o.pos-o.w); if(Math.abs(v.q-q0)>0.5&&!(v.pos!=null&&Math.abs(v.pos-o.pos)>0.5)) v.pos=g0.L-w0-v.q; delete v.q }
   if(t.wall){ var g=fvObjGeo(o),pos=v.pos!=null?v.pos:o.pos,w=v.w!=null?v.w:o.w; if(pos+w>g.L+0.5){fvMsg("Das passt nicht auf die Wand (Wandlänge "+fvFmt(g.L)+" mm, Abstand + Breite = "+fvFmt(pos+w)+" mm).","bad");return} }
   fvPush(); Object.keys(v).forEach(function(k){o[k]=v[k]}); if(t.round) o.d=o.w; fvTouch(); fvRenderPanel(); fvDraw(); fvMsg("Übernommen.","ok");
 }
@@ -622,10 +908,15 @@ function fvMoveEv(e){
     fv.tx+=cx-fv.pinch.cx; fv.ty+=cy-fv.pinch.cy; fvZoomAt(d/fv.pinch.d,cx,cy); fv.pinch={d:d,cx:cx,cy:cy}; return;
   }
   c.x0=c.x0==null?c.x:c.x0;
+  if(fv.mvDrag){
+    var wq=fvWorld(p.x,p.y); if(!fv.mvDrag.snap){ if(Math.hypot(p.x-fv.mvDrag.x,p.y-fv.mvDrag.y)<4) return; fv.mvDrag.snap=true; fvPush() }
+    fvMovePlan(wq.x-fv.mvDrag.wx,wq.y-fv.mvDrag.wy,fv.mvWhat); fv.mvDrag.wx=wq.x; fv.mvDrag.wy=wq.y; fvDraw(); return;
+  }
   if(fv.drag){
     var wp=fvWorld(p.x,p.y); if(!fv.drag.moved){ if(Math.hypot(p.x-fv.drag.x,p.y-fv.drag.y)<5) return; fv.drag.moved=true; fv.drag.snap=fvSnapshot() }
+    if(fv.drag.pin!=null){ var pq=fv.f.pins.filter(function(q){return q.id===fv.drag.pin})[0]; if(pq){pq.x=wp.x;pq.y=wp.y} fvDraw(); return }
     if(fv.drag.obj!=null){
-      var ob=fvO(fv.drag.obj),gk=FV_OT[ob.type].wall?fvObjGeo(ob):null;
+      var ob=fvO(fv.drag.obj),gk=fvT(ob.type).wall?fvObjGeo(ob):null;
       if(gk){ ob.pos=Math.max(0,Math.min(gk.L-ob.w,((wp.x-gk.a.x)*gk.ux+(wp.y-gk.a.y)*gk.uy)-fv.drag.grab)) } else { ob.x=wp.x-fv.drag.grab.dx; ob.y=wp.y-fv.drag.grab.dy }
       fvDraw(); return;
     }
@@ -640,6 +931,7 @@ function fvUp(e){
   var c=fv.ptr[e.pointerId]; if(!c) return; var p=fvPos(e); delete fv.ptr[e.pointerId];
   var left=Object.keys(fv.ptr).length; if(left<2) fv.pinch=null;
   if(fv.hadPinch){ if(!left) fv.hadPinch=false; return }
+  if(fv.mvDrag){ var md=fv.mvDrag; fv.mvDrag=null; if(md.snap){ fvTouch(); fvRenderPanel() } return }
   if(fv.drag){
     var d=fv.drag; fv.drag=null;
     if(d.moved){ fv.undo.push(d.snap); if(fv.undo.length>60) fv.undo.shift(); fvTouch(); fvRenderPanel() }
@@ -651,6 +943,7 @@ function fvUp(e){
     if(fv.mode==="draw") fvPlacePoint(w,p.x,p.y);
     else if(fv.mode==="cal") fvCalPoint(w,p.x,p.y);
     else if(fv.mode==="obj") fvPlaceObj(w,p.x,p.y);
+    else if(fv.mode==="pin"){ if(!fv.pinPh){fvMsg("Bitte zuerst ein Foto antippen.","bad")} else { fvPush(); fv.f.pins=fv.f.pins||[]; fv.f.pinid=(fv.f.pinid||1); fv.f.pins.push({id:fv.f.pinid++,pid:fv.pinPh,x:w.x,y:w.y}); fv.pinPh=null; fvTouch(); fvRenderPanel(); fvDraw(); fvMsg("Foto-Standort gesetzt.","ok") } }
   }
 }
 
@@ -661,13 +954,13 @@ function fvRenderExport(){
   var r=fvBgRect(); if(r&&f.bg.cal){minx=Math.min(minx,r.x);maxx=Math.max(maxx,r.x+r.w);miny=Math.min(miny,r.y);maxy=Math.max(maxy,r.y+r.h)}
   if(minx>maxx) return null;
   var bw=Math.max(maxx-minx,500),bh=Math.max(maxy-miny,500),pw=1800,s=pw/bw; if(bh*s>1800) s=1800/bh;
-  var m=70,W=Math.round(bw*s+2*m),H0=Math.round(bh*s+2*m),fs=Math.max(14,Math.round(W/70));
+  var m=70+Math.max(14,Math.round((bw*s+140)/70))*3,W=Math.round(bw*s+2*m),H0=Math.round(bh*s+2*m),fs=Math.max(14,Math.round(W/70));
   var items=fvLegendItems(),tmp=document.createElement("canvas").getContext("2d"),legH=fs*1.7*(items.length+1)+fs*1.4+fs*3.6;
   var cv=document.createElement("canvas"); cv.width=W; cv.height=Math.round(H0+legH+fs*8); var x=cv.getContext("2d");
   x.fillStyle="#fff"; x.fillRect(0,0,cv.width,cv.height);
   x.save(); x.beginPath(); x.rect(0,0,W,H0); x.clip();
   var saved=fv.f.bg&&!fv.f.bg.cal; // nicht gesetzter Maßstab: Unterlage nicht in den Plan nehmen
-  fvPaintPlan(x,{s:s,tx:m-minx*s,ty:m-miny*s},W,H0,{grid:false,nodes:true,fs:fs,lw:Math.max(3,Math.round(fs/4)),bgAlpha:saved?0:0.55});
+  fvPaintPlan(x,{s:s,tx:m-minx*s,ty:m-miny*s},W,H0,{grid:false,nodes:true,fs:fs,lw:Math.max(3,Math.round(fs/4)),bgAlpha:saved?0:0.55,angles:fv.showAng,symStyle:fv.f.symStyle});
   x.restore();
   x.strokeStyle="#9db4d6"; x.lineWidth=2; x.strokeRect(1,1,W-2,H0-2);
   // Titelzeile
@@ -682,6 +975,11 @@ function fvRenderExport(){
   x.fillStyle="#14202b"; x.font="600 "+fs+"px system-ui,Arial,sans-serif"; x.textAlign="left"; x.fillText("1 m",bx,by+fs*1.3);
   if(f.bg&&!f.bg.cal){x.fillStyle="#b00020"; x.fillText("Achtung: Maßstab der Unterlage nicht gesetzt, Unterlage nicht abgebildet.",bx,by+fs*2.8)}
   return cv;
+}
+/* Grundriss ohne Unterlage als Bild (z. B. fürs Protokoll); verändert den geöffneten Editor nicht */
+function fvRenderFloor(f){
+  var keep=fv.f,keepImg=fv.img; fv.f=Object.assign({},f,{bg:null}); fv.img=null;
+  try{ return fvRenderExport() }finally{ fv.f=keep; fv.img=keepImg }
 }
 function fvExportTeam(){
   var cv=fvRenderExport(); if(!cv){fvMsg("Es ist noch nichts gezeichnet.","bad");return}
@@ -740,6 +1038,10 @@ $("fvDrawB").addEventListener("click",function(){fvMode("draw")});
 $("fvCalB").addEventListener("click",function(){ if(!fv.f.bg){toast("Zuerst eine Unterlage (Bild oder PDF) laden.");fv.panel="bg";fvRenderPanel();return} fvMode("cal") });
 $("fvMeasB").addEventListener("click",function(){ if(!fv.f.bg){toast("Zuerst eine Unterlage (Bild oder PDF) laden.");fv.panel="bg";fvRenderPanel();return} fvMode("cal"); fv.cal={kind:"meas"}; fvRenderPanel() });
 $("fvObjB").addEventListener("click",function(){fvMode("obj")});
+$("fvMvB").addEventListener("click",function(){fvMode("mv")});
+$("fvPinB").addEventListener("click",function(){fv.pinPh=null;fvMode("pin")});
+$("fvAngB").addEventListener("click",function(){fv.showAng=!fv.showAng;fvRenderPanel();fvDraw()});
+$("fvStyB").addEventListener("click",function(){ if(!fv.f) return; fv.f.symStyle=fv.f.symStyle==="norm"?"simple":"norm"; fvTouch(); fvRenderPanel(); fvDraw() });
 $("fvBgB").addEventListener("click",function(){fv.panel="bg";fvRenderPanel()});
 $("fvBgFile").addEventListener("change",function(e){var f=e.target.files&&e.target.files[0]; e.target.value=""; fvImportBg(f)});
 $("fvCheckB").addEventListener("click",function(){fv.panel="check";fvRenderPanel()});
@@ -763,15 +1065,29 @@ $("fvPanel").addEventListener("click",function(e){
   else if(a==="bgLock"){fvPush();fv.f.bg.lock=!fv.f.bg.lock;fvTouch();fvRenderPanel();fvDraw()}
   else if(a==="bgDel"){fvPush();fv.f.bg=null;fv.img=null;fvTouch();fv.panel="";fvRenderPanel();fvDraw()}
   else if(a==="bgPaper"){
-    var n=num($("fvPaperScale").value),bg=fv.f.bg; if(n===null||n<1||n>5000){fvMsg("Bitte einen Maßstab wie 50 für 1:50 eingeben.","bad");return}
-    fvPush(); bg.s=bg.paper*n; bg.scaleN=n; bg.cal=true; bg.how="Planmaßstab 1:"+n; fvTouch(); fvRenderPanel(); fvFit(); fvMsg("Maßstab 1:"+n+" gesetzt. Prüfe mit „Messen“.","ok");
+    var n=num($("fvPaperScale").value),bg=fv.f.bg; if(n===null||n<0.1||n>100000){fvMsg("Bitte einen Maßstab wie 50 für 1:50 eingeben.","bad");return}
+    var pp=bg.paper,um=null,uv=null;
+    if(!pp){ um=$("fvBgUnit").value; uv=num($("fvBgVal").value); if(uv===null||uv<=0||(um==="dpi"&&(uv<20||uv>4000))||(um==="mm"&&(uv<20||uv>5000))){fvMsg("Bitte Auflösung (20 bis 4000 dpi) oder Papierbreite (mm) eingeben.","bad");return} pp=um==="dpi"?25.4/uv:uv/bg.w }
+    fvPush(); bg.s=pp*n; bg.scaleN=n; bg.unitMode=um; bg.unitVal=uv; bg.cal=true; bg.how="Maßstab 1:"+String(n).replace(".",",")+(um?(um==="dpi"?" bei "+uv+" dpi":" bei "+uv+" mm Blattbreite"):""); fvTouch(); fvRenderPanel(); fvFit(); fvMsg("Maßstab 1:"+String(n).replace(".",",")+" gesetzt. Prüfe mit „Messen“.","ok");
   }
+  else if(a==="pinPh"){fv.pinPh=b.getAttribute("data-id");fvRenderPanel()}
+  else if(a==="pinOpen"){var pq=(fv.f.pins||[]).filter(function(q){return q.id===fv.selPin})[0],pf=pq&&fvPhotoOf(pq); if(pf) openModal(pf)}
+  else if(a==="pinDel"){fvPush();fv.f.pins=(fv.f.pins||[]).filter(function(q){return q.id!==fv.selPin});fv.selPin=null;fvTouch();fvRenderPanel();fvDraw()}
+  else if(a==="undo") fvUndo();
   else if(a==="otype"){fv.objType=b.getAttribute("data-t");fvRenderPanel()}
+  else if(a==="ocat"){fv.objCat=b.getAttribute("data-c");var fk=fv.objCat==="bau"?"door":Object.keys(FV_SYM).filter(function(k){return FV_SYM[k].cat===fv.objCat})[0]; if(fk) fv.objType=fk; fvRenderPanel()}
+  else if(a==="orun"){fvMode("draw");fv.drawKind="run:"+b.getAttribute("data-t");fvRenderPanel()}
+  else if(a==="wAng") fvSetWallAngle(); else if(a==="nAng") fvSetCorner(); else if(a==="wDet") fvWallDetails();
+  else if(a==="wAngLock"){var wl=fvW(fv.sel); if(wl){fvPush();fvToggleAngLock(wl);fvTouch();fvRenderPanel();fvDraw()}}
+  else if(a==="nAngLock"){var nn=fvN(fv.selN),wsn=fv.f.walls.filter(function(w){return !w.kind&&(w.a===nn.id||w.b===nn.id)}); if(wsn.length===2){fvPush();var on=!(wsn[0].alock&&wsn[1].alock); wsn.forEach(function(w){ if(on!==!!w.alock) fvToggleAngLock(w) }); fvTouch();fvRenderPanel();fvDraw()}}
+  else if(a==="rzOk"){var wz=fvW(fv.sel),zv=num($("fvRz").value); if(wz&&zv!==null&&zv>=0&&zv<=20000){fvPush();wz.z=zv;fvTouch();fvMsg("Verlegehöhe übernommen.","ok")}else fvMsg("Bitte 0 bis 20000 mm eingeben.","bad")}
+  else if(a==="rotOk") fvRotatePlan();
   else if(a==="oApply") fvObjApply(); else if(a==="roomOk") fvRoomOk();
   else if(a==="oLock"){var ob=fvO(fv.selO); if(ob){fvPush();ob.lock=!ob.lock;fvTouch();fvRenderPanel();fvDraw()}}
   else if(a==="oDel"){var ob2=fvO(fv.selO); if(ob2&&!ob2.lock){fvPush();fv.f.objs=fv.f.objs.filter(function(q){return q.id!==ob2.id});fv.selO=null;fvTouch();fvRenderPanel();fvDraw()}}
   else if(a==="slH"){var sw=fvW(fv.sel),hv=num($("fvSlH").value); if(sw&&hv!==null&&hv>=100&&hv<=20000){fvPush();sw.h=hv;fvTouch();fvRenderPanel();fvDraw();fvMsg("Höhe übernommen.","ok")}else fvMsg("Bitte eine Höhe von 100 bis 20000 mm eingeben.","bad")}
   else if(a==="slSide"){var sw2=fvW(fv.sel); if(sw2){fvPush();sw2.side=-(sw2.side||1);fvTouch();fvDraw()}}
+  else if(a==="scN"){ $("fvPaperScale").value=b.getAttribute("data-n") }
   else if(a==="calOk") fvCalOk();
   else if(a==="calOff") fvMode("sel");
   else if(a==="calAgain"){fv.cal={kind:"meas"};fvRenderPanel();fvDraw()}
@@ -782,13 +1098,17 @@ $("fvPanel").addEventListener("change",function(e){
   if(e.target.id==="fvSnap") fv.snap=e.target.checked;
   if(e.target.id==="fvKind"){fv.drawKind=e.target.value;fvRenderPanel()}
   if(e.target.id==="fvEnd") fv.moveEnd=e.target.value;
+  if(e.target.id==="fvMvWhat"){fv.mvWhat=e.target.value;fvRenderPanel()}
+  if(/^fvO(dm|o|hg)$/.test(e.target.id)){ var od=fvO(fv.selO); if(od&&!od.lock){ fvPush(); if($("fvOdm")) od.dmode=$("fvOdm").value; if($("fvOo")) od.open=$("fvOo").value; if($("fvOhg")) od.hinge=$("fvOhg").value; fvTouch(); fvRenderPanel(); fvDraw() } }
+  if(e.target.id==="fvWv"){ var wv=fvW(fv.sel); if(wv){ fvPush(); var tv0=$("fvWt").value.trim(),t0=tv0?num(tv0):null; if(t0&&t0>=20&&t0<=2000) wv.t=t0; if($("fvWm").value) wv.mat=$("fvWm").value; else delete wv.mat; wv.ref=$("fvWr").value; if(e.target.checked&&!wv.vs) wv.vs={pos:0,len:Math.min(1000,fvLen(wv)),txt:""}; else if(!e.target.checked) delete wv.vs; fvTouch(); fvRenderPanel(); fvDraw() } }
 });
 $("fvPanel").addEventListener("input",function(e){
   if(e.target.id==="fvRh1"||e.target.id==="fvRh2"){var a=num($("fvRh1").value)||0,b=num($("fvRh2").value)||0,t=$("fvRtot"); if(t) t.textContent="Raumhöhe gesamt (OKFF bis Rohdecke): "+(a+b?fvFmt(a+b)+" mm":"–")}
 });
 $("fvPanel").addEventListener("keydown",function(e){
   if(e.key!=="Enter") return; var id=e.target.id;
-  if(/^fvO[wdhspr]$/.test(id)){fvObjApply();return}
+  if(/^fvO[wdhsprz]$/.test(id)){fvObjApply();return}
+  if(id==="fvWa"){fvSetWallAngle();return} if(id==="fvNa"){fvSetCorner();return} if(id==="fvRot"){fvRotatePlan();return}
   if(/^fvR(h1|h2|n)$/.test(id)){fvRoomOk();return}
   if(id==="fvSlH"){var bb=$("fvPanel").querySelector('[data-a="slH"]'); if(bb) bb.click(); return}
   if(id==="fvWLen") fvSetLen(); else if(id==="fvLenIn") fvPlaceLen(); else if(id==="fvCalVal") fvCalOk(); else if(id==="fvPaperScale") {var b=$("fvPanel").querySelector('[data-a="bgPaper"]'); if(b) b.click()}

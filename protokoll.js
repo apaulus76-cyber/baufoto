@@ -3,7 +3,7 @@
 /* BauLog: Baubesprechungsprotokoll aus Copilot-JSON als Word-Datei erzeugen und im Projektordner "Protokolle" ablegen */
 var PROT_AREA="Protokolle";
 var pf={t:[],p:[],a:[],dirty:false,fromForm:false};
-var prot={nr:"",data:null,sel:[],busy:false,blob:null,name:"",known:false,ok:false,seen:false,urls:[]};
+var prot={floors:[],nr:"",data:null,sel:[],busy:false,blob:null,name:"",known:false,ok:false,seen:false,urls:[]};
 var PROT_PROMPT=[
 "Erstelle aus meinen Notizen ein Baustellenprotokoll.","",
 "REGELN",
@@ -184,12 +184,29 @@ function buildDocx(d,nr,project,imgs){
 /* ---------- Dialog ---------- */
 function protFileName(){return "P"+prot.nr+"_Baubesprechung_"+protIsoDate(prot.data.datum)+".docx"}
 function protMsg(html,cls){$("protMsg").className="result"+(cls?" "+cls:""); $("protMsg").innerHTML=html; $("protMsg").hidden=!html}
+/* Grundrisse des Projekts: wählbar wie Fotos, erscheinen als Abbildung im Protokoll */
+function protItem(id){
+  var p=S.photos.filter(function(x){return x.id===id&&!x.deleted})[0]; if(p) return {p:p};
+  var f=prot.floors.filter(function(x){return x.id===id})[0]; return f?{fl:f}:null;
+}
+function protLoadFloors(){
+  return openDB().then(function(){return dbAllS("floors")}).then(function(l){
+    prot.floors=l.filter(function(f){return f.project===S.project&&f.walls&&f.walls.length}).sort(function(a,b){return a.name.localeCompare(b.name,"de",{numeric:true})}).map(function(f){
+      var c=fvRenderFloor(f); return {id:"fl:"+f.id,name:f.name,f:f,thumb:c?scaledCanvas(c,360).toDataURL("image/jpeg",0.7):""};
+    });
+  }).catch(function(){prot.floors=[]});
+}
+function protFloorBlob(it){var c=fvRenderFloor(it.f); return c?canvasBlob(c,0.9):Promise.reject(new Error("Grundriss "+it.name+" ist leer."))}
 function protRenderPhotos(){
   var ps=S.photos.filter(function(p){return p.project===S.project&&!p.deleted}).sort(function(a,b){return seq(a)-seq(b)});
-  $("protPhotos").innerHTML=ps.length?ps.map(function(p){
+  var fl=prot.floors.map(function(f){
+    var i=prot.sel.indexOf(f.id);
+    return '<button type="button" class="rt'+(i>=0?" sel":"")+'" data-id="'+f.id+'" aria-pressed="'+(i>=0)+'"><img alt="" src="'+f.thumb+'" style="background:#fff;object-fit:contain"><span class="nb">'+(i>=0?"Abb. "+(i+1)+" · ":"")+'Grundriss: '+esc(f.name)+'</span></button>';
+  }).join("");
+  $("protPhotos").innerHTML=(fl?'<div class="help" style="grid-column:1/-1;margin:0">Grundrisse aus diesem Projekt (antippen = ins Protokoll)</div>'+fl+(ps.length?'<div class="help" style="grid-column:1/-1;margin:6px 0 0">Fotos</div>':''):'')+(ps.length?ps.map(function(p){
     var i=prot.sel.indexOf(p.id);
     return '<button type="button" class="rt'+(i>=0?" sel":"")+'" data-id="'+p.id+'" aria-pressed="'+(i>=0)+'"><img alt="" src="'+(p.thumbAnn||p.thumb)+'"><span class="nb">'+(i>=0?"Abb. "+(i+1)+" · ":"")+esc(p.loc)+'</span></button>';
-  }).join(""):'<div class="help">In diesem Projekt sind keine Fotos auf dem Gerät.</div>';
+  }).join(""):(fl?'':'<div class="help">In diesem Projekt sind keine Fotos und keine Grundrisse auf dem Gerät.</div>'));
 }
 function protDataOut(){
   var d=Object.assign({},prot.data);
@@ -203,7 +220,7 @@ function protTkInfo(){
 function protRenderInfo(){
   var el=$("protInfo");
   if(!prot.data){el.textContent="";return}
-  el.textContent="Datei: "+protFileName()+" · "+prot.data.punkte.length+" Punkte, "+protDataOut().aufgaben.length+" Aufgaben, "+prot.sel.length+" Fotos";
+  el.textContent="Datei: "+protFileName()+" · "+prot.data.punkte.length+" Punkte, "+protDataOut().aufgaben.length+" Aufgaben, "+prot.sel.length+" Abbildungen";
 }
 function protNextNumber(){
   var cfg=getCfg();
@@ -240,13 +257,13 @@ function protCheck(){
 }
 function protBuild(){
   prot.nr=pad(parseInt($("protNr").value,10)||1,3);
-  var ps=prot.sel.map(function(id){return S.photos.filter(function(p){return p.id===id})[0]}).filter(Boolean);
-  return Promise.all(ps.map(function(p,i){
-    var src=p.annBlob||p.blob;
-    return blobToImage(src).then(function(img){
-      var c=scaledCanvas(img,1100);
-      return canvasBlob(c,0.78).then(function(b){return b.arrayBuffer()}).then(function(ab){
-        var cap=(prot.data.bilder[i]&&prot.data.bilder[i].text)||(p.loc+(p.note?", "+p.note:""));
+  var ps=prot.sel.map(protItem).filter(Boolean);
+  return Promise.all(ps.map(function(it,i){
+    var p=it.p, src=p?Promise.resolve(p.annBlob||p.blob):protFloorBlob(it.fl);
+    return src.then(blobToImage).then(function(img){
+      var c=scaledCanvas(img,it.fl?1500:1100);
+      return canvasBlob(c,it.fl?0.88:0.78).then(function(b){return b.arrayBuffer()}).then(function(ab){
+        var cap=(prot.data.bilder[i]&&prot.data.bilder[i].text)||(p?(p.loc+(p.note?", "+p.note:"")):("Grundriss "+it.fl.name));
         return {w:c.width,h:c.height,bytes:new Uint8Array(ab),text:cap};
       });
     });
@@ -275,9 +292,10 @@ function protUpload(){
 }
 function openProt(){
   $("protProj").textContent=S.project||"(kein Projekt)";
-  $("protJson").value=store.get("bf_protdraft|"+S.project,"")||""; try{prot.sel=JSON.parse(store.get("bf_protsel|"+S.project,"[]"))}catch(e){prot.sel=[]} prot.sel=prot.sel.filter(function(id){return S.photos.some(function(p){return p.id===id&&!p.deleted})}); prot.data=null; $("protNr").value="";
+  $("protJson").value=store.get("bf_protdraft|"+S.project,"")||""; try{prot.sel=JSON.parse(store.get("bf_protsel|"+S.project,"[]"))}catch(e){prot.sel=[]} prot.sel=prot.sel.filter(function(id){return /^fl:/.test(id)||S.photos.some(function(p){return p.id===id&&!p.deleted})}); prot.data=null; $("protNr").value="";
   protTkInfo(); protMsg(""); protRenderInfo(); protRenderPhotos(); prot.ok=false; prot.seen=false; pfOpen(); protBtns();
   $("protModal").hidden=false;
+  protLoadFloors().then(function(){ prot.sel=prot.sel.filter(function(id){return !/^fl:/.test(id)||prot.floors.some(function(f){return f.id===id})}); store.set("bf_protsel|"+S.project,JSON.stringify(prot.sel)); protRenderPhotos(); protRenderInfo() });
 }
 $("protBtn").addEventListener("click",function(){ if(!S.project){toast("Bitte zuerst ein Projekt wählen.");return} openProt() });
 $("protClose").addEventListener("click",function(){$("protModal").hidden=true});
@@ -340,14 +358,19 @@ function protPrevClose(){ $("protPrev").hidden=true; prot.urls.forEach(function(
 function protPreview(){
   if(!prot.ok||!prot.data) return;
   prot.nr=pad(parseInt($("protNr").value,10)||1,3); $("protNr").value=prot.nr;
-  var ps=prot.sel.map(function(id){return S.photos.filter(function(p){return p.id===id})[0]}).filter(Boolean);
+  var ps=prot.sel.map(protItem).filter(Boolean);
   prot.urls.forEach(function(u){URL.revokeObjectURL(u)}); prot.urls=[];
-  var imgs=ps.map(function(p,i){ var u=URL.createObjectURL(p.annBlob||p.blob); prot.urls.push(u); var cap=(prot.data.bilder[i]&&prot.data.bilder[i].text)||(p.loc+(p.note?", "+p.note:"")); return {url:u,text:cap} });
-  var d=protDataOut();
-  $("protPrevBody").innerHTML=protPreviewHtml(d,prot.nr,S.project,imgs);
-  $("protPrevName").textContent=protFileName()+" · "+d.punkte.length+" Punkte, "+d.aufgaben.length+" Aufgaben, "+imgs.length+" Fotos";
-  $("protPrev").hidden=false; $("protPrevScroll").scrollTop=0;
-  prot.seen=true; protBtns();
+  Promise.all(ps.map(function(it,i){
+    var p=it.p; return (p?Promise.resolve(p.annBlob||p.blob):protFloorBlob(it.fl)).then(function(bl){
+      var u=URL.createObjectURL(bl); prot.urls.push(u); var cap=(prot.data.bilder[i]&&prot.data.bilder[i].text)||(p?(p.loc+(p.note?", "+p.note:"")):("Grundriss "+it.fl.name)); return {url:u,text:cap};
+    });
+  })).then(function(imgs){
+    var d=protDataOut();
+    $("protPrevBody").innerHTML=protPreviewHtml(d,prot.nr,S.project,imgs);
+    $("protPrevName").textContent=protFileName()+" · "+d.punkte.length+" Punkte, "+d.aufgaben.length+" Aufgaben, "+imgs.length+" Abbildungen";
+    $("protPrev").hidden=false; $("protPrevScroll").scrollTop=0;
+    prot.seen=true; protBtns();
+  }).catch(function(e){protMsg("Vorschau nicht möglich: "+esc(e.message),"bad")});
 }
 $("protPrevBtn").addEventListener("click",protPreview);
 $("protPrevClose").addEventListener("click",protPrevClose);

@@ -5,7 +5,7 @@
 var NCOLS=["#111111","#1a4fd8","#d12b2b","#1e8a3c","#e08a00","#ffe100"];
 var NCOLN=["Schwarz","Blau","Rot","Grün","Orange","Gelb"];
 var NW=[2,3.5,6], PH=1.4142, EXPORT_W=1654;
-var nt={sel:{strokes:[],imgs:[],pg:-1},op:null,n:null,pg:0,tool:"pen",col:0,zoom:1,undo:[],redo:[],cur:null,erase:null,pan:null,penSeen:false,saveT:null};
+var nt={sel:{strokes:[],imgs:[],pg:-1},op:null,n:null,pg:0,tool:"pen",col:0,zoom:1,undo:[],redo:[],cur:null,erase:null,pan:null,penSeen:!!store.get("bf_penseen",false),saveT:null};
 function noteBlank(){return {paper:"blank",strokes:[]}}
 function paintPaper(ctx,W,H,paper){
   ctx.fillStyle="#fff"; ctx.fillRect(0,0,W,H);
@@ -249,6 +249,9 @@ function eraseAt(e){
 /* Stifterkennung: genau ein Zeichen-Zeiger zur Zeit. Weitere Zeiger (Handballen, zweiter Finger) stoeren einen laufenden Strich nicht. */
 nt.pid=null; nt.panPid=null; nt.lastPen=0;
 function ntPenBusy(){return nt.pid!=null&&nt.penDown||Date.now()-nt.lastPen<700}
+/* Merken, dass an diesem Gerät ein Stift benutzt wird (bleibt nach Neustart erhalten): ab dann zeichnet der Finger nicht mehr, sondern schiebt die Seite */
+function ntPenFlag(e){ if(e.pointerType==="pen"&&!nt.penSeen){ nt.penSeen=true; store.set("bf_penseen",true) } }
+window.addEventListener("pointerdown",ntPenFlag,true); window.addEventListener("pointermove",ntPenFlag,true);
 ncv.addEventListener("pointerdown",function(e){
   if(!nt.n) return;
   e.preventDefault();
