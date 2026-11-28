@@ -12,6 +12,20 @@ function plTouch(p){p.ver=(p.ver||0)+1; p.fail=null; p.touchT=Date.now(); return
 function pinsOf(p){return (p.pins||[]).filter(function(x){return !x.del})}
 function plNewId(){var id=""; while(id.length<6) id+=Math.random().toString(36).slice(2); return id.slice(0,6)}
 function plDeleted(){return store.get("bf_pldel",[])}
+function plDelQ(){var q=store.get("bf_pldelq",[]); return Array.isArray(q)?q:[]}
+/* Geloeschte Plaene: eine neue Pins-Datei mit deleted:true ablegen (nichts wird im Team ueberschrieben oder entfernt) */
+function plDelFlush(){
+  var cfg=getCfg(), q=plDelQ(); if(!cfg||!q.length||!online()||plDelFlush.busy) return Promise.resolve();
+  plDelFlush.busy=true;
+  function one(it,tries){
+    var doc={app:"BauLog "+VERSION,kind:"plan-pins",project:it.project,deleted:true,plan:{id:it.id,name:it.name,file:it.fb+".jpg",w:it.w,h:it.h},rev:it.rev,saved:new Date().toISOString(),pins:[]};
+    return toB64(new Blob([JSON.stringify(doc,null,2)],{type:"application/json"})).then(function(d){
+      return sendFile(cfg,{project:projForFlow(it.project),location:"",filename:it.fb+"_pins_r"+it.rev+".json",data:d,area:PLAN_AREA});
+    }).then(function(r){ if(r==="dup"&&tries<8){ it.rev++; return one(it,tries+1) } return r });
+  }
+  var rest=[];
+  return q.reduce(function(ch,it){ return ch.then(function(){return one(it,0)}).then(function(r){ if(r!=="ok") rest.push(it) }) },Promise.resolve()).then(function(){ store.set("bf_pldelq",rest); plDelFlush.busy=false },function(){ plDelFlush.busy=false });
+}
 function plMsg(t,cls){var b=$("plInfo"); b.textContent=t||""; b.className="help"+(cls?" "+cls:"")}
 
 /* ---------- Planbild einlesen (Bild oder PDF) ---------- */
@@ -171,11 +185,13 @@ $("pvDel").addEventListener("click",function(){
   var b=$("pvDel"), p=pv.plan; if(!p) return;
   if(b.getAttribute("data-sure")!=="1"){b.setAttribute("data-sure","1");b.textContent="Wirklich löschen? Nochmal tippen";setTimeout(function(){b.removeAttribute("data-sure");b.textContent="Plan löschen"},4000);return}
   b.removeAttribute("data-sure"); b.textContent="Plan löschen";
+  var q=plDelQ(); q.push({project:p.project,id:p.id,fb:p.fb,name:p.name,w:p.w,h:p.h,rev:(p.pinsRev||0)+1}); store.set("bf_pldelq",q);
   p.deleted=true; S.plans=S.plans.filter(function(x){return x!==p});
   var dl=plDeleted(); if(dl.indexOf(p.id)<0){dl.push(p.id);store.set("bf_pldel",dl)}
   dbWriteS("plans",function(st){st.delete(p.id)}).then(function(){
     pv.plan=null; $("planView").hidden=true; $("plans").hidden=false; plRender(); renderStatus();
-    toast("Plan nur auf diesem Gerät gelöscht. Im Team bleibt er liegen.");
+    toast("Plan gelöscht. Im Team bleiben die Dateien liegen, der Plan wird dort als gelöscht markiert (andere Geräte blenden ihn aus).");
+    plDelFlush();
   });
 });
 var pvSt=$("pvStage");
@@ -353,7 +369,7 @@ function plSync(manual){
   if(!cfg||!cfg.listUrl){ if(manual) plMsg("Der Abfrage-Flow ist nicht eingerichtet (Einstellungen). Ohne ihn werden Pläne nur gesichert, nicht geholt.","warn"); return Promise.resolve() }
   if(!online()){ if(manual) plMsg("Offline. Der Abgleich läuft, sobald du online bist.","warn"); return Promise.resolve() }
   if(pv.syncing) return Promise.resolve();
-  pv.syncing=true; var proj=S.project, gone=plDeleted(), nNew=0, nUpd=0;
+  pv.syncing=true; var proj=S.project, gone=plDeleted(), nNew=0, nUpd=0; plDelFlush();
   if(manual) plMsg("Gleiche mit Teams ab …");
   return remCall({action:"files",project:projForFlow(proj),location:"",area:PLAN_AREA}).then(function(j){return (j&&j.files)||[]},function(e){ if(e.code===404) return []; throw e }).then(function(files){
     var imgs={}, pins={};
@@ -369,6 +385,10 @@ function plSync(manual){
         if(local){
           if(!pr||pr.rev<=(local.pinsRev||0)) return;
           return plGetJson(proj,pr.name).then(function(doc){
+            if(doc&&doc.deleted){   // auf einem anderen Geraet geloescht: hier ausblenden (Dateien im Team bleiben)
+              local.deleted=true; S.plans=S.plans.filter(function(x){return x!==local}); var dl=plDeleted(); if(dl.indexOf(id)<0){dl.push(id);store.set("bf_pldel",dl)}
+              nUpd++; return dbWriteS("plans",function(st){st.delete(id)});
+            }
             var merged=plMergePins(local.pins,doc.pins), changed=plSig(merged)!==plSig(doc.pins);
             var mineChanged=plSig(merged)!==plSig(local.pins);
             local.pins=merged; local.pinsRev=pr.rev;
@@ -379,7 +399,11 @@ function plSync(manual){
           });
         }
         var nm=imgs[id].fb.replace(/^Plan_/,"").replace(/_[a-z0-9]{6}$/,"");
-        return Promise.all([plGet(proj,imgs[id].name),pr?plGetJson(proj,pr.name):Promise.resolve(null)]).then(function(r){
+        return (pr?plGetJson(proj,pr.name):Promise.resolve(null)).then(function(doc0){
+          if(doc0&&doc0.deleted){ var dl2=plDeleted(); if(dl2.indexOf(id)<0){dl2.push(id);store.set("bf_pldel",dl2)} return null }
+          return plGet(proj,imgs[id].name).then(function(g){return [g,doc0]});
+        }).then(function(r){
+          if(!r) return;
           var blob=b64ToBlob(r[0]), doc=r[1];
           return blobToImage(blob).then(function(img){
             var p={id:id,project:proj,name:(doc&&doc.plan&&doc.plan.name)||nm,fb:imgs[id].fb,blob:blob,w:img.naturalWidth||img.width,h:img.naturalHeight||img.height,

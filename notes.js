@@ -128,7 +128,7 @@ function noteMeta(n){
   var ph=S.photos.filter(function(p){return p.id===n.photoId})[0];
   return {app:"BauLog "+VERSION,project:n.project,title:n.title,location:n.loc||"",
     photo:ph?jname(ph):(n.photoName||null), annotatedPhoto:(ph&&ph.annBlob)?(ph.base+"_bemasst"+rv(ph)+".jpg"):null,
-    text:n.text||"",typedText:ntAllTyped(n),created:new Date(n.time).toISOString(), pages:n.pages.map(function(_,i){return noteFile(n,i)})};
+    text:n.text||"",typedText:ntAllTyped(n),textFelder:n.pages.reduce(function(a,pg,i){(pg.texts||[]).forEach(function(t){ if(t.t) a.push({seite:i+1,x:t.x,y:t.y,breite:t.w,groesse:t.sz,farbe:t.c,text:t.t}) }); return a},[]),created:new Date(n.time).toISOString(), pages:n.pages.map(function(_,i){return noteFile(n,i)})};
 }
 function noteBlob(n,i){
   if(i>=n.pages.length) return Promise.resolve(new Blob([JSON.stringify(noteMeta(n),null,2)],{type:"application/json"}));
@@ -485,7 +485,7 @@ function ntxPos(){
   var ed=$("ntTxEd"), t=nt.txBox; if(!t||ed.hidden) return;
   var cssW=ncv.clientWidth, ta=$("ntTxTa");
   ed.style.left=(ncv.offsetLeft+t.x*cssW-2)+"px"; ed.style.top=(ncv.offsetTop+t.y*cssW-2)+"px"; ed.style.width=(t.w*cssW+4)+"px";
-  ta.style.fontSize=(t.sz*cssW)+"px"; ta.style.lineHeight="1.3"; ta.style.color=t.c||"#111";
+  ta.style.fontSize=Math.max(16,t.sz*cssW)+"px";   // unter 16 px zoomt iOS beim Fokussieren ta.style.lineHeight="1.3"; ta.style.color=t.c||"#111";
   ta.style.height="auto"; ta.style.height=Math.max(ta.scrollHeight,t.sz*cssW*1.5)+"px";
 }
 function ntxOpen(t,isNew,before){
@@ -758,6 +758,12 @@ function ntTextForCopy(){
   if(free&&free===(nt.n.tplText||"").trim()&&typed) free="";   // reine Vorlage nicht doppelt
   return [typed,free].filter(Boolean).join("\n\n");
 }
+$("ntToProt").addEventListener("click",function(){
+  if(!nt.n) return; ntxClose(); var tx=ntTextForCopy();
+  if(!tx){ntInfoMsg("Noch kein Text vorhanden. Schreibe mit dem Textwerkzeug oder im Textfeld.");return}
+  var c=pfImportText(tx); ntFlush(); closeNote(); $("notes").hidden=true; openProt();
+  protMsg("Aus der Notiz übernommen: "+c.punkte+" Punkt"+(c.punkte===1?"":"e")+", "+c.aufgaben+" Aufgabe"+(c.aufgaben===1?"":"n")+", "+c.teilnehmer+" Teilnehmer. Bitte Formular prüfen und ergänzen. Handschrift bleibt außen vor.","ok");
+});
 $("ntCopyTyped").addEventListener("click",function(){
   if(!nt.n) return; ntxClose(); var tx=ntTextForCopy();
   if(!tx){ntInfoMsg("Noch kein getippter Text vorhanden. Wähle „Text“ in der Werkzeugleiste und tippe auf die Seite.");return}

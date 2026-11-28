@@ -191,3 +191,36 @@ $("wipeBtn").addEventListener("click",function(){
 });
 
 
+
+/* ---------- Gesamtsicherung eines Projekts: Fotos, Notizen, Pläne, Aufgaben (alles, was auf diesem Gerät liegt) ---------- */
+function buildZipAll(){
+  var proj=S.project; if(!proj){expMsg("warn","Bitte zuerst ein Projekt wählen.");return}
+  $("zipAllBtn").disabled=true; expMsg("warn","Erstelle Gesamtsicherung …");
+  var files=[], root=safeName(proj)+"/", enc=new TextEncoder(), stats={f:0,n:0,p:0,t:0};
+  function add(name,blob){ return blob.arrayBuffer().then(function(b){files.push({name:root+name,data:new Uint8Array(b)})}) }
+  var chain=Promise.resolve();
+  S.photos.filter(function(p){return p.project===proj&&!p.deleted}).forEach(function(p){
+    chain=chain.then(function(){
+      var dir="02 Fotos/"+safeName(p.loc)+"/";
+      return partsOf(p).reduce(function(c2,k){ return c2.then(function(){var f=jobFile(p,k); stats.f++; return add(dir+f.name,f.blob)}) },Promise.resolve());
+    });
+  });
+  S.notes.filter(function(n){return n.project===proj&&!n.deleted&&!noteEmpty(n)}).forEach(function(n){
+    chain=chain.then(function(){
+      var dir="03 Notizen/"+safeName(stamp(new Date(n.time)).slice(0,10)+" "+(n.title||"Notiz"),80)+"/"; stats.n++;
+      var c2=Promise.resolve();
+      for(var i=0;i<=n.pages.length;i++) (function(i){ c2=c2.then(function(){return noteBlob(n,i)}).then(function(b){return add(dir+(i<n.pages.length?noteFile(n,i):"Verknuepfung.json"),b)}) })(i);
+      return c2;
+    });
+  });
+  S.plans.filter(function(p){return p.project===proj&&!p.deleted}).forEach(function(p){
+    chain=chain.then(function(){ stats.p++; return add("Plaene/"+p.fb+".jpg",p.blob) }).then(function(){ return add("Plaene/"+p.fb+"_pins.json",new Blob([JSON.stringify(plPinsDoc(p,p.pinsRev||0),null,2)],{type:"application/json"})) });
+  });
+  chain=chain.then(function(){
+    var t=tkData(proj); if(t.list&&t.list.length){ stats.t=t.list.length; files.push({name:root+"Aufgaben/Aufgaben.json",data:enc.encode(JSON.stringify({project:proj,saved:new Date().toISOString(),tasks:t.list},null,2))}) }
+    if(!files.length) throw new Error("leer");
+    var name=safeName(proj)+"_Gesamtsicherung_"+stamp(new Date()).slice(0,10)+".zip";
+    return deliver(makeZip(files),name,"application/zip").then(function(){expMsg("ok","Gesamtsicherung erstellt: "+name+" ("+stats.f+" Foto-Dateien, "+stats.n+" Notizen, "+stats.p+" Pläne, "+stats.t+" Aufgaben)")});
+  }).catch(function(e){expMsg(e&&e.message==="leer"?"warn":"bad",e&&e.message==="leer"?"Auf diesem Gerät liegt für das Projekt nichts zum Sichern.":"Die Gesamtsicherung konnte nicht erstellt werden.")}).then(function(){$("zipAllBtn").disabled=false});
+}
+$("zipAllBtn").addEventListener("click",buildZipAll);

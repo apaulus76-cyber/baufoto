@@ -166,6 +166,9 @@
       <label>Bild erweitern
         <select id="edExt" aria-label="Bild erweitern, damit der Lupen-Ausschnitt neben dem Foto liegen kann"><option value="">Nein</option><option value="r">Rechts</option><option value="l">Links</option><option value="t">Oben</option><option value="b">Unten</option><option value="lr">Rechts und links</option><option value="tb">Oben und unten</option></select>
       </label>
+      <label>Randbreite
+        <select id="edExtW" aria-label="Breite des erweiterten Rands"><option value="0.3">30 %</option><option value="0.45">45 %</option><option value="0.6" selected>60 %</option><option value="0.8">80 %</option></select>
+      </label>
       <label>Stift
         <select id="edPenCol" aria-label="Stiftfarbe"><option value="0">Rot</option><option value="1">Gelb</option><option value="2">Weiß</option><option value="3">Schwarz</option><option value="4">Blau</option><option value="5">Grün</option></select>
       </label>
@@ -211,7 +214,7 @@
 <div class="modal" id="protModal" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-label="Baustellenprotokoll">
     <h2 style="margin-top:0">Baustellenprotokoll</h2>
-    <div class="help">Projekt „<span id="protProj"></span>“. Notizen in Copilot zu JSON machen lassen, die Antwort hier einfügen.</div>
+    <div class="help">Projekt „<span id="protProj"></span>“. Fülle das Formular aus (oder übernimm es aus einer Notiz). Alternativ: Copilot-Ergebnis einfügen, es füllt das Formular.</div>
     <div class="row" style="margin:8px 0"><button class="small" id="protPrompt" type="button">Copilot-Anweisung kopieren</button><button class="small" id="protPaste" type="button">Aus Zwischenablage einfügen</button></div>
     <details id="pfD" class="pfd" open><summary>Formular: Protokoll direkt ausfüllen</summary>
     <div id="pfBox">
@@ -263,7 +266,7 @@
 <!-- Vorschau Baustellenprotokoll -->
 <div class="modal" id="protPrev" hidden>
   <div class="sheet pvsheet" role="dialog" aria-modal="true" aria-label="Vorschau Protokoll">
-    <div class="help" style="margin:0 0 6px"><b>Vorschau</b> · <span id="protPrevName"></span><br>So sieht der Inhalt aus. In Word ist das Layout etwas anders (Seitenumbrüche, Schrift).</div>
+    <div class="help" style="margin:0 0 6px"><b>Vorschau</b> · <span id="protPrevName"></span><br>So sieht der Inhalt aus. Die Seitenumbrüche fallen in Word etwas anders.</div>
     <div class="pvscroll" id="protPrevScroll"><div class="pvpaper" id="protPrevBody"></div></div>
     <div class="row" style="margin-top:8px">
       <button type="button" id="protPrevClose">Zurück zum Protokoll</button>
@@ -363,6 +366,7 @@
       <div class="row" style="margin-top:6px;flex-wrap:wrap">
         <button id="ntDict" type="button" class="small" hidden>Diktieren</button>
         <button id="ntRec" type="button" class="small" hidden>Handschrift erkennen</button>
+        <button id="ntToProt" type="button" class="small">Ins Protokoll-Formular übernehmen</button>
         <button id="ntCopyTyped" type="button" class="small">Nur Text kopieren</button>
         <button id="ntCopyTxt" type="button" class="small">Text + Anweisung kopieren</button>
         <button id="ntCopyAll" type="button" class="small">Ganze Notiz als Bild kopieren</button>
@@ -497,6 +501,7 @@
     <div class="acts">
       <button id="pdfBtn" type="button" class="primary">PDF-Bericht</button>
       <button id="zipBtn" type="button">Sicherung (ZIP)</button>
+      <button id="zipAllBtn" type="button">Alles sichern (Fotos, Notizen, Pläne, Aufgaben)</button>
     </div>
     <div id="expResult"></div>
     <div class="acts"><button id="wipeBtn" type="button" class="danger" style="flex:1">Fotos dieses Umfangs vom Gerät löschen …</button></div>

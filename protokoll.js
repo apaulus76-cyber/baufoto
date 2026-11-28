@@ -223,8 +223,8 @@ function protBtns(){
 function protChanged(){prot.blob=null;prot.seen=false;protBtns()}
 function protCheck(){
   prot.blob=null; prot.ok=false; prot.seen=false; protBtns();
-  if(pf.dirty||!$("protJson").value.trim()){ $("protJson").value=JSON.stringify(pfGet(),null,1); pf.dirty=false }
-  var fromForm=pf.fromForm; pf.fromForm=false;
+  var fromForm=false;
+  if(pf.dirty||!$("protJson").value.trim()){ $("protJson").value=JSON.stringify(pfGet(),null,1); pf.dirty=false; fromForm=true }
   var o; try{o=protParse($("protJson").value)}catch(e){prot.data=null;protMsg(esc(e.message),"bad");protRenderInfo();return Promise.resolve()}
   prot.data=protNorm(o); store.set("bf_protdraft|"+S.project,$("protJson").value); if(!fromForm) pfSet(prot.data);
   var probs=protProblems(prot.data);
@@ -286,7 +286,7 @@ $("protTk").addEventListener("change",function(){protChanged();protRenderInfo()}
 $("protNr").addEventListener("input",protChanged);
 $("protDl").addEventListener("click",protDownload);
 $("protUp").addEventListener("click",protUpload);
-$("protJson").addEventListener("input",function(){prot.ok=false;protChanged();store.set("bf_protdraft|"+S.project,$("protJson").value)});
+$("protJson").addEventListener("input",function(){pf.dirty=false;prot.ok=false;protChanged();store.set("bf_protdraft|"+S.project,$("protJson").value)});
 $("protPhotos").addEventListener("click",function(e){
   var b=e.target.closest(".rt"); if(!b) return; var id=b.getAttribute("data-id"), i=prot.sel.indexOf(id);
   if(i>=0) prot.sel.splice(i,1); else prot.sel.push(id);
@@ -295,7 +295,7 @@ $("protPhotos").addEventListener("click",function(e){
 });
 $("protPaste").addEventListener("click",function(){
   if(!navigator.clipboard||!navigator.clipboard.readText){protMsg("Dein Browser erlaubt das Einfügen per Knopf nicht. Halte im Feld gedrückt und wähle „Einfügen“.","warn");return}
-  navigator.clipboard.readText().then(function(t){$("protJson").value=t;protCheck()},function(){protMsg("Zugriff auf die Zwischenablage nicht erlaubt. Halte im Feld gedrückt und wähle „Einfügen“.","warn")});
+  navigator.clipboard.readText().then(function(t){$("protJson").value=t;pf.dirty=false;protCheck()},function(){protMsg("Zugriff auf die Zwischenablage nicht erlaubt. Halte im Feld gedrückt und wähle „Einfügen“.","warn")});
 });
 $("protPrompt").addEventListener("click",function(){
   function ok(){protMsg("Copilot-Anweisung kopiert. In Copilot einfügen, darunter deine Notizen, senden, die Antwort hier einfügen.","ok")}
@@ -306,25 +306,35 @@ $("protPrompt").addEventListener("click",function(){
 /* ---------- Vorschau (HTML-Darstellung derselben Daten wie die Word-Datei) ---------- */
 function pvTable(head,rows,cls){
   return '<table class="pvt'+(cls||"")+'">'+(head?'<thead><tr>'+head.map(function(h){return '<th>'+esc(h)+'</th>'}).join("")+'</tr></thead>':"")+'<tbody>'+rows.map(function(r){
-    return '<tr>'+r.map(function(c){ if(c&&typeof c==="object") return '<td'+(c.color?' style="color:#'+c.color+';font-weight:700"':"")+'>'+(c.html!=null?c.html:esc(c.t))+'</td>'; return '<td>'+esc(c)+'</td>' }).join("")+'</tr>';
+    return '<tr>'+r.map(function(c){ if(c&&typeof c==="object") return '<td>'+(c.html!=null?c.html:esc(c.t))+'</td>'; return '<td>'+esc(c)+'</td>' }).join("")+'</tr>';
   }).join("")+'</tbody></table>';
 }
+function pvLab(l,v){ return v?'<div class="pvl">'+esc(l)+'</div><div class="pvv">'+esc(v)+'</div>':"" }
+/* Vorschau im Aufbau der Word-Vorlage: Seitenleiste (Logo, Projektdaten, Signatur) links, Inhalt rechts */
 function protPreviewHtml(d,nr,project,imgs){
-  var h='<h1>Baubesprechungsprotokoll</h1><div class="pvsub">'+esc((d.art||"Baubesprechung")+" · "+project)+'</div>';
-  var info=[["Protokoll-Nr.",nr],["Projekt",project],["Art",d.art],["Datum",d.datum+(d.uhrzeit?", "+d.uhrzeit+" Uhr":"")],["Anlass",d.anlass],["Ort",[d.strasse,d.plz_ort].filter(Boolean).join(", ")],["Bauabschnitt",d.bauabschnitt],["Ansprechpartner",d.ansprechpartner],["Status",d.status]].filter(function(r){return r[1]});
-  h+=pvTable(null,info.map(function(r){return [{t:r[0],color:"5F6B66"},r[1]]}),"lab");
-  if(d.bautenstand) h+='<h2>Bautenstand</h2><p>'+esc(d.bautenstand).replace(/\n/g,"<br>")+'</p>';
-  if(d.teilnehmer.length) h+='<h2>Teilnehmer</h2>'+pvTable(["Name","Firma","Funktion"],d.teilnehmer.map(function(t){return [t.name,t.firma,t.funktion]}));
-  if(d.punkte.length) h+='<h2>Besprechungspunkte</h2>'+pvTable(["Nr.","Thema und Inhalt","Status","Verantwortlich","Bis","Abb."],d.punkte.map(function(p,i){
-    return [String(i+1),{html:(p.thema?'<b>'+esc(p.thema)+'</b>':"")+(p.inhalt?'<div>'+esc(p.inhalt).replace(/\n/g,"<br>")+'</div>':"")},{t:p.status,color:protStatusColor(p.status)},p.verantwortlich,p.bis,p.abb];
-  }));
-  if(d.aufgaben.length) h+='<h2>Aufgaben</h2>'+pvTable(["Aufgabe","Wer","Bis","Status"],d.aufgaben.map(function(a){return [a.was,a.wer,a.bis,{t:a.status,color:protStatusColor(a.status)}]}));
-  if(d.naechster_termin) h+='<h2>Nächster Termin</h2><p>'+esc(d.naechster_termin)+'</p>';
-  if(d.verteiler.length) h+='<h2>Verteiler</h2><p>'+esc(d.verteiler.join(", "))+'</p>';
-  if(imgs.length) h+='<h2>Fotodokumentation</h2><div class="pvimgs">'+imgs.map(function(im,i){return '<figure><img alt="Abb. '+(i+1)+'" src="'+im.url+'"><figcaption>Abb. '+(i+1)+(im.text?': '+esc(im.text):"")+'</figcaption></figure>'}).join("")+'</div>';
-  var ew=d.einwandsfrist||protPlus7(d.datum); if(ew) h+='<p class="pvew">Einwände gegen dieses Protokoll bitte bis '+esc(ew)+' mitteilen, sonst gilt es als akzeptiert.</p>';
-  h+='<div class="pvfoot">Protokoll '+esc(nr)+' · '+esc(project)+'</div>';
-  return h;
+  var today=pfToday(), strasse=[d.strasse].filter(Boolean).join(""), side='<aside class="pvside"><img class="pvlogo" alt="Henry Schein Dental" src="data:image/png;base64,'+VORLAGE.png+'">'
+   +'<div class="pvbl"><div class="pvl">PROJEKT</div><div class="pvv pvp">'+esc(project)+'</div>'
+   +(d.strasse||d.plz_ort?'<div class="pvl">ADRESSE</div><div class="pvv">'+esc(d.strasse)+'<br>'+esc(d.plz_ort)+'</div>':"")
+   +(d.bauabschnitt?'<div class="pvl">BAUABSCHNITT / STOCKWERK</div><div class="pvv">'+esc(d.bauabschnitt)+'</div>':"")
+   +(d.datum?'<div class="pvl">DATUM</div><div class="pvv">'+esc(d.datum)+(d.uhrzeit?'<br>'+esc(d.uhrzeit)+' Uhr':"")+'</div>':"")
+   +(d.anlass?'<div class="pvl">ANLASS</div><div class="pvv">'+esc(d.anlass)+'</div>':"")
+   +(d.ansprechpartner?'<div class="pvl">ANSPRECHPARTNER VOR ORT</div><div class="pvv">'+esc(d.ansprechpartner)+'</div>':"")
+   +'</div><div class="pvsg"><b>Alexander Paulus</b><div class="pvsm">Regionalleiter Montagen<br>Henry Schein Dental Deutschland GmbH<br>Dr. Emil-Brichta-Str. 5<br>94036 Passau</div><div class="pvsm"><span>MOBIL</span> +49 172 6568855<br><span>TEL.</span> +49 851 9597-214<br><span>MAIL</span><br>alexander.paulus@henryschein.de<br><span>WEB</span><br>www.henryschein-dental.de</div></div></aside>';
+  var m='<div class="pvmain"><div class="pvart">'+esc(d.art||"Baubesprechung")+'</div><h1>Besprechungsprotokoll</h1><div class="pvmeta">Protokoll-Nr.: '+esc(nr)+' &nbsp;·&nbsp; Erstellt am '+esc(today)+(d.status?' &nbsp;·&nbsp; Status: '+esc(d.status):"")+'</div>';
+  if(d.teilnehmer.length) m+='<h2>Teilnehmer</h2>'+pvTable(["Name","Firma / Abteilung","Funktion"],d.teilnehmer.map(function(t){return [t.name,t.firma,t.funktion]}));
+  if(d.bautenstand) m+='<h2>Bautenstand</h2><p>'+esc(d.bautenstand).replace(/\n/g,"<br>")+'</p>';
+  if(d.punkte.length){ m+='<h2>Besprechungspunkte</h2>'; d.punkte.forEach(function(p,i){
+    var meta=[]; if(p.verantwortlich) meta.push("Verantwortlich: "+p.verantwortlich); if(p.bis) meta.push("Bis: "+p.bis); if(p.abb) meta.push("Abb. "+p.abb);
+    m+='<div class="pvpt"><span class="pvn">'+(i+1)+'</span> <b>'+esc(p.thema)+'</b>'+(p.status?' <span class="pvst">(Status: '+esc(p.status)+')</span>':"")+'</div>'+(p.inhalt?'<p>'+esc(p.inhalt).replace(/\n/g,"<br>")+'</p>':"")+(meta.length?'<div class="pvmt">'+esc(meta.join("   ·   "))+'</div>':"");
+  }) }
+  if(d.aufgaben.length) m+='<h2>Aufgabenliste</h2>'+pvTable(["Nr.","Was","Wer","Bis wann","Status"],d.aufgaben.map(function(a,i){return [String(i+1),a.was,a.wer,a.bis,a.status]}));
+  if(imgs.length) m+='<h2>Bilder</h2><div class="pvimgs">'+imgs.map(function(im,i){return '<figure><img alt="Abb. '+(i+1)+'" src="'+im.url+'"><figcaption>Abb. '+(i+1)+(im.text?': '+esc(im.text):"")+'</figcaption></figure>'}).join("")+'</div>';
+  if(d.naechster_termin||d.verteiler.length) m+='<h2>Nächster Termin und Verteiler</h2>';
+  if(d.naechster_termin) m+='<p><b>Nächster Termin:</b> '+esc(d.naechster_termin)+'</p>';
+  if(d.verteiler.length) m+='<p><b>Verteiler:</b> '+esc(d.verteiler.join(", "))+'</p>';
+  var ew=d.einwandsfrist||protPlus7(d.datum); if(ew) m+='<p class="pvew">Einwände gegen dieses Protokoll bitte bis '+esc(ew)+' mitteilen, sonst gilt es als akzeptiert.</p>';
+  m+='<div class="pvfoot">'+esc(nr)+' · '+esc(project)+' &nbsp;&nbsp; Seite 1</div></div>';
+  return '<div class="pvdoc">'+side+m+'</div>';
 }
 function protPrevClose(){ $("protPrev").hidden=true; prot.urls.forEach(function(u){URL.revokeObjectURL(u)}); prot.urls=[]; $("protPrevBody").innerHTML="" }
 function protPreview(){
@@ -362,7 +372,7 @@ function pfDefaults(){
   o.teilnehmer=l.teilnehmer||[]; o.verteiler=l.verteiler||[]; return o;
 }
 function pfSet(d){
-  d=d||{}; Object.keys(PF_IDS).forEach(function(k){ var el=$(PF_IDS[k]); var v=d[k]==null?"":String(d[k]); if(el.tagName==="SELECT"&&v&&![].some.call(el.options,function(op){return op.value===v})){ el.appendChild(new Option(v,v)) } el.value=v });
+  d=d||{}; Object.keys(PF_IDS).forEach(function(k){ var el=$(PF_IDS[k]); var v=d[k]==null?"":String(d[k]); if(el.tagName==="SELECT"&&v&&![].some.call(el.options,function(op){return op.value===v})){ el.appendChild(new Option(v,v)) } el.value=v; if(el.tagName==="SELECT"&&!el.value) el.selectedIndex=0 });
   pf.t=(d.teilnehmer||[]).map(function(x){return {name:x.name||"",firma:x.firma||"",funktion:x.funktion||""}});
   pf.p=(d.punkte||[]).map(function(x){return {thema:x.thema||"",status:x.status||"offen",inhalt:x.inhalt||"",verantwortlich:x.verantwortlich||"",bis:x.bis||"",abb:x.abb||""}});
   pf.a=(d.aufgaben||[]).map(function(x){return {was:x.was||"",wer:x.wer||"",bis:x.bis||"",status:x.status||"offen"}});
@@ -403,3 +413,69 @@ $("pfClear").addEventListener("click",function(){
   var b=$("pfClear"); if(b.getAttribute("data-sure")!=="1"){ b.setAttribute("data-sure","1"); b.textContent="Wirklich leeren?"; setTimeout(function(){b.removeAttribute("data-sure");b.textContent="Formular leeren"},4000); return }
   b.removeAttribute("data-sure"); b.textContent="Formular leeren"; pfSet(pfDefaults()); $("protJson").value=""; store.set("bf_protdraft|"+S.project,""); store.set("bf_protform|"+S.project,""); prot.ok=false; protChanged(); protMsg("");
 });
+
+/* ---------- Notiz-Text ins Formular sortieren (einfache Regeln, kein Copilot noetig) ---------- */
+function pfDate(t){
+  var m=/(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})?/.exec(t||""); if(!m) return "";
+  var y=m[3]?(m[3].length===2?"20"+m[3]:m[3]):String(new Date().getFullYear());
+  return pad(+m[1],2)+"."+pad(+m[2],2)+"."+y;
+}
+function pfTakeMeta(t){   // Wer / Bis / Status aus einer Zeile herausloesen
+  var o={wer:"",bis:"",status:"offen",text:t};
+  var m=/\bbis\s+(?:zum\s+)?(\d{1,2}\.\d{1,2}\.(?:\d{4}|\d{2})?)/i.exec(o.text); if(m){ o.bis=pfDate(m[1]); o.text=o.text.replace(m[0],"") }
+  m=/\bwer\s*:\s*([^,;()]+)/i.exec(o.text); if(m){ o.wer=m[1].trim(); o.text=o.text.replace(m[0],"") }
+  else if((m=/@([A-Za-zÄÖÜäöüß][\wÄÖÜäöüß.-]*)/.exec(o.text))){ o.wer=m[1]; o.text=o.text.replace(m[0],"") }
+  else if((m=/\(([^()]{2,40})\)\s*$/.exec(o.text))&&!/status/i.test(m[1])){ o.wer=m[1].trim(); o.text=o.text.replace(m[0],"") }
+  if(/\b(erledigt|fertig)\b|[✓✔]/i.test(o.text)){ o.status="erledigt"; o.text=o.text.replace(/\b(erledigt|fertig)\b|[✓✔]/ig,"") }
+  else if(/in arbeit/i.test(o.text)){ o.status="in Arbeit"; o.text=o.text.replace(/in arbeit/ig,"") }
+  o.text=o.text.replace(/\s{2,}/g," ").replace(/[\s,;–-]+$/,"").trim(); return o;
+}
+function pfParseText(txt){
+  var d={art:"",datum:"",uhrzeit:"",anlass:"",strasse:"",plz_ort:"",bauabschnitt:"",ansprechpartner:"",bautenstand:"",naechster_termin:"",einwandsfrist:"",teilnehmer:[],punkte:[],aufgaben:[],verteiler:[]};
+  var sec="", LAB={datum:"datum",uhrzeit:"uhrzeit",zeit:"uhrzeit",anlass:"anlass",thema:"anlass",ort:"ort",adresse:"ort",straße:"strasse",strasse:"strasse",plz:"plz_ort",bauabschnitt:"bauabschnitt",stockwerk:"bauabschnitt",geschoss:"bauabschnitt",ansprechpartner:"ansprechpartner","ansprechpartner vor ort":"ansprechpartner",teilnehmer:"teilnehmer",anwesend:"teilnehmer",bautenstand:"bautenstand",stand:"bautenstand",aufgabe:"aufgabe",aufgaben:"aufgaben",todo:"aufgabe","to-do":"aufgabe",punkt:"punkt",punkte:"punkte",besprechungspunkte:"punkte",verteiler:"verteiler","nächster termin":"naechster_termin","naechster termin":"naechster_termin","nächste besprechung":"naechster_termin",art:"art",einwandsfrist:"einwandsfrist"};
+  function addAufgabe(t){ var o=pfTakeMeta(t); if(o.text) d.aufgaben.push({was:o.text,wer:o.wer,bis:o.bis,status:o.status}) }
+  function addPunkt(t){ var o=pfTakeMeta(t), i=o.text.search(/\s*[:–]\s+|:\s*/), th=o.text, inh="";
+    if(i>0&&i<=70){ th=o.text.slice(0,i).trim(); inh=o.text.slice(i).replace(/^\s*[:–]\s*/,"").trim() } else if(th.length>70){ inh=th; th=th.slice(0,60).replace(/\s+\S*$/,"")+" …" }
+    if(th||inh) d.punkte.push({thema:th,status:o.status,inhalt:inh,verantwortlich:o.wer,bis:o.bis,abb:""}) }
+  function addPerson(t){ t=t.trim(); if(!t) return; var m=/^(.+?)\s*[\(,–-]\s*([^()]+?)\)?$/.exec(t); d.teilnehmer.push(m?{name:m[1].trim(),firma:m[2].trim(),funktion:""}:{name:t,firma:"",funktion:""}) }
+  String(txt||"").split(/\r?\n/).forEach(function(line){
+    var raw=line.replace(/\s+$/,""); if(!raw.trim()||/^\[Seite \d+\]$/.test(raw.trim())) return;
+    var bm=/^\s*(?:[-–•*·]|\d+[.)])\s+(.*)$/.exec(raw), lm=bm?null:/^\s*([A-Za-zÄÖÜäöüß .\/-]{2,30}?)\s*:\s*(.*)$/.exec(raw), key=lm?LAB[lm[1].trim().toLowerCase()]:null;
+    if(lm&&key){
+      var v=lm[2].trim();
+      if(key==="ort"){ var pm=/^(.*?),?\s*(\d{5}\s+.+)$/.exec(v); if(pm){ if(!d.strasse) d.strasse=pm[1].trim(); d.plz_ort=pm[2].trim() } else if(!d.strasse) d.strasse=v; sec=""; return }
+      if(key==="aufgabe"){ if(v) addAufgabe(v); sec=v?"":"aufgaben"; return }
+      if(key==="punkt"){ if(v) addPunkt(v); sec=v?"":"punkte"; return }
+      if(key==="teilnehmer"){ sec=v?"":"teilnehmer"; v.split(/[;,]\s*(?![^()]*\))/).forEach(addPerson); return }
+      if(key==="verteiler"){ sec=v?"":"verteiler"; v.split(/[;,]\s*/).forEach(function(x){ if(x.trim()) d.verteiler.push(x.trim()) }); return }
+      if(key==="aufgaben"||key==="punkte"){ sec=v?"":key; if(v) (key==="aufgaben"?addAufgabe:addPunkt)(v); return }
+      if(key==="bautenstand"){ sec="bautenstand"; if(v) d.bautenstand=v; return }
+      if(key==="datum"){ d.datum=pfDate(v)||d.datum; sec=""; return }
+      if(key==="art"){ var a=PF_ART.filter(function(x){return x.toLowerCase()===v.toLowerCase()})[0]; if(a) d.art=a; sec=""; return }
+      if(key==="einwandsfrist"){ d.einwandsfrist=pfDate(v); sec=""; return }
+      if(v) d[key]=v; sec=""; return;
+    }
+    if(bm){
+      var t=bm[1].trim();
+      if(sec==="aufgaben") addAufgabe(t); else if(sec==="teilnehmer") addPerson(t); else if(sec==="verteiler") d.verteiler.push(t);
+      else if(sec==="bautenstand") d.bautenstand+=(d.bautenstand?"\n":"")+t; else addPunkt(t);
+      return;
+    }
+    if(sec==="bautenstand"||!sec) d.bautenstand+=(d.bautenstand?"\n":"")+raw.trim();
+    else if(sec==="punkte") addPunkt(raw.trim()); else if(sec==="aufgaben") addAufgabe(raw.trim());
+  });
+  return d;
+}
+function pfImportText(txt){
+  var cur; try{ cur=JSON.parse(store.get("bf_protform|"+S.project,"")||"null") }catch(e){ cur=null }
+  cur=cur||pfDefaults(); var n=pfParseText(txt), c={punkte:0,aufgaben:0,teilnehmer:0};
+  ["art","datum","uhrzeit","anlass","strasse","plz_ort","bauabschnitt","ansprechpartner","naechster_termin","einwandsfrist"].forEach(function(k){ if(n[k]&&(!cur[k]||(k==="datum"&&cur[k]===pfToday()))) cur[k]=n[k] });
+  if(n.bautenstand) cur.bautenstand=(cur.bautenstand?cur.bautenstand+"\n":"")+n.bautenstand;
+  cur.punkte=cur.punkte||[]; cur.aufgaben=cur.aufgaben||[]; cur.teilnehmer=cur.teilnehmer||[]; cur.verteiler=cur.verteiler||[];
+  n.punkte.forEach(function(p){ if(!cur.punkte.some(function(x){return x.thema===p.thema&&x.inhalt===p.inhalt})){ cur.punkte.push(p); c.punkte++ } });
+  n.aufgaben.forEach(function(a){ if(!cur.aufgaben.some(function(x){return x.was===a.was})){ cur.aufgaben.push(a); c.aufgaben++ } });
+  n.teilnehmer.forEach(function(t){ if(!cur.teilnehmer.some(function(x){return (x.name||"").toLowerCase()===t.name.toLowerCase()})){ cur.teilnehmer.push(t); c.teilnehmer++ } });
+  n.verteiler.forEach(function(v){ if(cur.verteiler.indexOf(v)<0) cur.verteiler.push(v) });
+  cur.projekt=S.project; store.set("bf_protform|"+S.project,JSON.stringify(cur)); store.set("bf_protdraft|"+S.project,"");
+  return c;
+}

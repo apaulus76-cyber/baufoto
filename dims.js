@@ -103,7 +103,7 @@ function drawDims(ctx,W,H,dims,smp,k){
 }
 function extArr(e){return (e&&e.length===4)?e:[0,0,0,0]}
 function extKey(a){a=extArr(a);return (a[0]?"l":"")+(a[1]?"t":"")+(a[2]?"r":"")+(a[3]?"b":"")}
-function extFrom(v){var f=0.6,a=[0,0,0,0]; if(v.indexOf("l")>=0)a[0]=f; if(v.indexOf("t")>=0)a[1]=f; if(v.indexOf("r")>=0)a[2]=f; if(v.indexOf("b")>=0)a[3]=f; return a}
+function extFrom(v,f){f=f||0.6; var a=[0,0,0,0]; if(v.indexOf("l")>=0)a[0]=f; if(v.indexOf("t")>=0)a[1]=f; if(v.indexOf("r")>=0)a[2]=f; if(v.indexOf("b")>=0)a[3]=f; return a}
 function extOn(a){return extArr(a).some(Boolean)}
 function compositeCanvas(img,dims,max,k,loupes,ext,strokes){
   ext=extArr(ext); var nw=img.naturalWidth,nh=img.naturalHeight, tw=nw*(1+ext[0]+ext[2]), th=nh*(1+ext[1]+ext[3]);
@@ -113,7 +113,7 @@ function compositeCanvas(img,dims,max,k,loupes,ext,strokes){
   if(extOn(ext)){ ctx.fillStyle="#fff"; ctx.fillRect(0,0,c.width,c.height); }
   ctx.save(); ctx.translate(ox,oy); ctx.drawImage(img,0,0,W,H);
   if(extOn(ext)){ ctx.strokeStyle="#9aa3a0"; ctx.lineWidth=Math.max(1,W/800); ctx.strokeRect(0,0,W,H); }
-  drawLoupes(ctx,W,H,loupes||[],img,k,ext);
+  drawLoupes(ctx,W,H,loupes||[],img,k,ext,strokes);
   drawStrokes(ctx,W,H,strokes||[]);
   drawDims(ctx,W,H,dims,getSampler(img),k);
   ctx.restore();
@@ -144,7 +144,7 @@ function loupeGeom(l,W,H,ext){
   var ix=Math.min(W+W*ext[2]-iw,Math.max(-W*ext[0],l.px*W-iw/2)), iy=Math.min(H+H*ext[3]-ih,Math.max(-H*ext[1],l.py*H-ih/2));
   return {sx:sx,sy:sy,sw:sw,sh:sh,ix:ix,iy:iy,iw:iw,ih:ih,sc:iw/sw};
 }
-function drawLoupes(ctx,W,H,list,img,k,ext){
+function drawLoupes(ctx,W,H,list,img,k,ext,strokes){
   if(!list||!list.length) return;
   k=k||1; var lw=Math.max(1.5,W/450*k), fs=Math.max(11,W/50*k), nw=img.naturalWidth||W, nh=img.naturalHeight||H;
   list.forEach(function(l){
@@ -156,6 +156,11 @@ function drawLoupes(ctx,W,H,list,img,k,ext){
     });
     ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality="high";
     ctx.drawImage(img,l.rx*nw,l.ry*nh,l.rw*nw,l.rh*nh,g.ix,g.iy,g.iw,g.ih);
+    if(strokes&&strokes.length){   // Zeichnung im Ausschnitt mitvergroessern
+      ctx.save(); ctx.beginPath(); ctx.rect(g.ix,g.iy,g.iw,g.ih); ctx.clip();
+      ctx.translate(g.ix,g.iy); ctx.scale(g.iw/(l.rw*W),g.ih/(l.rh*H)); ctx.translate(-l.rx*W,-l.ry*H);
+      drawStrokes(ctx,W,H,strokes); ctx.restore();
+    }
     [["#000",lw*2.2],["#ffd600",lw]].forEach(function(s){ctx.strokeStyle=s[0];ctx.lineWidth=s[1];ctx.strokeRect(g.ix,g.iy,g.iw,g.ih);ctx.strokeRect(g.sx,g.sy,g.sw,g.sh)});
     var t="×"+(Math.round(g.sc*10)/10).toString().replace(".",",");
     ctx.font="700 "+fs+"px "+FONT; ctx.textAlign="left"; ctx.textBaseline="top";
@@ -174,7 +179,7 @@ function hitLoupe(p){
 }
 
 /* Editor */
-var ed={p:null,img:null,url:null,smp:null,dims:[],sel:-1,seg:0,tool:"single",undo:[],drag:null,tmp:null,prev:null,unit:"mm",col:"auto",scale:1,zoom:1,pt:-1,loupes:[],lsel:-1,ltmp:null,ext:[0,0,0,0],strokes:[],dtmp:null,W:1,H:1,dcol:0,dw:1};
+var ed={p:null,img:null,url:null,smp:null,dims:[],sel:-1,seg:0,tool:"single",undo:[],drag:null,tmp:null,prev:null,unit:"mm",col:"auto",scale:1,zoom:1,pt:-1,loupes:[],lsel:-1,ltmp:null,ext:[0,0,0,0],extF:0.6,strokes:[],dtmp:null,W:1,H:1,dcol:0,dw:1};
 var ZOOMS=[1,1.5,2,3,4];
 var cv=$("edCanvas"), cx=cv.getContext("2d"), stage=$("edStage");
 function helpText(){
@@ -232,8 +237,9 @@ function redraw(){
   if(extOn(ed.ext)){ cx.fillStyle="#fff"; cx.fillRect(0,0,cv.width,cv.height); }
   cx.save(); cx.translate(ox,oy); cx.drawImage(ed.img,0,0,W,H);
   if(extOn(ed.ext)){ cx.strokeStyle="#9aa3a0"; cx.lineWidth=Math.max(1,W/800); cx.strokeRect(0,0,W,H); }
-  drawLoupes(cx,W,H,ed.loupes,ed.img,k,ed.ext);
-  drawStrokes(cx,W,H,ed.dtmp?ed.strokes.concat([ed.dtmp]):ed.strokes);
+  var allSt=ed.dtmp?ed.strokes.concat([ed.dtmp]):ed.strokes;
+  drawLoupes(cx,W,H,ed.loupes,ed.img,k,ed.ext,allSt);
+  drawStrokes(cx,W,H,allSt);
   var d=ed.dims[ed.sel];
   if(d&&!ed.tmp){
     var P=ptsOf(d,W,H),a=P[ed.seg],b=P[ed.seg+1];
@@ -263,7 +269,7 @@ function openEditor(){
     ed.dims=JSON.parse(JSON.stringify(p.dims||[])); ed.loupes=JSON.parse(JSON.stringify(p.loupes||[])); ed.lsel=-1; ed.ltmp=null; ed.pt=-1; ed.sel=-1; ed.seg=0; ed.undo=[]; ed.drag=null; ed.tmp=null; ed.prev=null; ed.zoom=1;
     ed.scale=p.dimScale||1;
     ed.W=img.naturalWidth; ed.H=img.naturalHeight; ed.ext=extArr(p.ext).slice(); ed.strokes=JSON.parse(JSON.stringify(p.strokes||[])); ed.dtmp=null;
-    $("edExt").value=extKey(ed.ext); sizeEd();
+    ed.extF=Math.max.apply(null,ed.ext.concat([0]))||0.6; $("edExtW").value=String(ed.extF); if($("edExtW").value!==String(ed.extF)){ ed.extF=0.6; $("edExtW").value="0.6" } $("edExt").value=extKey(ed.ext); sizeEd();
     $("editor").hidden=false; applyZoom(); syncPanel(); redraw();
   };
   img.src=u;
@@ -404,7 +410,7 @@ function endDrag(e){
       var cxr=t.rx+t.rw/2, cyr=t.ry+t.rh/2;
       var npx=cxr<0.5?0.72:0.28, npy=cyr<0.5?0.72:0.28, ex=ed.ext;
       // Der Ausschnitt kommt daneben in den freien Rand
-      if(!extOn(ex)){ ed.ext=ex=extFrom("lr"); $("edExt").value="lr"; sizeEd(); }   // automatisch links und rechts Platz schaffen
+      if(!extOn(ex)){ ed.ext=ex=extFrom("lr",ed.extF); $("edExt").value="lr"; sizeEd(); }   // automatisch links und rechts Platz schaffen
       if(ex[0]>0&&ex[2]>0){ if(cxr<0.5){npx=-ex[0]/2}else{npx=1+ex[2]/2}; npy=cyr }
       else if(ex[2]>0){npx=1+ex[2]/2;npy=cyr} else if(ex[0]>0){npx=-ex[0]/2;npy=cyr} else if(ex[3]>0){npy=1+ex[3]/2;npx=cxr} else if(ex[1]>0){npy=-ex[1]/2;npx=cxr}
       ed.loupes.push({rx:t.rx,ry:t.ry,rw:t.rw,rh:t.rh,px:npx,py:npy,sc:sc});
@@ -467,7 +473,8 @@ $("toolLoupe").addEventListener("click",function(){setTool("loupe")});
 $("toolDraw").addEventListener("click",function(){setTool("draw")});
 $("edPenCol").addEventListener("change",function(e){ed.dcol=+e.target.value});
 $("edPenW").addEventListener("change",function(e){ed.dw=+e.target.value});
-$("edExt").addEventListener("change",function(e){ed.ext=extFrom(e.target.value); sizeEd(); redraw()});
+$("edExt").addEventListener("change",function(e){ed.ext=extFrom(e.target.value,ed.extF); sizeEd(); redraw()});
+$("edExtW").addEventListener("change",function(e){ed.extF=+e.target.value; if(extOn(ed.ext)){ ed.ext=extFrom(extKey(ed.ext),ed.extF); sizeEd(); redraw() }});
 $("edLoupeScale").addEventListener("change",function(e){var L=ed.loupes[ed.lsel]; if(!L) return; snapshot(); L.sc=+e.target.value; syncPanel(); redraw();});
 $("edDelLoupe").addEventListener("click",function(){ if(ed.lsel<0) return; snapshot(); ed.loupes.splice(ed.lsel,1); ed.lsel=-1; syncPanel(); redraw(); });
 $("zoomIn").addEventListener("click",function(){var i=ZOOMS.indexOf(ed.zoom);if(i<ZOOMS.length-1)setZoom(ZOOMS[i+1])});
