@@ -1,5 +1,6 @@
 "use strict";
-/* Baufoto: Handschrift-Notizen (klassisches Skript, gemeinsamer Scope mit den anderen Dateien) */
+/* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
+/* BauLog: Handschrift-Notizen (klassisches Skript, gemeinsamer Scope mit den anderen Dateien) */
 /* ---------- Notizen (Handschrift, mehrere Seiten) ---------- */
 var NCOLS=["#111111","#1a4fd8","#d12b2b","#1e8a3c","#e08a00","#ffe100"];
 var NCOLN=["Schwarz","Blau","Rot","Grün","Orange","Gelb"];
@@ -125,7 +126,7 @@ function ntAllTyped(n){
 function ntTypedCount(n){var c=0; n.pages.forEach(function(pg){c+=ntxSorted(pg).length}); return c}
 function noteMeta(n){
   var ph=S.photos.filter(function(p){return p.id===n.photoId})[0];
-  return {app:"Baufoto "+VERSION,project:n.project,title:n.title,location:n.loc||"",
+  return {app:"BauLog "+VERSION,project:n.project,title:n.title,location:n.loc||"",
     photo:ph?jname(ph):(n.photoName||null), annotatedPhoto:(ph&&ph.annBlob)?(ph.base+"_bemasst"+rv(ph)+".jpg"):null,
     text:n.text||"",typedText:ntAllTyped(n),created:new Date(n.time).toISOString(), pages:n.pages.map(function(_,i){return noteFile(n,i)})};
 }
@@ -258,7 +259,7 @@ ncv.addEventListener("pointerdown",function(e){
   var finger=e.pointerType==="touch";
   var draws=!finger||!nt.penSeen||$("ntFinger").checked;
   if(finger&&nt.penSeen&&!$("ntFinger").checked&&ntPenBusy()) return;  // Handballen waehrend/kurz nach dem Schreiben: ignorieren
-  if(nt.tool==="tx") return;                                           // Textwerkzeug: wird im click-Ereignis behandelt
+  if(nt.tool==="tx"){ nt.txDown={id:e.pointerId,x:e.clientX,y:e.clientY}; return }   // Textwerkzeug: Tipp wird beim Loslassen ausgewertet (click gibt es auf dem iPad nach touchstart-preventDefault nicht)
   try{ncv.setPointerCapture(e.pointerId)}catch(x){}
   if(!draws){ if(nt.panPid==null){nt.panPid=e.pointerId; nt.pan={x:e.clientX,y:e.clientY}} return }
   nt.pid=e.pointerId; nt.penDown=e.pointerType==="pen";
@@ -506,8 +507,14 @@ function ntxHit(p){
   for(var i=tx.length-1;i>=0;i--){ var t=tx[i]; if(!t.t) continue; var L=ntxLayout(t,W)/*Hoehe in Breiten-Einheiten*/; var h=L.h/W; if(p[0]>=t.x-0.01&&p[0]<=t.x+t.w+0.01&&p[1]>=t.y-0.01&&p[1]<=t.y+h+0.01) return t }
   return null;
 }
-ncv.addEventListener("click",function(e){
-  if(!nt.n||nt.tool!=="tx") return;
+ncv.addEventListener("pointerup",function(e){
+  var d=nt.txDown; nt.txDown=null;
+  if(!nt.n||nt.tool!=="tx"||!d||d.id!==e.pointerId) return;
+  if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>14) return;     // gezogen = kein Tipp
+  ntxTap(e);
+});
+ncv.addEventListener("pointercancel",function(){nt.txDown=null});
+function ntxTap(e){
   var p=ntPoint(e), pg=ntPage();
   if(nt.txBox){ ntxClose(); }   // erster Tipp neben das Feld schliesst nur das offene Feld
   pg.texts=pg.texts||[];
@@ -516,7 +523,7 @@ ncv.addEventListener("click",function(e){
   if(hit){ ntxOpen(hit,false,before); return }
   var x=Math.min(p[0],0.76), t={id:"t"+Date.now().toString(36)+Math.floor(Math.random()*1e4),x:x,y:Math.min(p[1],PH-0.05),w:Math.min(0.6,0.97-x),t:"",sz:NTX_SZ[nt.txSz==null?1:nt.txSz],c:NCOLS[nt.col]};
   pg.texts.push(t); ntxOpen(t,true,before);
-});
+}
 $("ntTxTa").addEventListener("input",function(){ if(!nt.txBox) return; nt.txBox.t=$("ntTxTa").value; ntxPos(); ntBackupTx() });
 function ntBackupTx(){ ntSaveSoon() }
 $("ntTxTa").addEventListener("keydown",function(e){ if(e.key==="Escape"){ e.stopPropagation(); e.preventDefault(); ntxClose() } });

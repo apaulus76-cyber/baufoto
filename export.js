@@ -1,5 +1,6 @@
 "use strict";
-/* Baufoto: Export (PDF, ZIP), Speicher aufräumen, Löschen (klassisches Skript, gemeinsamer Scope mit den anderen Dateien) */
+/* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
+/* BauLog: Export (PDF, ZIP), Speicher aufräumen, Löschen (klassisches Skript, gemeinsamer Scope mit den anderen Dateien) */
 /* ---------- Export: PDF und ZIP ---------- */
 function u8(s){var a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i)&255;return a}
 function cat(parts){

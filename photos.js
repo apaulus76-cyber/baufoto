@@ -1,5 +1,6 @@
 "use strict";
-/* Baufoto: Fotos: aufnehmen, Liste, Live-Kamera, Foto-Dialog, Drehen (klassisches Skript, gemeinsamer Scope mit den anderen Dateien) */
+/* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
+/* BauLog: Fotos: aufnehmen, Liste, Live-Kamera, Foto-Dialog, Drehen (klassisches Skript, gemeinsamer Scope mit den anderen Dateien) */
 /* ---------- Fotos aufnehmen und speichern ---------- */
 function blobToImage(blob){
   return new Promise(function(res,rej){

@@ -1,5 +1,6 @@
 "use strict";
-/* Baufoto: Aufgabenliste je Projekt (Was, Wer, Bis, Status). Fließt ins Protokoll; wird als Aufgaben_rN.json im Ordner <Projekt>/Aufgaben gesichert. */
+/* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
+/* BauLog: Aufgabenliste je Projekt (Was, Wer, Bis, Status). Fließt ins Protokoll; wird als Aufgaben_rN.json im Ordner <Projekt>/Aufgaben gesichert. */
 var TK_AREA="Aufgaben", TK_ST=["offen","in Arbeit","erledigt"];
 var tk={edit:null,showDone:false,syncing:false};
 function tkNorm(s){return String(s==null?"":s).toLowerCase().replace(/\s+/g," ").trim()}
@@ -169,7 +170,7 @@ function tkNextJob(){
 }
 function tkStep(job,cfg,next){
   var pr=job.tk, d=tkData(pr), v=d.ver||0, rev=(d.rev||0)+1, name="Aufgaben_r"+rev+".json";
-  var doc={app:"Baufoto "+VERSION,kind:"tasks",project:pr,rev:rev,saved:new Date().toISOString(),tasks:d.list};
+  var doc={app:"BauLog "+VERSION,kind:"tasks",project:pr,rev:rev,saved:new Date().toISOString(),tasks:d.list};
   return toB64(new Blob([JSON.stringify(doc,null,2)],{type:"application/json"})).then(function(b){
     return sendFile(cfg,{project:projForFlow(pr),location:"",filename:name,data:b,area:TK_AREA});
   }).then(function(r){

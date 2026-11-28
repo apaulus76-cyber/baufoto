@@ -1,5 +1,6 @@
 "use strict";
-/* Baufoto: Ereignisse, Einstellungen, Start (klassisches Skript, gemeinsamer Scope mit den anderen Dateien) */
+/* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
+/* BauLog: Ereignisse, Einstellungen, Start (klassisches Skript, gemeinsamer Scope mit den anderen Dateien) */
 /* ---------- Ereignisse ---------- */
 function chooseLoc(l){S.loc=l;store.set("bf_loc",l);renderChips();renderList()}
 $("chips").addEventListener("click",function(e){

@@ -1,5 +1,6 @@
 "use strict";
-/* Baufoto: Frühere Fotos aus Teams ansehen (über den Abfrage-Flow, Adresse der Projektliste) */
+/* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
+/* BauLog: Frühere Fotos aus Teams ansehen (über den Abfrage-Flow, Adresse der Projektliste) */
 var rem={files:[],cache:{},stop:false,loading:false,viewUrl:null};
 function remLoc(){return $("remLoc").value}
 function remKey(n,loc){return S.project+"|"+(loc||remLoc())+"|"+n}

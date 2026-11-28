@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. -->
 <html lang="de">
 <head>
 <meta charset="utf-8">
@@ -8,12 +9,12 @@
 <meta name="theme-color" content="#0b6b5c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Baufoto">
+<meta name="apple-mobile-web-app-title" content="BauLog">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
-<title>Baufoto</title>
+<title>BauLog</title>
 </head>
 <body>
 <header>
@@ -212,7 +213,35 @@
     <h2 style="margin-top:0">Baustellenprotokoll</h2>
     <div class="help">Projekt „<span id="protProj"></span>“. Notizen in Copilot zu JSON machen lassen, die Antwort hier einfügen.</div>
     <div class="row" style="margin:8px 0"><button class="small" id="protPrompt" type="button">Copilot-Anweisung kopieren</button><button class="small" id="protPaste" type="button">Aus Zwischenablage einfügen</button></div>
-    <textarea id="protJson" rows="7" style="width:100%" placeholder="JSON von Copilot hier einfügen" spellcheck="false"></textarea>
+    <details id="pfD" class="pfd" open><summary>Formular: Protokoll direkt ausfüllen</summary>
+    <div id="pfBox">
+      <div class="pfgrid">
+        <label>Art<select id="pfArt"><option>Baustellenbesuch</option><option>Meeting</option><option>Abnahme</option></select></label>
+        <label>Datum<input id="pfDatum" inputmode="numeric" placeholder="TT.MM.JJJJ"></label>
+        <label>Uhrzeit<input id="pfUhr" placeholder="09:30"></label>
+        <label>Status<select id="pfStatus"><option>Entwurf</option><option>Final</option></select></label>
+        <label class="wide">Anlass<input id="pfAnlass" placeholder="z. B. Wöchentliche Baubesprechung"></label>
+        <label class="wide">Straße<input id="pfStr"></label>
+        <label>PLZ Ort<input id="pfPlz"></label>
+        <label>Bauabschnitt<input id="pfBA"></label>
+        <label class="wide">Ansprechpartner<input id="pfAP"></label>
+        <label class="wide">Bautenstand<textarea id="pfBS" rows="3" placeholder="2 bis 4 Sätze zum Leistungsstand"></textarea></label>
+      </div>
+      <h3 class="pfh">Teilnehmer</h3><div id="pfTeil"></div><button type="button" class="small" data-add="t">+ Teilnehmer</button>
+      <h3 class="pfh">Besprechungspunkte</h3><div id="pfPunkte"></div><button type="button" class="small" data-add="p">+ Punkt</button>
+      <h3 class="pfh">Aufgaben</h3><div id="pfAufg"></div><button type="button" class="small" data-add="a">+ Aufgabe</button>
+      <div class="pfgrid" style="margin-top:10px">
+        <label class="wide">Nächster Termin<input id="pfNT" placeholder="z. B. 05.12.2026, 09:00 Uhr"></label>
+        <label class="wide">Einwandsfrist (leer = Datum + 7 Tage)<input id="pfEW" inputmode="numeric" placeholder="TT.MM.JJJJ"></label>
+        <label class="wide">Verteiler (E-Mail-Adressen, mit Komma getrennt)<input id="pfVT" inputmode="email" placeholder="a@b.de, c@d.de"></label>
+      </div>
+      <div class="row" style="margin-top:8px"><button type="button" class="small" id="pfClear">Formular leeren</button></div>
+    </div>
+    <div class="help">Das Formular wird laufend auf diesem Gerät gespeichert. „Prüfen“ übernimmt es. Straße, Ansprechpartner, Teilnehmer und Verteiler bleiben nach dem Ablegen für das nächste Protokoll stehen.</div>
+    </details>
+    <details id="protCopD" class="pfd"><summary>Copilot-Ergebnis (JSON) einfügen</summary>
+    <textarea id="protJson" rows="7" style="width:100%" placeholder="JSON von Copilot hier einfügen. Es füllt das Formular, danach kannst du es ergänzen." spellcheck="false"></textarea>
+    </details>
     <div class="field" style="margin-top:8px"><label for="protNr">Protokoll-Nr. (wird aus Teams ermittelt)</label><input id="protNr" inputmode="numeric" maxlength="4" style="width:90px"></div>
     <label class="snap" style="margin:6px 0"><input type="checkbox" id="protTk" checked> Offene Aufgaben aus der Liste ins Protokoll übernehmen (<span id="protTkN">0</span>)</label>
     <div class="help" id="protTkList" style="white-space:pre-wrap;max-height:90px;overflow:auto"></div>
@@ -481,6 +510,7 @@
     <div id="cleanResult"></div>
     <p class="help">Gelöscht werden nur Fotos, die vollständig im Teams-Ordner angekommen sind. Wartende und fehlerhafte Fotos bleiben. Prüfe vorher im Teams-Ordner, ob alles da ist.</p>
     <p class="help" id="verInfo"></p>
+    <div class="help" style="margin-top:10px">© 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickelt von Alexander Paulus.</div>
     <div class="acts"><button id="cfgClose" type="button" style="flex:1">Schließen</button></div>
   </div>
 </div>
@@ -496,6 +526,7 @@
 <script src="plans.js"></script>
 <script src="tasks.js"></script>
 <script src="search.js"></script>
+<script src="vorlage.js"></script>
 <script src="protokoll.js"></script>
 <script src="main.js"></script>
 </body>

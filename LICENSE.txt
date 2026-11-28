@@ -1,0 +1,6 @@
+© 2026 Alexander Paulus. Alle Rechte vorbehalten.
+
+Diese App wurde von Alexander Paulus als Einzelperson entwickelt. Urheber und Rechteinhaber ist ausschließlich Alexander Paulus.
+Die Verwendung, Vervielfältigung oder Weitergabe der App oder von Teilen davon ist nur mit seiner schriftlichen Zustimmung erlaubt.
+
+Enthaltene Fremdbibliothek: pdf.js (Mozilla, Apache License 2.0) im Ordner pdfjs/ mit eigener Lizenz.

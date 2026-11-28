@@ -1,11 +1,12 @@
 "use strict";
-/* Baufoto: Upload-Warteschlange, Projektliste, Verbindungstest (klassisches Skript, gemeinsamer Scope mit den anderen Dateien) */
+/* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
+/* BauLog: Upload-Warteschlange, Projektliste, Verbindungstest (klassisches Skript, gemeinsamer Scope mit den anderen Dateien) */
 /* ---------- Upload-Warteschlange ---------- */
 function rv(p){return (p.rev&&p.rev>1)?"_r"+p.rev:""}
 function jname(p){return p.base+((p.jrev&&p.jrev>1)?"_r"+p.jrev:"")+".jpg"}
 function metaOf(p){
   return {
-    app:"Baufoto "+VERSION, project:p.project, location:p.loc, photo:jname(p),
+    app:"BauLog "+VERSION, project:p.project, location:p.loc, photo:jname(p),
     pin:p.pin?{plan:p.pin.planName,planId:p.pin.plan,pin:p.pin.label,pinId:p.pin.id,position:[p.pin.x,p.pin.y]}:null,
     annotated:p.annBlob?(p.base+"_bemasst"+rv(p)+".jpg"):null,
     taken:new Date(p.time).toISOString(), comment:p.note||"", revision:p.rev||1,

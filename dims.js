@@ -1,5 +1,6 @@
 "use strict";
-/* Baufoto: Maße einzeichnen (Editor) (klassisches Skript, gemeinsamer Scope mit den anderen Dateien) */
+/* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
+/* BauLog: Maße einzeichnen (Editor) (klassisches Skript, gemeinsamer Scope mit den anderen Dateien) */
 /* ---------- Bemaßung ---------- */
 var PAL=[{n:"Weiß",c:[255,255,255]},{n:"Schwarz",c:[0,0,0]},{n:"Gelb",c:[255,214,0]},{n:"Cyan",c:[0,229,255]},{n:"Magenta",c:[255,64,200]},{n:"Orange",c:[255,122,0]}];
 var TOMM={mm:1,cm:10,m:1000};
@@ -402,8 +403,10 @@ function endDrag(e){
       var o=[2,3,4,6], want=Math.min(6,Math.max(2,0.4/Math.max(t.rw,0.02))), sc=o[0]; o.forEach(function(v){if(Math.abs(v-want)<Math.abs(sc-want))sc=v});
       var cxr=t.rx+t.rw/2, cyr=t.ry+t.rh/2;
       var npx=cxr<0.5?0.72:0.28, npy=cyr<0.5?0.72:0.28, ex=ed.ext;
-      // Ist das Bild erweitert, kommt der Ausschnitt daneben in den freien Rand
-      if(ex[2]>0){npx=1+ex[2]/2;npy=cyr} else if(ex[0]>0){npx=-ex[0]/2;npy=cyr} else if(ex[3]>0){npy=1+ex[3]/2;npx=cxr} else if(ex[1]>0){npy=-ex[1]/2;npx=cxr}
+      // Der Ausschnitt kommt daneben in den freien Rand
+      if(!extOn(ex)){ ed.ext=ex=extFrom("lr"); $("edExt").value="lr"; sizeEd(); }   // automatisch links und rechts Platz schaffen
+      if(ex[0]>0&&ex[2]>0){ if(cxr<0.5){npx=-ex[0]/2}else{npx=1+ex[2]/2}; npy=cyr }
+      else if(ex[2]>0){npx=1+ex[2]/2;npy=cyr} else if(ex[0]>0){npx=-ex[0]/2;npy=cyr} else if(ex[3]>0){npy=1+ex[3]/2;npx=cxr} else if(ex[1]>0){npy=-ex[1]/2;npx=cxr}
       ed.loupes.push({rx:t.rx,ry:t.ry,rw:t.rw,rh:t.rh,px:npx,py:npy,sc:sc});
       ed.lsel=ed.loupes.length-1;
     }

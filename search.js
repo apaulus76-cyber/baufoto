@@ -1,5 +1,6 @@
 "use strict";
-/* Baufoto: Suche über Notiztexte, Titel, Foto-Kommentare, Aufgaben, Pläne und Pins des gewählten Projekts (nur, was auf diesem Gerät liegt) */
+/* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
+/* BauLog: Suche über Notiztexte, Titel, Foto-Kommentare, Aufgaben, Pläne und Pins des gewählten Projekts (nur, was auf diesem Gerät liegt) */
 function srNorm(s){return String(s==null?"":s).toLowerCase()}
 function srSnip(text,terms){
   var t=String(text||"").replace(/\s+/g," "), l=t.toLowerCase(), i=-1;

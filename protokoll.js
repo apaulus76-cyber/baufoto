@@ -1,6 +1,8 @@
 "use strict";
-/* Baufoto: Baubesprechungsprotokoll aus Copilot-JSON als Word-Datei erzeugen und im Projektordner "Protokolle" ablegen */
+/* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
+/* BauLog: Baubesprechungsprotokoll aus Copilot-JSON als Word-Datei erzeugen und im Projektordner "Protokolle" ablegen */
 var PROT_AREA="Protokolle";
+var pf={t:[],p:[],a:[],dirty:false,fromForm:false};
 var prot={nr:"",data:null,sel:[],busy:false,blob:null,name:"",known:false,ok:false,seen:false,urls:[]};
 var PROT_PROMPT=[
 "Erstelle aus meinen Notizen ein Baustellenprotokoll.","",
@@ -40,7 +42,7 @@ function protParse(txt){
 function protStr(v){return v==null?"":String(v).trim()}
 function protList(v){return Array.isArray(v)?v:[]}
 function protNorm(o){
-  var d={}; ["projekt","art","datum","uhrzeit","anlass","strasse","plz_ort","bauabschnitt","ansprechpartner","status","bautenstand","naechster_termin"].forEach(function(k){d[k]=protStr(o[k])});
+  var d={}; ["projekt","art","datum","uhrzeit","anlass","strasse","plz_ort","bauabschnitt","ansprechpartner","status","bautenstand","naechster_termin","einwandsfrist"].forEach(function(k){d[k]=protStr(o[k])});
   d.teilnehmer=protList(o.teilnehmer).map(function(x){return typeof x==="string"?{name:x,firma:"",funktion:""}:{name:protStr(x&&x.name),firma:protStr(x&&x.firma),funktion:protStr(x&&x.funktion)}}).filter(function(x){return x.name});
   d.punkte=protList(o.punkte).map(function(x){x=x||{};return {thema:protStr(x.thema),status:protStr(x.status)||"offen",inhalt:protStr(x.inhalt),verantwortlich:protStr(x.verantwortlich),bis:protStr(x.bis),abb:protStr(x.abb)}}).filter(function(x){return x.thema||x.inhalt});
   d.aufgaben=protList(o.aufgaben).map(function(x){x=x||{};return {was:protStr(x.was),wer:protStr(x.wer),bis:protStr(x.bis),status:protStr(x.status)||"offen"}}).filter(function(x){return x.was});
@@ -92,51 +94,89 @@ function wTable(rows,widths,o){
   return x+"</w:tbl>"+wP("",{after:60});
 }
 function wImg(rid,id,cx,cy,name){
-  return '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="'+id+'" name="'+xe(name)+'"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="'+id+'" name="'+xe(name)+'"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="'+rid+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
+  return '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="'+id+'" name="'+xe(name)+'"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="'+id+'" name="'+xe(name)+'"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="'+rid+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
 }
 function protStatusColor(s){s=(s||"").toLowerCase();return s==="erledigt"?"1D7A3E":(s==="offen"?"B3261E":"B4600A")}
+/* Aufbau nach der Word-Vorlage des Nutzers (VORLAGE aus vorlage.js): Logo, Seitenleiste und Signatur stammen aus Kopfzeile bzw. Seitenleiste der Vorlage */
+var TW=7106;
+function vF(k,v){ return v }
+function vTpl(xml,vals){ return xml.replace(/\{\{\s*(\w+)\s*\}\}/g,function(m,k){return xe(vals[k]==null?"":vals[k])}) }
+function vRuns(text,rpr){
+  return String(text==null?"":text).split("\n").map(function(l,i){return (i?'<w:r><w:br/></w:r>':"")+'<w:r><w:rPr>'+rpr+'</w:rPr><w:t xml:space="preserve">'+xe(l)+'</w:t></w:r>'}).join("");
+}
+function vP(text,ppr,rpr){ return '<w:p><w:pPr>'+ppr+'</w:pPr>'+(text===""?"":vRuns(text,rpr))+'</w:p>' }
+var V_SP='<w:spacing w:after="10" w:line="260" w:lineRule="auto"/>', V_TXT='<w:color w:val="14202B"/>', V_GRAY='<w:color w:val="4A5866"/>';
+var V_FH='<w:rFonts w:ascii="Cambria" w:eastAsia="Cambria" w:hAnsi="Cambria" w:cs="Cambria"/>';
+function vH(t){ return vP(t,'<w:keepNext/><w:spacing w:before="300" w:after="100" w:line="260" w:lineRule="auto"/>',V_FH+'<w:b/><w:bCs/><w:color w:val="0A3556"/><w:sz w:val="30"/><w:szCs w:val="30"/>') }
+var V_B='<w:tcBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="C9D1D9"/><w:left w:val="single" w:sz="4" w:space="0" w:color="C9D1D9"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="C9D1D9"/><w:right w:val="single" w:sz="4" w:space="0" w:color="C9D1D9"/></w:tcBorders>';
+var V_TB='<w:tblBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:left w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:right w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="auto"/></w:tblBorders>';
+function vTable(widths,head,rows){
+  var h='<w:tbl><w:tblPr><w:tblW w:w="'+TW+'" w:type="dxa"/>'+V_TB+'<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="10" w:type="dxa"/><w:right w:w="10" w:type="dxa"/></w:tblCellMar><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr><w:tblGrid>'+widths.map(function(w){return '<w:gridCol w:w="'+w+'"/>'}).join("")+'</w:tblGrid>';
+  function cell(w,txt,hd){ return '<w:tc><w:tcPr><w:tcW w:w="'+w+'" w:type="dxa"/>'+V_B+(hd?'<w:shd w:val="clear" w:color="auto" w:fill="EEF3F7"/>':"")+'<w:tcMar><w:top w:w="50" w:type="dxa"/><w:left w:w="90" w:type="dxa"/><w:bottom w:w="50" w:type="dxa"/><w:right w:w="90" w:type="dxa"/></w:tcMar></w:tcPr>'+vP(txt,'<w:spacing w:line="260" w:lineRule="auto"/>',(hd?'<w:b/><w:bCs/>':"")+V_TXT+'<w:sz w:val="19"/><w:szCs w:val="19"/>')+'</w:tc>' }
+  h+='<w:tr><w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>'+head.map(function(t,i){return cell(widths[i],t,1)}).join("")+'</w:tr>';
+  rows.forEach(function(r){ h+='<w:tr><w:trPr><w:cantSplit/></w:trPr>'+r.map(function(t,i){return cell(widths[i],t,0)}).join("")+'</w:tr>' });
+  return h+'</w:tbl><w:p><w:pPr><w:spacing w:after="0" w:line="120" w:lineRule="auto"/></w:pPr></w:p>';
+}
+function protPlus7(de){
+  var m=/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(de||""); if(!m) return "";
+  var d=new Date(+m[3],+m[2]-1,+m[1]+7); return pad(d.getDate(),2)+"."+pad(d.getMonth()+1,2)+"."+d.getFullYear();
+}
 function buildDocx(d,nr,project,imgs){
-  var W=9864, body="";
-  body+=wP("Baubesprechungsprotokoll",{b:1,sz:38,after:40,color:"1B2320"});
-  body+=wP((d.art||"Baubesprechung")+" · "+project,{sz:22,color:"5F6B66",after:160});
-  var info=[["Protokoll-Nr.",nr],["Projekt",project],["Art",d.art],["Datum",d.datum+(d.uhrzeit?", "+d.uhrzeit+" Uhr":"")],["Anlass",d.anlass],["Ort",[d.strasse,d.plz_ort].filter(Boolean).join(", ")],["Bauabschnitt",d.bauabschnitt],["Ansprechpartner",d.ansprechpartner],["Status",d.status]].filter(function(r){return r[1]});
-  body+=wTable(info.map(function(r){return [{t:r[0],b:1},r[1]]}),[2400,W-2400],{labelCol:1});
-  if(d.bautenstand){body+=wH("Bautenstand")+wP(d.bautenstand,{sz:21,after:100})}
-  if(d.teilnehmer.length){body+=wH("Teilnehmer")+wTable([["Name","Firma","Funktion"]].concat(d.teilnehmer.map(function(t){return [t.name,t.firma,t.funktion]})),[3600,3300,W-6900],{head:1})}
+  var today=(function(){var t=new Date();return pad(t.getDate(),2)+"."+pad(t.getMonth()+1,2)+"."+t.getFullYear()})();
+  var vals={projekt:project,strasse:d.strasse,plz_ort:d.plz_ort,bauabschnitt:d.bauabschnitt,datum:d.datum,uhrzeit:d.uhrzeit?d.uhrzeit+" Uhr":"",anlass:d.anlass,ansprechpartner:d.ansprechpartner,nummer:nr};
+  var body="";
+  body+=vP(d.art||"Baubesprechung",'<w:spacing w:after="40" w:line="260" w:lineRule="auto"/>','<w:b/><w:bCs/><w:color w:val="E2001A"/><w:sz w:val="19"/><w:szCs w:val="19"/>');
+  body+=vP("Besprechungsprotokoll",'<w:spacing w:before="120" w:after="60" w:line="340" w:lineRule="auto"/>',V_FH+'<w:b/><w:bCs/><w:color w:val="14202B"/><w:sz w:val="56"/><w:szCs w:val="56"/>');
+  body+=vP("Protokoll-Nr.: "+nr+"   ·   Erstellt am "+today+(d.status?"   ·   Status: "+d.status:""),'<w:pBdr><w:bottom w:val="single" w:sz="18" w:space="6" w:color="0069B2"/></w:pBdr><w:spacing w:after="60" w:line="260" w:lineRule="auto"/>',V_GRAY+'<w:sz w:val="20"/><w:szCs w:val="20"/>');
+  if(d.teilnehmer.length) body+=vH("Teilnehmer")+vTable([2626,2723,1757],["Name","Firma / Abteilung","Funktion"],d.teilnehmer.map(function(t){return [t.name,t.firma,t.funktion]}));
+  if(d.bautenstand) body+=vH("Bautenstand")+vP(d.bautenstand,V_SP,V_TXT);
   if(d.punkte.length){
-    body+=wH("Besprechungspunkte");
-    body+=wTable([["Nr.","Thema und Inhalt","Status","Verantwortlich","Bis","Abb."]].concat(d.punkte.map(function(p,i){
-      var raw=(p.thema?wP(p.thema,{b:1,sz:20,after:p.inhalt?40:0}):"")+(p.inhalt?wP(p.inhalt,{sz:20,after:0}):"");
-      return [String(i+1),{raw:raw},{t:p.status,b:1,color:protStatusColor(p.status)},p.verantwortlich,p.bis,p.abb];
-    })),[520,3900,1000,1650,1300,W-8370],{head:1});
+    body+=vH("Besprechungspunkte");
+    d.punkte.forEach(function(p,i){
+      body+='<w:p><w:pPr><w:keepNext/><w:spacing w:before="120" w:after="20" w:line="260" w:lineRule="auto"/></w:pPr><w:r><w:rPr><w:b/><w:bCs/><w:color w:val="E2001A"/><w:sz w:val="23"/><w:szCs w:val="23"/></w:rPr><w:t xml:space="preserve">'+(i+1)+'  </w:t></w:r><w:r><w:rPr><w:b/><w:bCs/><w:color w:val="14202B"/><w:sz w:val="23"/><w:szCs w:val="23"/></w:rPr><w:t xml:space="preserve">'+xe(p.thema)+'</w:t></w:r>'+(p.status?'<w:r><w:rPr>'+V_GRAY+'<w:sz w:val="19"/><w:szCs w:val="19"/></w:rPr><w:t xml:space="preserve">   (Status: '+xe(p.status)+')</w:t></w:r>':"")+'</w:p>';
+      if(p.inhalt) body+=vP(p.inhalt,V_SP,V_TXT);
+      var meta=[]; if(p.verantwortlich) meta.push("Verantwortlich: "+p.verantwortlich); if(p.bis) meta.push("Bis: "+p.bis); if(p.abb) meta.push("Abb. "+p.abb);
+      if(meta.length) body+=vP(meta.join("   ·   "),'<w:spacing w:after="60" w:line="260" w:lineRule="auto"/>',V_GRAY+'<w:sz w:val="19"/><w:szCs w:val="19"/>');
+    });
   }
-  if(d.aufgaben.length){body+=wH("Aufgaben")+wTable([["Aufgabe","Wer","Bis","Status"]].concat(d.aufgaben.map(function(a){return [a.was,a.wer,a.bis,{t:a.status,b:1,color:protStatusColor(a.status)}]})),[4700,2100,1300,W-8100],{head:1})}
-  if(d.naechster_termin){body+=wH("Nächster Termin")+wP(d.naechster_termin,{sz:21})}
-  if(d.verteiler.length){body+=wH("Verteiler")+wP(d.verteiler.join(", "),{sz:20})}
+  if(d.aufgaben.length) body+=vH("Aufgabenliste")+vTable([476,3223,1358,1199,850],["Nr.","Was","Wer","Bis wann","Status"],d.aufgaben.map(function(a,i){return [String(i+1),a.was,a.wer,a.bis,a.status]}));
   var rels="",media=[];
   if(imgs.length){
-    body+=wH("Fotodokumentation");
-    var cw=Math.floor(W/2), rows=[];
-    for(var i=0;i<imgs.length;i+=2){
-      rows.push([0,1].map(function(k){
-        var im=imgs[i+k]; if(!im) return {raw:wP("",{after:0})};
-        var maxW=cw-220, maxH=3600, wd=im.w, ht=im.h, tw=Math.min(maxW,wd*maxH/ht*1), th=tw*ht/wd; // twips
-        var cx=Math.round(tw*635), cy=Math.round(th*635), rid="rIdI"+(i+k+1);
-        rels+='<Relationship Id="'+rid+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/img'+(i+k+1)+'.jpg"/>';
-        media.push({name:"word/media/img"+(i+k+1)+".jpg",data:im.bytes});
-        return {raw:wP("",{raw:wImg(rid,i+k+1,cx,cy,"Abb. "+(i+k+1)),after:40,jc:"center"})+wP("Abb. "+(i+k+1)+(im.text?": "+im.text:""),{sz:18,after:0,jc:"center",color:"5F6B66"})};
-      }));
+    body+=vH("Bilder");
+    var cw=[2252,177,2251,176,2250], mw=[2252,0,2251,0,2250], rows="";
+    for(var i=0;i<imgs.length;i+=3){
+      var r1="",r2="";
+      [0,2,4].forEach(function(ci,k){
+        var im=imgs[i+k], w=cw[ci];
+        if(!im){ r1+='<w:tc><w:tcPr><w:tcW w:w="'+w+'" w:type="dxa"/></w:tcPr><w:p><w:pPr><w:keepNext/></w:pPr></w:p></w:tc>'; r2+='<w:tc><w:tcPr><w:tcW w:w="'+w+'" w:type="dxa"/></w:tcPr><w:p/></w:tc>'; }
+        else {
+          var maxW=w-40, maxH=2900, tw=Math.min(maxW,im.w*maxH/im.h), th=tw*im.h/im.w, rid="rIdI"+(i+k+1);
+          rels+='<Relationship Id="'+rid+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/img'+(i+k+1)+'.jpg"/>';
+          media.push({name:"word/media/img"+(i+k+1)+".jpg",data:im.bytes});
+          r1+='<w:tc><w:tcPr><w:tcW w:w="'+w+'" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:keepNext/><w:spacing w:line="260" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr>'+wImg(rid,i+k+1,Math.round(tw*635),Math.round(th*635),"Abb. "+(i+k+1))+'</w:p></w:tc>';
+          r2+='<w:tc><w:tcPr><w:tcW w:w="'+w+'" w:type="dxa"/><w:tcMar><w:top w:w="40" w:type="dxa"/></w:tcMar></w:tcPr>'+vP("Abb. "+(i+k+1)+(im.text?": "+im.text:""),'<w:spacing w:line="260" w:lineRule="auto"/><w:jc w:val="center"/>',V_GRAY+'<w:sz w:val="17"/><w:szCs w:val="17"/>')+'</w:tc>';
+        }
+        if(ci<4){ r1+='<w:tc><w:tcPr><w:tcW w:w="'+cw[ci+1]+'" w:type="dxa"/></w:tcPr><w:p><w:pPr><w:keepNext/></w:pPr></w:p></w:tc>'; r2+='<w:tc><w:tcPr><w:tcW w:w="'+cw[ci+1]+'" w:type="dxa"/></w:tcPr><w:p/></w:tc>'; }
+      });
+      rows+='<w:tr><w:trPr><w:cantSplit/></w:trPr>'+r1+'</w:tr><w:tr><w:trPr><w:cantSplit/></w:trPr>'+r2+'</w:tr>';
     }
-    body+=wTable(rows,[cw,W-cw]);
+    body+='<w:tbl><w:tblPr><w:tblW w:w="'+TW+'" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="10" w:type="dxa"/><w:right w:w="10" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>'+cw.map(function(w){return '<w:gridCol w:w="'+w+'"/>'}).join("")+'</w:tblGrid>'+rows+'</w:tbl><w:p><w:pPr><w:spacing w:after="0" w:line="120" w:lineRule="auto"/></w:pPr></w:p>';
   }
-  var NS='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
-  var doc='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document '+NS+'><w:body>'+body+'<w:sectPr><w:footerReference w:type="default" r:id="rIdF"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1021" w:bottom="1134" w:left="1021" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>';
-  var foot='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr '+NS+'><w:p><w:pPr><w:pBdr><w:top w:val="single" w:sz="4" w:space="4" w:color="BFC7C2"/></w:pBdr><w:tabs><w:tab w:val="right" w:pos="'+W+'"/></w:tabs></w:pPr>'+wRun("Protokoll "+nr+" · "+project,{sz:16,color:"5F6B66"})+'<w:r><w:tab/></w:r>'+wRun("Seite ",{sz:16,color:"5F6B66"})+'<w:fldSimple w:instr=" PAGE "><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>';
-  var styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="21"/><w:szCs w:val="21"/><w:lang w:val="de-DE"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="80" w:line="259" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>';
-  var ct='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>';
+  if(d.naechster_termin||d.verteiler.length) body+=vH("Nächster Termin und Verteiler");
+  if(d.naechster_termin) body+='<w:p><w:pPr><w:spacing w:after="30" w:line="260" w:lineRule="auto"/></w:pPr><w:r><w:rPr><w:b/><w:bCs/>'+V_TXT+'</w:rPr><w:t xml:space="preserve">Nächster Termin: </w:t></w:r><w:r><w:rPr>'+V_TXT+'</w:rPr><w:t xml:space="preserve">'+xe(d.naechster_termin)+'</w:t></w:r></w:p>';
+  if(d.verteiler.length) body+='<w:p><w:pPr><w:spacing w:after="80" w:line="260" w:lineRule="auto"/></w:pPr><w:r><w:rPr><w:b/><w:bCs/>'+V_TXT+'</w:rPr><w:t xml:space="preserve">Verteiler: </w:t></w:r><w:r><w:rPr>'+V_TXT+'</w:rPr><w:t xml:space="preserve">'+xe(d.verteiler.join(", "))+'</w:t></w:r></w:p>';
+  var ew=d.einwandsfrist||protPlus7(d.datum);
+  if(ew) body+=vP("Einwände gegen dieses Protokoll bitte bis "+ew+" mitteilen, sonst gilt es als akzeptiert.",'<w:spacing w:line="260" w:lineRule="auto"/>','<w:i/><w:iCs/>'+V_GRAY+'<w:sz w:val="18"/><w:szCs w:val="18"/>');
+  var doc=vTpl(VORLAGE.head,vals)+body+VORLAGE.sect+'</w:body></w:document>';
+  var enc=new TextEncoder(), T=VORLAGE.text, files=[];
+  var ct='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/><Override PartName="/word/endnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.endnotes+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/header2.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/word/footer2.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/word/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/webSettings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.webSettings+xml"/><Override PartName="/word/fontTable.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml"/></Types>';
   var rr='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
-  var dr='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdF" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>'+rels+'</Relationships>';
-  var enc=new TextEncoder(), files=[{name:"[Content_Types].xml",data:enc.encode(ct)},{name:"_rels/.rels",data:enc.encode(rr)},{name:"word/document.xml",data:enc.encode(doc)},{name:"word/styles.xml",data:enc.encode(styles)},{name:"word/footer1.xml",data:enc.encode(foot)},{name:"word/_rels/document.xml.rels",data:enc.encode(dr)}].concat(media);
+  var R="http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
+  var dr='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId2" Type="'+R+'numbering" Target="numbering.xml"/><Relationship Id="rId3" Type="'+R+'styles" Target="styles.xml"/><Relationship Id="rId4" Type="'+R+'settings" Target="settings.xml"/><Relationship Id="rId5" Type="'+R+'webSettings" Target="webSettings.xml"/><Relationship Id="rId6" Type="'+R+'footnotes" Target="footnotes.xml"/><Relationship Id="rId7" Type="'+R+'endnotes" Target="endnotes.xml"/><Relationship Id="rId8" Type="'+R+'header" Target="header1.xml"/><Relationship Id="rId9" Type="'+R+'footer" Target="footer1.xml"/><Relationship Id="rId10" Type="'+R+'header" Target="header2.xml"/><Relationship Id="rId11" Type="'+R+'footer" Target="footer2.xml"/><Relationship Id="rId12" Type="'+R+'fontTable" Target="fontTable.xml"/><Relationship Id="rId13" Type="'+R+'theme" Target="theme/theme1.xml"/>'+rels+'</Relationships>';
+  files.push({name:"[Content_Types].xml",data:enc.encode(ct)},{name:"_rels/.rels",data:enc.encode(rr)},{name:"word/document.xml",data:enc.encode(doc)},{name:"word/_rels/document.xml.rels",data:enc.encode(dr)});
+  Object.keys(T).forEach(function(n){ var t=T[n]; if(/footer\d\.xml$/.test(n)) t=vTpl(t,vals); files.push({name:n,data:enc.encode(t)}) });
+  var bin=atob(VORLAGE.png), u=new Uint8Array(bin.length); for(var q=0;q<bin.length;q++) u[q]=bin.charCodeAt(q);
+  files.push({name:"word/media/image1.png",data:u}); files=files.concat(media);
   var z=makeZip(files);
   return new Blob([z],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
 }
@@ -183,8 +223,10 @@ function protBtns(){
 function protChanged(){prot.blob=null;prot.seen=false;protBtns()}
 function protCheck(){
   prot.blob=null; prot.ok=false; prot.seen=false; protBtns();
+  if(pf.dirty||!$("protJson").value.trim()){ $("protJson").value=JSON.stringify(pfGet(),null,1); pf.dirty=false }
+  var fromForm=pf.fromForm; pf.fromForm=false;
   var o; try{o=protParse($("protJson").value)}catch(e){prot.data=null;protMsg(esc(e.message),"bad");protRenderInfo();return Promise.resolve()}
-  prot.data=protNorm(o); store.set("bf_protdraft|"+S.project,$("protJson").value);
+  prot.data=protNorm(o); store.set("bf_protdraft|"+S.project,$("protJson").value); if(!fromForm) pfSet(prot.data);
   var probs=protProblems(prot.data);
   protMsg("Prüfe Protokollnummer …");
   return protNextNumber().then(function(n){
@@ -223,7 +265,7 @@ function protUpload(){
     return toB64(b).then(function(d){return sendFile(cfg,{project:projForFlow(S.project),location:"",filename:prot.name,data:d,area:PROT_AREA})});
   }).then(function(r){
     prot.busy=false; protBtns();
-    if(r==="ok"){ var c=tkFromProtocol(S.project,prot.data.aufgaben,prot.name); protTkInfo(); protMsg("Abgelegt: <b>"+esc(S.project)+"/"+PROT_AREA+"/"+esc(prot.name)+"</b>"+(c?"<br>"+c+" Aufgabe(n) in die Aufgabenliste übernommen.":""),"ok"); store.set("bf_protdraft|"+S.project,""); $("protNr").value=pad((parseInt(prot.nr,10)||0)+1,3); }
+    if(r==="ok"){ var c=tkFromProtocol(S.project,prot.data.aufgaben,prot.name); protTkInfo(); protMsg("Abgelegt: <b>"+esc(S.project)+"/"+PROT_AREA+"/"+esc(prot.name)+"</b>"+(c?"<br>"+c+" Aufgabe(n) in die Aufgabenliste übernommen.":""),"ok"); store.set("bf_protdraft|"+S.project,""); pfAfterDone(); $("protNr").value=pad((parseInt(prot.nr,10)||0)+1,3); }
     else if(r==="dup"){ protMsg("Die Nummer "+esc(prot.nr)+" gibt es im Teams-Ordner schon. Es wurde nichts überschrieben. Tippe „Prüfen“, um die nächste freie Nummer zu holen.","warn") }
     else if(r==="nofolder"){ protMsg("Der Projektordner oder der Unterordner „"+PROT_AREA+"“ fehlt im Team. Es wurde nichts angelegt.","bad") }
     else if(r==="auth"){ protMsg("Der Flow lehnt den Schlüssel ab.","bad") }
@@ -234,7 +276,7 @@ function protUpload(){
 function openProt(){
   $("protProj").textContent=S.project||"(kein Projekt)";
   $("protJson").value=store.get("bf_protdraft|"+S.project,"")||""; try{prot.sel=JSON.parse(store.get("bf_protsel|"+S.project,"[]"))}catch(e){prot.sel=[]} prot.sel=prot.sel.filter(function(id){return S.photos.some(function(p){return p.id===id&&!p.deleted})}); prot.data=null; $("protNr").value="";
-  protTkInfo(); protMsg(""); protRenderInfo(); protRenderPhotos(); prot.ok=false; prot.seen=false; protBtns();
+  protTkInfo(); protMsg(""); protRenderInfo(); protRenderPhotos(); prot.ok=false; prot.seen=false; pfOpen(); protBtns();
   $("protModal").hidden=false;
 }
 $("protBtn").addEventListener("click",function(){ if(!S.project){toast("Bitte zuerst ein Projekt wählen.");return} openProt() });
@@ -280,6 +322,7 @@ function protPreviewHtml(d,nr,project,imgs){
   if(d.naechster_termin) h+='<h2>Nächster Termin</h2><p>'+esc(d.naechster_termin)+'</p>';
   if(d.verteiler.length) h+='<h2>Verteiler</h2><p>'+esc(d.verteiler.join(", "))+'</p>';
   if(imgs.length) h+='<h2>Fotodokumentation</h2><div class="pvimgs">'+imgs.map(function(im,i){return '<figure><img alt="Abb. '+(i+1)+'" src="'+im.url+'"><figcaption>Abb. '+(i+1)+(im.text?': '+esc(im.text):"")+'</figcaption></figure>'}).join("")+'</div>';
+  var ew=d.einwandsfrist||protPlus7(d.datum); if(ew) h+='<p class="pvew">Einwände gegen dieses Protokoll bitte bis '+esc(ew)+' mitteilen, sonst gilt es als akzeptiert.</p>';
   h+='<div class="pvfoot">Protokoll '+esc(nr)+' · '+esc(project)+'</div>';
   return h;
 }
@@ -300,3 +343,63 @@ $("protPrevBtn").addEventListener("click",protPreview);
 $("protPrevClose").addEventListener("click",protPrevClose);
 $("protPrevDl").addEventListener("click",protDownload);
 $("protPrevUp").addEventListener("click",function(){protPrevClose();protUpload()});
+
+/* ---------- Formular: Eingabe direkt statt Copilot (oder Copilot-Ergebnis vervollständigen) ---------- */
+var PF_ART=["Baustellenbesuch","Meeting","Abnahme"], PF_ST=["offen","in Arbeit","erledigt"], PF_IDS={art:"pfArt",datum:"pfDatum",uhrzeit:"pfUhr",anlass:"pfAnlass",strasse:"pfStr",plz_ort:"pfPlz",bauabschnitt:"pfBA",ansprechpartner:"pfAP",status:"pfStatus",bautenstand:"pfBS",naechster_termin:"pfNT",einwandsfrist:"pfEW"};
+function pfToday(){var d=new Date();return pad(d.getDate(),2)+"."+pad(d.getMonth()+1,2)+"."+d.getFullYear()}
+function pfGet(){
+  var o={projekt:S.project||""}; Object.keys(PF_IDS).forEach(function(k){o[k]=$(PF_IDS[k]).value.trim()});
+  o.teilnehmer=pf.t.filter(function(x){return (x.name||"").trim()});
+  o.punkte=pf.p.filter(function(x){return (x.thema||"").trim()||(x.inhalt||"").trim()});
+  o.aufgaben=pf.a.filter(function(x){return (x.was||"").trim()});
+  o.bilder=[]; o.verteiler=$("pfVT").value.split(/[,;\n]+/).map(function(x){return x.trim()}).filter(Boolean);
+  return o;
+}
+function pfLast(){ try{return JSON.parse(store.get("bf_protlast|"+S.project,"{}"))||{}}catch(e){return {}} }
+function pfDefaults(){
+  var l=pfLast(), o={art:"Baustellenbesuch",datum:pfToday(),status:"Entwurf"};
+  ["strasse","plz_ort","bauabschnitt","ansprechpartner"].forEach(function(k){o[k]=l[k]||""});
+  o.teilnehmer=l.teilnehmer||[]; o.verteiler=l.verteiler||[]; return o;
+}
+function pfSet(d){
+  d=d||{}; Object.keys(PF_IDS).forEach(function(k){ var el=$(PF_IDS[k]); var v=d[k]==null?"":String(d[k]); if(el.tagName==="SELECT"&&v&&![].some.call(el.options,function(op){return op.value===v})){ el.appendChild(new Option(v,v)) } el.value=v });
+  pf.t=(d.teilnehmer||[]).map(function(x){return {name:x.name||"",firma:x.firma||"",funktion:x.funktion||""}});
+  pf.p=(d.punkte||[]).map(function(x){return {thema:x.thema||"",status:x.status||"offen",inhalt:x.inhalt||"",verantwortlich:x.verantwortlich||"",bis:x.bis||"",abb:x.abb||""}});
+  pf.a=(d.aufgaben||[]).map(function(x){return {was:x.was||"",wer:x.wer||"",bis:x.bis||"",status:x.status||"offen"}});
+  $("pfVT").value=(d.verteiler||[]).join(", ");
+  pfRender(); pf.dirty=false;
+}
+function pfSel(opts,v){ return opts.map(function(o){return '<option'+(o===v?" selected":"")+'>'+esc(o)+'</option>'}).join("")+(opts.indexOf(v)<0&&v?'<option selected>'+esc(v)+'</option>':"") }
+function pfRender(){
+  $("pfTeil").innerHTML=pf.t.map(function(x,i){return '<div class="pfrow" data-l="t" data-i="'+i+'"><input data-f="name" placeholder="Name" value="'+esc(x.name)+'"><input data-f="firma" placeholder="Firma" value="'+esc(x.firma)+'"><input data-f="funktion" placeholder="Funktion" value="'+esc(x.funktion)+'"><button type="button" class="small danger" data-del aria-label="Zeile entfernen">×</button></div>'}).join("");
+  $("pfPunkte").innerHTML=pf.p.map(function(x,i){return '<div class="pfrow pfpunkt" data-l="p" data-i="'+i+'"><input data-f="thema" placeholder="Thema" value="'+esc(x.thema)+'"><select data-f="status" aria-label="Status">'+pfSel(PF_ST,x.status)+'</select><textarea data-f="inhalt" rows="2" placeholder="Inhalt / Beschluss">'+esc(x.inhalt)+'</textarea><input data-f="verantwortlich" placeholder="Verantwortlich" value="'+esc(x.verantwortlich)+'"><input data-f="bis" placeholder="Bis (TT.MM.JJJJ)" value="'+esc(x.bis)+'"><input data-f="abb" placeholder="Abb. (z. B. 1,2)" value="'+esc(x.abb)+'"><button type="button" class="small danger" data-del aria-label="Zeile entfernen">×</button></div>'}).join("");
+  $("pfAufg").innerHTML=pf.a.map(function(x,i){return '<div class="pfrow" data-l="a" data-i="'+i+'"><input data-f="was" placeholder="Aufgabe" value="'+esc(x.was)+'"><input data-f="wer" placeholder="Wer" value="'+esc(x.wer)+'"><input data-f="bis" placeholder="Bis (TT.MM.JJJJ)" value="'+esc(x.bis)+'"><select data-f="status" aria-label="Status">'+pfSel(PF_ST,x.status)+'</select><button type="button" class="small danger" data-del aria-label="Zeile entfernen">×</button></div>'}).join("");
+}
+function pfSave(){ if(S.project) store.set("bf_protform|"+S.project,JSON.stringify(pfGet())) }
+function pfTouched(){ pf.dirty=true; pf.fromForm=true; prot.ok=false; protChanged(); pfSave() }
+function pfOpen(){
+  var raw=store.get("bf_protform|"+S.project,""), d=null;
+  try{ d=raw?JSON.parse(raw):null }catch(e){ d=null }
+  if(!d){ var dr=store.get("bf_protdraft|"+S.project,""); if(dr){ try{ d=protNorm(protParse(dr)) }catch(e){ d=null } } }
+  pfSet(d||pfDefaults()); pf.dirty=false; pf.fromForm=false;
+  $("protCopD").open=!!$("protJson").value.trim()&&!d;
+}
+function pfAfterDone(){
+  var o=pfGet(); store.set("bf_protlast|"+S.project,JSON.stringify({strasse:o.strasse,plz_ort:o.plz_ort,bauabschnitt:o.bauabschnitt,ansprechpartner:o.ansprechpartner,teilnehmer:o.teilnehmer,verteiler:o.verteiler}));
+  store.set("bf_protform|"+S.project,""); pfSet(pfDefaults());
+}
+$("pfBox").addEventListener("input",function(e){
+  var el=e.target, row=el.closest(".pfrow");
+  if(row&&el.getAttribute("data-f")){ pf[row.getAttribute("data-l")][+row.getAttribute("data-i")][el.getAttribute("data-f")]=el.value }
+  pfTouched();
+});
+$("pfBox").addEventListener("change",function(e){ var el=e.target, row=el.closest(".pfrow"); if(row&&el.getAttribute("data-f")){ pf[row.getAttribute("data-l")][+row.getAttribute("data-i")][el.getAttribute("data-f")]=el.value } pfTouched() });
+$("pfBox").addEventListener("click",function(e){
+  var add=e.target.closest("[data-add]"), del=e.target.closest("[data-del]");
+  if(add){ var k=add.getAttribute("data-add"); pf[k].push(k==="t"?{name:"",firma:"",funktion:""}:k==="p"?{thema:"",status:"offen",inhalt:"",verantwortlich:"",bis:"",abb:""}:{was:"",wer:"",bis:"",status:"offen"}); pfRender(); pfTouched(); var rows=$("pfBox").querySelectorAll('.pfrow[data-l="'+k+'"]'); var last=rows[rows.length-1]; if(last){ var f=last.querySelector("input,textarea"); if(f) f.focus() } return }
+  if(del){ var row=del.closest(".pfrow"); pf[row.getAttribute("data-l")].splice(+row.getAttribute("data-i"),1); pfRender(); pfTouched() }
+});
+$("pfClear").addEventListener("click",function(){
+  var b=$("pfClear"); if(b.getAttribute("data-sure")!=="1"){ b.setAttribute("data-sure","1"); b.textContent="Wirklich leeren?"; setTimeout(function(){b.removeAttribute("data-sure");b.textContent="Formular leeren"},4000); return }
+  b.removeAttribute("data-sure"); b.textContent="Formular leeren"; pfSet(pfDefaults()); $("protJson").value=""; store.set("bf_protdraft|"+S.project,""); store.set("bf_protform|"+S.project,""); prot.ok=false; protChanged(); protMsg("");
+});

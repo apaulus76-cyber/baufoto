@@ -1,6 +1,6 @@
 {
-  "name": "Baufoto",
-  "short_name": "Baufoto",
+  "name": "BauLog",
+  "short_name": "BauLog",
   "description": "Baustellenfotos mit Verortung, Kommentar und Maßen, Upload in den Teams-Projektordner",
   "start_url": "./",
   "scope": "./",

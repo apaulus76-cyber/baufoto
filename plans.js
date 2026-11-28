@@ -1,5 +1,6 @@
 "use strict";
-/* Baufoto: Pläne und Pins (Planverortung). Pläne liegen als Bild auf dem Gerät und werden mit den Pins in den Teams-Ordner <Projekt>/Plaene gesichert. */
+/* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
+/* BauLog: Pläne und Pins (Planverortung). Pläne liegen als Bild auf dem Gerät und werden mit den Pins in den Teams-Ordner <Projekt>/Plaene gesichert. */
 var PLAN_AREA="Plaene", PLAN_MAX=3200, PLAN_FILE_MAX=9000000;
 var pv={plan:null,pin:null,s:1,tx:0,ty:0,fit:1,mode:"",moving:null,ptr:{},pinch:null,lp:null,url:null,resume:null,syncing:false,rcache:{}};
 var plLib=null;
@@ -415,7 +416,7 @@ function plNextJob(){
   return null;
 }
 function plPinsDoc(p,rev){
-  return {app:"Baufoto "+VERSION,kind:"plan-pins",project:p.project,plan:{id:p.id,name:p.name,file:p.fb+".jpg",w:p.w,h:p.h},rev:rev,saved:new Date().toISOString(),pins:p.pins};
+  return {app:"BauLog "+VERSION,kind:"plan-pins",project:p.project,plan:{id:p.id,name:p.name,file:p.fb+".jpg",w:p.w,h:p.h},rev:rev,saved:new Date().toISOString(),pins:p.pins};
 }
 function plStep(job,cfg,next){
   var p=job.pl, part=job.part, v=p.ver||0, rev=(p.pinsRev||0)+1;
