@@ -135,6 +135,7 @@
     <button id="toolEdit" class="tool" type="button" aria-pressed="false">Bearbeiten</button>
     <button id="toolPan" class="tool" type="button" aria-pressed="false">Hand</button>
     <button id="toolLoupe" class="tool" type="button" aria-pressed="false">Lupe</button>
+    <button id="toolDraw" class="tool" type="button" aria-pressed="false">Zeichnen</button>
     <button id="zoomOut" type="button" aria-label="Verkleinern">−</button>
     <span class="zoomlbl" id="zoomLbl">100 %</span>
     <button id="zoomIn" type="button" aria-label="Vergrößern">+</button>
@@ -160,6 +161,15 @@
         <select id="edScale" aria-label="Linienstärke und Textgröße">
           <option value="1">Fein</option><option value="1.5">Mittel</option><option value="2.2">Groß</option>
         </select>
+      </label>
+      <label>Bild erweitern
+        <select id="edExt" aria-label="Bild erweitern, damit der Lupen-Ausschnitt neben dem Foto liegen kann"><option value="">Nein</option><option value="r">Rechts</option><option value="l">Links</option><option value="t">Oben</option><option value="b">Unten</option><option value="lr">Rechts und links</option><option value="tb">Oben und unten</option></select>
+      </label>
+      <label>Stift
+        <select id="edPenCol" aria-label="Stiftfarbe"><option value="0">Rot</option><option value="1">Gelb</option><option value="2">Weiß</option><option value="3">Schwarz</option><option value="4">Blau</option><option value="5">Grün</option></select>
+      </label>
+      <label>Strich
+        <select id="edPenW" aria-label="Strichstärke"><option value="0">Fein</option><option value="1" selected>Mittel</option><option value="2">Dick</option></select>
       </label>
       <button id="edDel" type="button" disabled>Maß löschen</button>
       <button id="edDelPt" type="button" disabled>Messpunkt löschen</button>
@@ -210,11 +220,26 @@
     <div class="photos" id="protPhotos"></div>
     <div class="result" id="protMsg" hidden></div>
     <div class="help" id="protInfo"></div>
+    <div class="help" id="protUpHint" hidden>Zum Ablegen in Teams zuerst die Vorschau ansehen. Ändert sich etwas, ist die Vorschau neu nötig.</div>
     <div class="acts">
       <button type="button" id="protCheck">Prüfen</button>
+      <button type="button" id="protPrevBtn" disabled>Vorschau</button>
       <button type="button" id="protDl" disabled>Word-Datei laden</button>
       <button type="button" id="protUp" class="primary" disabled>In Teams ablegen</button>
       <button type="button" id="protClose">Schließen</button>
+    </div>
+  </div>
+</div>
+
+<!-- Vorschau Baustellenprotokoll -->
+<div class="modal" id="protPrev" hidden>
+  <div class="sheet pvsheet" role="dialog" aria-modal="true" aria-label="Vorschau Protokoll">
+    <div class="help" style="margin:0 0 6px"><b>Vorschau</b> · <span id="protPrevName"></span><br>So sieht der Inhalt aus. In Word ist das Layout etwas anders (Seitenumbrüche, Schrift).</div>
+    <div class="pvscroll" id="protPrevScroll"><div class="pvpaper" id="protPrevBody"></div></div>
+    <div class="row" style="margin-top:8px">
+      <button type="button" id="protPrevClose">Zurück zum Protokoll</button>
+      <button type="button" id="protPrevDl">Word-Datei laden</button>
+      <button type="button" id="protPrevUp" class="primary" disabled>In Teams ablegen</button>
     </div>
   </div>
 </div>
@@ -261,6 +286,7 @@
     <button id="ntPen" class="tool" type="button" aria-pressed="true">Stift</button>
     <button id="ntHl" class="tool" type="button" aria-pressed="false">Marker</button>
     <button id="ntEr" class="tool" type="button" aria-pressed="false">Radierer</button>
+    <button id="ntTx" class="tool" type="button" aria-pressed="false" title="Mit der Tastatur auf die Seite schreiben">Text</button>
     <span id="ntCols" class="cols" role="group" aria-label="Farbe"></span>
     <select id="ntW" aria-label="Strichstärke"><option value="0">Fein</option><option value="1" selected>Mittel</option><option value="2">Dick</option></select>
     <button id="ntUndo" type="button" aria-label="Rückgängig">↶</button>
@@ -275,7 +301,14 @@
     <button id="ntGap" class="tool" type="button" aria-pressed="false" title="Ab der Stelle nach unten ziehen: alles darunter rutscht mit">Platz</button>
     <button id="ntSelDel" type="button" class="danger" disabled>Auswahl löschen</button>
   </div>
-  <div class="edstage" id="ntStage"><canvas id="ntCv" aria-label="Notizseite"></canvas></div>
+  <div class="edstage" id="ntStage"><canvas id="ntCv" aria-label="Notizseite"></canvas>
+    <div id="ntTxEd" class="txed" hidden>
+      <textarea id="ntTxTa" rows="1" lang="de" spellcheck="true" autocapitalize="sentences" aria-label="Textfeld auf der Seite"></textarea>
+      <div class="txbar"><span id="ntTxMove" class="txmove" role="button" aria-label="Textfeld verschieben" title="Ziehen zum Verschieben">✥</span>
+        <select id="ntTxSz" aria-label="Schriftgröße"><option value="0">Klein</option><option value="1" selected>Mittel</option><option value="2">Groß</option></select>
+        <button type="button" id="ntTxDel" class="danger small">Löschen</button><button type="button" id="ntTxOk" class="small primary">OK</button></div>
+    </div>
+  </div>
   <div class="edbot">
     <div class="row">
       <button id="ntPrev" class="step" type="button" aria-label="Vorherige Seite">‹</button>
@@ -301,6 +334,7 @@
       <div class="row" style="margin-top:6px;flex-wrap:wrap">
         <button id="ntDict" type="button" class="small" hidden>Diktieren</button>
         <button id="ntRec" type="button" class="small" hidden>Handschrift erkennen</button>
+        <button id="ntCopyTyped" type="button" class="small">Nur Text kopieren</button>
         <button id="ntCopyTxt" type="button" class="small">Text + Anweisung kopieren</button>
         <button id="ntCopyAll" type="button" class="small">Ganze Notiz als Bild kopieren</button>
         <button id="ntCopy" type="button" class="small">Diese Seite als Bild kopieren</button>

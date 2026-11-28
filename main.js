@@ -47,6 +47,7 @@ document.addEventListener("keydown",function(e){
   if(!$("plans").hidden){$("plClose").click();return}
   if(!$("tasks").hidden){$("tkClose").click();return}
   if(!$("ntImgModal").hidden){$("ntImgClose").click();return}
+  if(!$("protPrev").hidden){$("protPrevClose").click();return}
   if(!$("protModal").hidden){$("protClose").click();return}
   if(!$("remView").hidden){$("remViewClose").click();return}
   if(!$("remModal").hidden){$("remClose").click();return}

@@ -100,28 +100,54 @@ function drawDims(ctx,W,H,dims,smp,k){
     }
   });
 }
-function compositeCanvas(img,dims,max,k,loupes){
-  var s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
-  var c=document.createElement("canvas"); c.width=Math.round(img.naturalWidth*s); c.height=Math.round(img.naturalHeight*s);
-  var ctx=c.getContext("2d"); ctx.drawImage(img,0,0,c.width,c.height);
-  drawLoupes(ctx,c.width,c.height,loupes||[],img,k);
-  drawDims(ctx,c.width,c.height,dims,getSampler(img),k);
+function extArr(e){return (e&&e.length===4)?e:[0,0,0,0]}
+function extKey(a){a=extArr(a);return (a[0]?"l":"")+(a[1]?"t":"")+(a[2]?"r":"")+(a[3]?"b":"")}
+function extFrom(v){var f=0.6,a=[0,0,0,0]; if(v.indexOf("l")>=0)a[0]=f; if(v.indexOf("t")>=0)a[1]=f; if(v.indexOf("r")>=0)a[2]=f; if(v.indexOf("b")>=0)a[3]=f; return a}
+function extOn(a){return extArr(a).some(Boolean)}
+function compositeCanvas(img,dims,max,k,loupes,ext,strokes){
+  ext=extArr(ext); var nw=img.naturalWidth,nh=img.naturalHeight, tw=nw*(1+ext[0]+ext[2]), th=nh*(1+ext[1]+ext[3]);
+  var s=Math.min(1,max/Math.max(tw,th)), W=Math.round(nw*s), H=Math.round(nh*s), ox=Math.round(W*ext[0]), oy=Math.round(H*ext[1]);
+  var c=document.createElement("canvas"); c.width=ox+W+Math.round(W*ext[2]); c.height=oy+H+Math.round(H*ext[3]);
+  var ctx=c.getContext("2d");
+  if(extOn(ext)){ ctx.fillStyle="#fff"; ctx.fillRect(0,0,c.width,c.height); }
+  ctx.save(); ctx.translate(ox,oy); ctx.drawImage(img,0,0,W,H);
+  if(extOn(ext)){ ctx.strokeStyle="#9aa3a0"; ctx.lineWidth=Math.max(1,W/800); ctx.strokeRect(0,0,W,H); }
+  drawLoupes(ctx,W,H,loupes||[],img,k,ext);
+  drawStrokes(ctx,W,H,strokes||[]);
+  drawDims(ctx,W,H,dims,getSampler(img),k);
+  ctx.restore();
   return c;
+}
+/* Freihand-Striche: Punkte als Anteil der Fotobreite/-höhe (dürfen im erweiterten Rand liegen), Dicke als Anteil der Fotobreite */
+var DCOL=["#e11d1d","#ffd600","#ffffff","#111111","#1a4fd8","#1e8a3c"], DW=[0.0025,0.005,0.009];
+function drawStrokes(ctx,W,H,list){
+  if(!list||!list.length) return;
+  ctx.save(); ctx.lineCap="round"; ctx.lineJoin="round";
+  list.forEach(function(s){
+    if(!s.p||!s.p.length) return;
+    ctx.strokeStyle=s.c; ctx.fillStyle=s.c; ctx.lineWidth=Math.max(1.5,s.w*W);
+    if(s.p.length===1){ ctx.beginPath(); ctx.arc(s.p[0][0]*W,s.p[0][1]*H,ctx.lineWidth/2,0,Math.PI*2); ctx.fill(); return }
+    ctx.beginPath(); ctx.moveTo(s.p[0][0]*W,s.p[0][1]*H);
+    for(var i=1;i<s.p.length-1;i++){ var mx=(s.p[i][0]+s.p[i+1][0])/2*W, my=(s.p[i][1]+s.p[i+1][1])/2*H; ctx.quadraticCurveTo(s.p[i][0]*W,s.p[i][1]*H,mx,my) }
+    var l=s.p[s.p.length-1]; ctx.lineTo(l[0]*W,l[1]*H); ctx.stroke();
+  });
+  ctx.restore();
 }
 
 /* ---------- Lupe: Rechteck aufziehen, vergrößerter Ausschnitt daneben ---------- */
 // l = {rx,ry,rw,rh: Quellrechteck (0..1), px,py: Mitte des Ausschnitts (0..1), sc: Vergrößerung}
-function loupeGeom(l,W,H){
+function loupeGeom(l,W,H,ext){
+  ext=extArr(ext);
   var sx=l.rx*W, sy=l.ry*H, sw=l.rw*W, sh=l.rh*H, sc=l.sc||3, iw=sw*sc, ih=sh*sc;
   var lim=Math.min(W*0.55/iw,H*0.55/ih,1); iw*=lim; ih*=lim;
-  var ix=Math.min(W-iw,Math.max(0,l.px*W-iw/2)), iy=Math.min(H-ih,Math.max(0,l.py*H-ih/2));
+  var ix=Math.min(W+W*ext[2]-iw,Math.max(-W*ext[0],l.px*W-iw/2)), iy=Math.min(H+H*ext[3]-ih,Math.max(-H*ext[1],l.py*H-ih/2));
   return {sx:sx,sy:sy,sw:sw,sh:sh,ix:ix,iy:iy,iw:iw,ih:ih,sc:iw/sw};
 }
-function drawLoupes(ctx,W,H,list,img,k){
+function drawLoupes(ctx,W,H,list,img,k,ext){
   if(!list||!list.length) return;
   k=k||1; var lw=Math.max(1.5,W/450*k), fs=Math.max(11,W/50*k), nw=img.naturalWidth||W, nh=img.naturalHeight||H;
   list.forEach(function(l){
-    var g=loupeGeom(l,W,H);
+    var g=loupeGeom(l,W,H,ext);
     ctx.save(); ctx.lineJoin="round"; ctx.lineCap="round";
     [["#000",lw*2.2],["#ffd600",lw]].forEach(function(s){
       ctx.strokeStyle=s[0]; ctx.lineWidth=s[1]; ctx.beginPath();
@@ -137,9 +163,9 @@ function drawLoupes(ctx,W,H,list,img,k){
   });
 }
 function hitLoupe(p){
-  var W=cv.width,H=cv.height,x=p.x*W,y=p.y*H;
+  var W=ed.W,H=ed.H,x=p.x*W,y=p.y*H;
   for(var i=ed.loupes.length-1;i>=0;i--){
-    var g=loupeGeom(ed.loupes[i],W,H);
+    var g=loupeGeom(ed.loupes[i],W,H,ed.ext);
     if(x>=g.ix&&x<=g.ix+g.iw&&y>=g.iy&&y<=g.iy+g.ih) return {i:i,part:"lmove"};
     if(x>=g.sx-8&&x<=g.sx+g.sw+8&&y>=g.sy-8&&y<=g.sy+g.sh+8) return {i:i,part:"lsrc"};
   }
@@ -147,18 +173,19 @@ function hitLoupe(p){
 }
 
 /* Editor */
-var ed={p:null,img:null,url:null,smp:null,dims:[],sel:-1,seg:0,tool:"single",undo:[],drag:null,tmp:null,prev:null,unit:"mm",col:"auto",scale:1,zoom:1,pt:-1,loupes:[],lsel:-1,ltmp:null};
+var ed={p:null,img:null,url:null,smp:null,dims:[],sel:-1,seg:0,tool:"single",undo:[],drag:null,tmp:null,prev:null,unit:"mm",col:"auto",scale:1,zoom:1,pt:-1,loupes:[],lsel:-1,ltmp:null,ext:[0,0,0,0],strokes:[],dtmp:null,W:1,H:1,dcol:0,dw:1};
 var ZOOMS=[1,1.5,2,3,4];
 var cv=$("edCanvas"), cx=cv.getContext("2d"), stage=$("edStage");
 function helpText(){
   if(ed.tool==="single") return "Einzelmaß: Ziehe von Punkt zu Punkt und trage den Messwert ein.";
   if(ed.tool==="edit") return "Tippe auf ein Maß, um den Wert zu ändern. Ziehe Punkte oder die Linie, um sie zu verschieben. Tippe einen Punkt an und wähle „Messpunkt löschen“.";
-  if(ed.tool==="loupe") return "Lupe: Ziehe ein Rechteck um den Bereich. Der vergrößerte Ausschnitt erscheint daneben. Ziehe den Ausschnitt oder das Rechteck, um sie zu verschieben, und wähle unten die Vergrößerung.";
+  if(ed.tool==="loupe") return "Lupe: Ziehe ein Rechteck um den Bereich. Der vergrößerte Ausschnitt erscheint daneben. Ziehe den Ausschnitt oder das Rechteck, um sie zu verschieben, und wähle unten die Vergrößerung. Mit „Bild erweitern“ schaffst du Platz neben dem Foto, dorthin kannst du den Ausschnitt ziehen.";
+  if(ed.tool==="draw") return "Zeichnen: Male mit Finger oder Stift direkt auf das Foto, auch in den erweiterten Rand. Farbe und Stärke wählst du unten. „Zurück“ nimmt den letzten Strich weg.";
   if(ed.tool==="pan") return "Hand: Ziehe, um das vergrößerte Foto zu verschieben.";
   return ed.dims[ed.sel] ? "Kettenmaß: Tippe oder ziehe auf die Stelle des nächsten Punktes. Er liegt auf derselben Linie, also in gleicher Höhe."
                          : "Kettenmaß: Ziehe das erste Maß. Danach setzt du die weiteren Punkte auf dieselbe Linie.";
 }
-function snapshot(){ed.undo.push(JSON.stringify({d:ed.dims,l:ed.loupes}));if(ed.undo.length>40)ed.undo.shift()}
+function snapshot(){ed.undo.push(JSON.stringify({d:ed.dims,l:ed.loupes,s:ed.strokes}));if(ed.undo.length>40)ed.undo.shift()}
 function mkChain(a,b){return {x1:a.x,y1:a.y,x2:b.x,y2:b.y,ts:[0,1],vals:[{val:"",unit:ed.unit}],col:ed.col}}
 function ptsOf(d,w,h){var dx=(d.x2-d.x1)*w,dy=(d.y2-d.y1)*h;return d.ts.map(function(t){return [d.x1*w+dx*t,d.y1*h+dy*t]})}
 function applyZoom(){
@@ -183,7 +210,7 @@ function syncPanel(){
   $("edCol").value=has?(d.col==null?"auto":String(d.col)):String(ed.col);
   $("edScale").value=String(ed.scale);
   $("edHelp").textContent=helpText();
-  [["toolSingle","single"],["toolChain","chain"],["toolEdit","edit"],["toolPan","pan"],["toolLoupe","loupe"]].forEach(function(t){$(t[0]).setAttribute("aria-pressed",ed.tool===t[1]?"true":"false")});
+  [["toolSingle","single"],["toolChain","chain"],["toolEdit","edit"],["toolPan","pan"],["toolLoupe","loupe"],["toolDraw","draw"]].forEach(function(t){$(t[0]).setAttribute("aria-pressed",ed.tool===t[1]?"true":"false")});
   $("edNewChain").hidden=!(ed.tool==="chain"&&has);
   $("edUndo").disabled=!ed.undo.length;
   var ls=ed.loupes[ed.lsel]; $("edLoupeScale").disabled=!ls; $("edDelLoupe").disabled=!ls;
@@ -199,9 +226,13 @@ function updateInfo(){
   $("edInfo").textContent=parts.join(" · ");
 }
 function redraw(){
-  var W=cv.width,H=cv.height,k=ed.scale;
-  cx.clearRect(0,0,W,H); cx.drawImage(ed.img,0,0,W,H);
-  drawLoupes(cx,W,H,ed.loupes,ed.img,k);
+  var W=ed.W,H=ed.H,k=ed.scale, ox=Math.round(W*ed.ext[0]), oy=Math.round(H*ed.ext[1]);
+  cx.setTransform(1,0,0,1,0,0); cx.clearRect(0,0,cv.width,cv.height);
+  if(extOn(ed.ext)){ cx.fillStyle="#fff"; cx.fillRect(0,0,cv.width,cv.height); }
+  cx.save(); cx.translate(ox,oy); cx.drawImage(ed.img,0,0,W,H);
+  if(extOn(ed.ext)){ cx.strokeStyle="#9aa3a0"; cx.lineWidth=Math.max(1,W/800); cx.strokeRect(0,0,W,H); }
+  drawLoupes(cx,W,H,ed.loupes,ed.img,k,ed.ext);
+  drawStrokes(cx,W,H,ed.dtmp?ed.strokes.concat([ed.dtmp]):ed.strokes);
   var d=ed.dims[ed.sel];
   if(d&&!ed.tmp){
     var P=ptsOf(d,W,H),a=P[ed.seg],b=P[ed.seg+1];
@@ -218,8 +249,9 @@ function redraw(){
   }
   if(ed.prev){var rr=Math.max(6,W/150);cx.beginPath();cx.arc(ed.prev.x*W,ed.prev.y*H,rr,0,Math.PI*2);cx.fillStyle="rgba(255,122,0,.9)";cx.fill();cx.lineWidth=rr/3;cx.strokeStyle="#fff";cx.stroke()}
   var ls=ed.loupes[ed.lsel];
-  if(ls&&ed.tool==="loupe"){ var g=loupeGeom(ls,W,H); cx.save(); cx.setLineDash([10,8]); cx.lineWidth=Math.max(2,W/300); cx.strokeStyle="#ff7a00"; cx.strokeRect(g.ix-4,g.iy-4,g.iw+8,g.ih+8); cx.strokeRect(g.sx-4,g.sy-4,g.sw+8,g.sh+8); cx.restore(); }
+  if(ls&&ed.tool==="loupe"){ var g=loupeGeom(ls,W,H,ed.ext); cx.save(); cx.setLineDash([10,8]); cx.lineWidth=Math.max(2,W/300); cx.strokeStyle="#ff7a00"; cx.strokeRect(g.ix-4,g.iy-4,g.iw+8,g.ih+8); cx.strokeRect(g.sx-4,g.sy-4,g.sw+8,g.sh+8); cx.restore(); }
   if(ed.ltmp){ cx.save(); cx.setLineDash([10,8]); cx.lineWidth=Math.max(2,W/300); cx.strokeStyle="#ffd600"; cx.strokeRect(ed.ltmp.rx*W,ed.ltmp.ry*H,ed.ltmp.rw*W,ed.ltmp.rh*H); cx.restore(); }
+  cx.restore();
   updateInfo();
 }
 function openEditor(){
@@ -229,19 +261,25 @@ function openEditor(){
     ed.p=p; ed.img=img; ed.url=u; ed.smp=getSampler(img);
     ed.dims=JSON.parse(JSON.stringify(p.dims||[])); ed.loupes=JSON.parse(JSON.stringify(p.loupes||[])); ed.lsel=-1; ed.ltmp=null; ed.pt=-1; ed.sel=-1; ed.seg=0; ed.undo=[]; ed.drag=null; ed.tmp=null; ed.prev=null; ed.zoom=1;
     ed.scale=p.dimScale||1;
-    cv.width=img.naturalWidth; cv.height=img.naturalHeight;
+    ed.W=img.naturalWidth; ed.H=img.naturalHeight; ed.ext=extArr(p.ext).slice(); ed.strokes=JSON.parse(JSON.stringify(p.strokes||[])); ed.dtmp=null;
+    $("edExt").value=extKey(ed.ext); sizeEd();
     $("editor").hidden=false; applyZoom(); syncPanel(); redraw();
   };
   img.src=u;
+}
+function sizeEd(){
+  cv.width=Math.round(ed.W*ed.ext[0])+ed.W+Math.round(ed.W*ed.ext[2]); cv.height=Math.round(ed.H*ed.ext[1])+ed.H+Math.round(ed.H*ed.ext[3]); applyZoom();
 }
 function closeEditor(){
   $("editor").hidden=true;
   if(ed.url){URL.revokeObjectURL(ed.url);ed.url=null}
   ed.img=null;
 }
-function pt(e){
-  var r=cv.getBoundingClientRect();
-  return {x:Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y:Math.min(1,Math.max(0,(e.clientY-r.top)/r.height)),w:r.width,h:r.height};
+function pt(e,free){
+  var r=cv.getBoundingClientRect(), W=ed.W, H=ed.H, ex=ed.ext, ox=Math.round(W*ex[0]), oy=Math.round(H*ex[1]);
+  var X=((e.clientX-r.left)/r.width*cv.width-ox)/W, Y=((e.clientY-r.top)/r.height*cv.height-oy)/H;
+  var x0=free?-ex[0]:0, x1=free?1+ex[2]:1, y0=free?-ex[1]:0, y1=free?1+ex[3]:1;
+  return {x:Math.min(x1,Math.max(x0,X)),y:Math.min(y1,Math.max(y0,Y)),w:r.width*W/cv.width,h:r.height*H/cv.height};
 }
 function segDist(a,b,px,py){
   var dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy,t=l2?Math.max(0,Math.min(1,((px-a[0])*dx+(py-a[1])*dy)/l2)):0;
@@ -292,10 +330,14 @@ cv.addEventListener("pointerdown",function(e){
   e.preventDefault();
   try{cv.setPointerCapture(e.pointerId)}catch(x){}
   if(ed.tool==="pan"){ed.drag={part:"pan",x:e.clientX,y:e.clientY};return}
+  if(ed.tool==="draw"){
+    if(ed.drag) return;
+    snapshot(); var dp=pt(e,true); ed.drag={part:"draw"}; ed.dtmp={c:DCOL[ed.dcol],w:DW[ed.dw],p:[[dp.x,dp.y]]}; redraw(); return;
+  }
   if(ed.tool==="loupe"){
-    var lp=pt(e), lh=hitLoupe(lp);
+    var lp=pt(e,true), lh=hitLoupe(lp);
     if(lh){ ed.lsel=lh.i; snapshot(); ed.drag={part:lh.part,last:lp,moved:false}; }
-    else { ed.lsel=-1; ed.drag={part:"lnew",start:lp}; ed.ltmp={rx:lp.x,ry:lp.y,rw:0,rh:0}; }
+    else { var lc=pt(e); ed.lsel=-1; ed.drag={part:"lnew",start:lc}; ed.ltmp={rx:lc.x,ry:lc.y,rw:0,rh:0}; }
     syncPanel(); redraw(); return;
   }
   var p=pt(e), mode=ed.tool==="edit"?"all":(ed.tool==="chain"?"points":"sel");
@@ -313,12 +355,17 @@ cv.addEventListener("pointerdown",function(e){
 cv.addEventListener("pointermove",function(e){
   var g=ed.drag; if(!g) return;
   if(g.part==="pan"){stage.scrollLeft-=e.clientX-g.x;stage.scrollTop-=e.clientY-g.y;g.x=e.clientX;g.y=e.clientY;return}
+  if(g.part==="draw"){
+    var dq=pt(e,true), lp0=ed.dtmp.p[ed.dtmp.p.length-1];
+    if(Math.hypot((dq.x-lp0[0])*dq.w,(dq.y-lp0[1])*dq.h)>2){ ed.dtmp.p.push([Math.round(dq.x*10000)/10000,Math.round(dq.y*10000)/10000]); redraw() }
+    return;
+  }
   if(g.part==="lnew"||g.part==="lmove"||g.part==="lsrc"){
-    var q=pt(e), L=ed.loupes[ed.lsel];
+    var q=pt(e,g.part!=="lnew"), L=ed.loupes[ed.lsel];
     if(g.part==="lnew"){ ed.ltmp={rx:Math.min(g.start.x,q.x),ry:Math.min(g.start.y,q.y),rw:Math.abs(q.x-g.start.x),rh:Math.abs(q.y-g.start.y)}; }
     else if(L){
       var dx=q.x-g.last.x, dy=q.y-g.last.y; g.moved=true;
-      if(g.part==="lmove"){ L.px=Math.min(1,Math.max(0,L.px+dx)); L.py=Math.min(1,Math.max(0,L.py+dy)); }
+      if(g.part==="lmove"){ L.px=Math.min(1+ed.ext[2],Math.max(-ed.ext[0],L.px+dx)); L.py=Math.min(1+ed.ext[3],Math.max(-ed.ext[1],L.py+dy)); }
       else { L.rx=Math.min(1-L.rw,Math.max(0,L.rx+dx)); L.ry=Math.min(1-L.rh,Math.max(0,L.ry+dy)); }
       g.last=q;
     }
@@ -343,13 +390,21 @@ cv.addEventListener("pointermove",function(e){
 function endDrag(e){
   var g=ed.drag; if(!g) return; ed.drag=null;
   if(g.part==="pan") return;
+  if(g.part==="draw"){
+    var dt=ed.dtmp; ed.dtmp=null;
+    if(dt&&dt.p.length){ ed.strokes.push(dt) } else ed.undo.pop();
+    syncPanel(); redraw(); return;
+  }
   if(g.part==="lnew"){
     var t=ed.ltmp; ed.ltmp=null; var q2=pt(e);
     if(t&&t.rw*q2.w>=24&&t.rh*q2.h>=24){
       snapshot();
       var o=[2,3,4,6], want=Math.min(6,Math.max(2,0.4/Math.max(t.rw,0.02))), sc=o[0]; o.forEach(function(v){if(Math.abs(v-want)<Math.abs(sc-want))sc=v});
       var cxr=t.rx+t.rw/2, cyr=t.ry+t.rh/2;
-      ed.loupes.push({rx:t.rx,ry:t.ry,rw:t.rw,rh:t.rh,px:cxr<0.5?0.72:0.28,py:cyr<0.5?0.72:0.28,sc:sc});
+      var npx=cxr<0.5?0.72:0.28, npy=cyr<0.5?0.72:0.28, ex=ed.ext;
+      // Ist das Bild erweitert, kommt der Ausschnitt daneben in den freien Rand
+      if(ex[2]>0){npx=1+ex[2]/2;npy=cyr} else if(ex[0]>0){npx=-ex[0]/2;npy=cyr} else if(ex[3]>0){npy=1+ex[3]/2;npx=cxr} else if(ex[1]>0){npy=-ex[1]/2;npx=cxr}
+      ed.loupes.push({rx:t.rx,ry:t.ry,rw:t.rw,rh:t.rh,px:npx,py:npy,sc:sc});
       ed.lsel=ed.loupes.length-1;
     }
     syncPanel(); redraw(); return;
@@ -381,7 +436,7 @@ $("edScale").addEventListener("change",function(e){ed.scale=+e.target.value;redr
 $("segPrev").addEventListener("click",function(){ed.seg--;syncPanel();redraw();$("edVal").focus()});
 $("segNext").addEventListener("click",function(){ed.seg++;syncPanel();redraw();$("edVal").focus()});
 $("edDel").addEventListener("click",function(){if(ed.sel<0)return;snapshot();ed.dims.splice(ed.sel,1);ed.sel=-1;ed.seg=0;ed.pt=-1;syncPanel();redraw()});
-$("edUndo").addEventListener("click",function(){if(!ed.undo.length)return;var sn=JSON.parse(ed.undo.pop());ed.dims=sn.d;ed.loupes=sn.l;ed.lsel=-1;ed.sel=-1;ed.seg=0;ed.pt=-1;syncPanel();redraw()});
+$("edUndo").addEventListener("click",function(){if(!ed.undo.length)return;var sn=JSON.parse(ed.undo.pop());ed.dims=sn.d;ed.loupes=sn.l;ed.strokes=sn.s||[];ed.lsel=-1;ed.sel=-1;ed.seg=0;ed.pt=-1;syncPanel();redraw()});
 function delPoint(){
   var d=ed.dims[ed.sel], k=ed.pt; if(!d||k<0||k>=d.ts.length) return;
   snapshot();
@@ -406,6 +461,10 @@ $("toolChain").addEventListener("click",function(){setTool("chain")});
 $("toolEdit").addEventListener("click",function(){setTool("edit")});
 $("toolPan").addEventListener("click",function(){setTool("pan")});
 $("toolLoupe").addEventListener("click",function(){setTool("loupe")});
+$("toolDraw").addEventListener("click",function(){setTool("draw")});
+$("edPenCol").addEventListener("change",function(e){ed.dcol=+e.target.value});
+$("edPenW").addEventListener("change",function(e){ed.dw=+e.target.value});
+$("edExt").addEventListener("change",function(e){ed.ext=extFrom(e.target.value); sizeEd(); redraw()});
 $("edLoupeScale").addEventListener("change",function(e){var L=ed.loupes[ed.lsel]; if(!L) return; snapshot(); L.sc=+e.target.value; syncPanel(); redraw();});
 $("edDelLoupe").addEventListener("click",function(){ if(ed.lsel<0) return; snapshot(); ed.loupes.splice(ed.lsel,1); ed.lsel=-1; syncPanel(); redraw(); });
 $("zoomIn").addEventListener("click",function(){var i=ZOOMS.indexOf(ed.zoom);if(i<ZOOMS.length-1)setZoom(ZOOMS[i+1])});
@@ -416,17 +475,17 @@ window.addEventListener("resize",function(){if(!$("editor").hidden)applyZoom()})
 $("edDone").addEventListener("click",function(){
   var p=ed.p; if(!p) return;
   var newDims=ed.dims.map(function(d){var c=JSON.parse(JSON.stringify(d));delete c._auto;return c});
-  var changed=JSON.stringify(newDims)!==JSON.stringify(p.dims||[])||ed.scale!==(p.dimScale||1)||JSON.stringify(ed.loupes)!==JSON.stringify(p.loupes||[]);
-  var newLoupes=JSON.parse(JSON.stringify(ed.loupes));
+  var changed=JSON.stringify(newDims)!==JSON.stringify(p.dims||[])||ed.scale!==(p.dimScale||1)||JSON.stringify(ed.loupes)!==JSON.stringify(p.loupes||[])||JSON.stringify(ed.strokes)!==JSON.stringify(p.strokes||[])||extKey(ed.ext)!==extKey(p.ext);
+  var newLoupes=JSON.parse(JSON.stringify(ed.loupes)), newStrokes=JSON.parse(JSON.stringify(ed.strokes)), newExt=ed.ext.slice();
   var img=ed.img;
   if(!changed){closeEditor();return}
   var done;
-  if(newDims.some(function(d){return d.vals.length})||newLoupes.length){
-    var big=compositeCanvas(img,newDims,MAX_SIDE,ed.scale,newLoupes), small=compositeCanvas(img,newDims,360,ed.scale,newLoupes);
+  if(newDims.some(function(d){return d.vals.length})||newLoupes.length||newStrokes.length){
+    var big=compositeCanvas(img,newDims,extOn(newExt)?Math.round(MAX_SIDE*1.4):MAX_SIDE,ed.scale,newLoupes,newExt,newStrokes), small=compositeCanvas(img,newDims,360,ed.scale,newLoupes,newExt,newStrokes);
     done=canvasBlob(big,0.9).then(function(b){p.annBlob=b;p.thumbAnn=small.toDataURL("image/jpeg",0.7)});
   } else { p.annBlob=null; p.thumbAnn=null; done=Promise.resolve(); }
   done.then(function(){
-    p.dims=newDims; p.loupes=newLoupes; p.dimScale=ed.scale; bumpRev(p); p.up.ann=false; p.up.json=false;
+    p.dims=newDims; p.loupes=newLoupes; p.strokes=newStrokes; p.ext=newExt; p.dimScale=ed.scale; bumpRev(p); p.up.ann=false; p.up.json=false;
     return savePhoto(p);
   }).then(function(){
     if(cur===p){ if(curUrl)URL.revokeObjectURL(curUrl); curUrl=URL.createObjectURL(p.annBlob||p.blob); $("mImg").src=curUrl; showDimList(p); }

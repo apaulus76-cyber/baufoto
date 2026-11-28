@@ -103,7 +103,7 @@ function renderList(){
     var items=mine.filter(function(p){return p.loc===l}).slice().sort(function(a,b){return seq(b)-seq(a)});
     return '<div><div class="gh">'+esc(l)+'<span>'+items.length+' Fotos</span></div><div class="photos">'+items.map(function(p){
       var st=photoState(p), b=st==="u"?'<span class="badge u">im Team</span>':st==="p"?'<span class="badge p">lädt…</span>':st==="f"?'<span class="badge f">Fehler</span>':'<span class="badge w">wartet</span>';
-      var parts=[]; if(p.note) parts.push("Notiz"); var dc=dimCount(p); if(dc) parts.push(dc+" Maß"+(dc>1?"e":"")); var lcn=(p.loupes||[]).length; if(lcn) parts.push(lcn+" Lupe"+(lcn>1?"n":""));
+      var parts=[]; if(p.note) parts.push("Notiz"); var dc=dimCount(p); if(dc) parts.push(dc+" Maß"+(dc>1?"e":"")); var lcn=(p.loupes||[]).length; if(lcn) parts.push(lcn+" Lupe"+(lcn>1?"n":"")); if((p.strokes||[]).length) parts.push("Zeichnung");
       var nb=parts.length?'<span class="nb">'+parts.join(" · ")+'</span>':'';
       return '<button type="button" class="ph" data-id="'+p.id+'" title="'+esc(p.note||p.base)+'"><img alt="'+esc(p.base)+'" src="'+(p.thumbAnn||p.thumb)+'">'+nb+b+'</button>';
     }).join("")+'</div></div>';
@@ -211,12 +211,17 @@ function rotatePhoto(dir){
           var a=dir>0?[1-d.y1,d.x1]:[d.y1,1-d.x1], b=dir>0?[1-d.y2,d.x2]:[d.y2,1-d.x2];
           d.x1=a[0];d.y1=a[1];d.x2=b[0];d.y2=b[1];
         });
+        (p.strokes||[]).forEach(function(st){
+          var a=img.naturalWidth/img.naturalHeight; st.w=st.w*a;
+          st.p=st.p.map(function(q){return dir>0?[1-q[1],q[0]]:[q[1],1-q[0]]});
+        });
+        if(p.ext){ var e=p.ext; p.ext=dir>0?[e[3],e[0],e[1],e[2]]:[e[1],e[2],e[3],e[0]]; }
         (p.loupes||[]).forEach(function(l){
           var r=dir>0?{rx:1-(l.ry+l.rh),ry:l.rx,rw:l.rh,rh:l.rw,px:1-l.py,py:l.px}:{rx:l.ry,ry:1-(l.rx+l.rw),rw:l.rh,rh:l.rw,px:l.py,py:1-l.px};
           l.rx=r.rx;l.ry=r.ry;l.rw=r.rw;l.rh=r.rh;l.px=r.px;l.py=r.py;
         });
         if(p.annBlob){
-          var big=compositeCanvas(ni,p.dims,MAX_SIDE,p.dimScale||1,p.loupes), sm=compositeCanvas(ni,p.dims,360,p.dimScale||1,p.loupes);
+          var big=compositeCanvas(ni,p.dims,extOn(p.ext)?Math.round(MAX_SIDE*1.4):MAX_SIDE,p.dimScale||1,p.loupes,p.ext,p.strokes), sm=compositeCanvas(ni,p.dims,360,p.dimScale||1,p.loupes,p.ext,p.strokes);
           p.thumbAnn=sm.toDataURL("image/jpeg",0.7);
           return canvasBlob(big,0.9).then(function(ab){p.annBlob=ab});
         }

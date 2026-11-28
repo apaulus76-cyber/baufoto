@@ -13,7 +13,7 @@ function srFind(q){
   function hit(h){h=srNorm(h); return terms.every(function(t){return h.indexOf(t)>=0})}
   S.notes.forEach(function(n){
     if(n.deleted||n.project!==pr) return;
-    var h=(n.title||"")+"\n"+(n.text||"")+"\n"+(n.loc||"");
+    var h=(n.title||"")+"\n"+(n.text||"")+"\n"+ntAllTyped(n)+"\n"+(n.loc||"");
     if(hit(h)) out.push({type:"Notiz",title:n.title||"Ohne Titel",sub:srSnip((n.text&&n.text.trim()!==(n.tplText||"").trim()?n.text:"")||n.loc||new Date(n.time).toLocaleDateString("de-DE"),terms),go:function(){ $("notes").hidden=false; renderNoteList(); openNote(n) }});
   });
   S.photos.forEach(function(p){

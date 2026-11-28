@@ -9,6 +9,7 @@ function metaOf(p){
     pin:p.pin?{plan:p.pin.planName,planId:p.pin.plan,pin:p.pin.label,pinId:p.pin.id,position:[p.pin.x,p.pin.y]}:null,
     annotated:p.annBlob?(p.base+"_bemasst"+rv(p)+".jpg"):null,
     taken:new Date(p.time).toISOString(), comment:p.note||"", revision:p.rev||1,
+    extension:extOn(p.ext)?{left:p.ext[0],top:p.ext[1],right:p.ext[2],bottom:p.ext[3]}:null, drawings:(p.strokes||[]).length,
     loupes:(p.loupes||[]).map(function(l){return {source:[l.rx,l.ry,l.rw,l.rh],position:[l.px,l.py],zoom:l.sc}}),
     dimensions:(p.dims||[]).map(function(d){
       return {axis:[d.x1,d.y1,d.x2,d.y2], points:d.ts, segments:d.vals, total:chainTotal(d)};

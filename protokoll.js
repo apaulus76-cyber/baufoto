@@ -1,7 +1,7 @@
 "use strict";
 /* Baufoto: Baubesprechungsprotokoll aus Copilot-JSON als Word-Datei erzeugen und im Projektordner "Protokolle" ablegen */
 var PROT_AREA="Protokolle";
-var prot={nr:"",data:null,sel:[],busy:false,blob:null,name:"",known:false};
+var prot={nr:"",data:null,sel:[],busy:false,blob:null,name:"",known:false,ok:false,seen:false,urls:[]};
 var PROT_PROMPT=[
 "Erstelle aus meinen Notizen ein Baustellenprotokoll.","",
 "REGELN",
@@ -174,8 +174,15 @@ function protNextNumber(){
     prot.known=true; return mx+1;
   },function(e){ if(e.code===404){prot.known=true;return 1} return null });
 }
+function protBtns(){
+  $("protPrevBtn").disabled=!prot.ok; $("protDl").disabled=!prot.ok;
+  $("protUp").disabled=!(prot.ok&&prot.seen&&online());
+  $("protPrevUp").disabled=!(prot.ok&&online());
+  $("protUpHint").hidden=!prot.ok||prot.seen;
+}
+function protChanged(){prot.blob=null;prot.seen=false;protBtns()}
 function protCheck(){
-  prot.blob=null; $("protDl").disabled=$("protUp").disabled=true;
+  prot.blob=null; prot.ok=false; prot.seen=false; protBtns();
   var o; try{o=protParse($("protJson").value)}catch(e){prot.data=null;protMsg(esc(e.message),"bad");protRenderInfo();return Promise.resolve()}
   prot.data=protNorm(o); store.set("bf_protdraft|"+S.project,$("protJson").value);
   var probs=protProblems(prot.data);
@@ -186,7 +193,7 @@ function protCheck(){
     prot.nr=pad(parseInt($("protNr").value,10)||1,3); $("protNr").value=prot.nr;
     var ok=!!protIsoDate(prot.data.datum);
     protMsg((ok?"Protokoll "+esc(prot.nr)+" ist bereit. Prüfe die Daten kurz gegen deine Notizen.":"")+(probs.length?"<br>"+probs.map(esc).join("<br>"):""),ok?(probs.length?"warn":"ok"):"bad");
-    protRenderInfo(); $("protDl").disabled=!ok; $("protUp").disabled=!ok||!online();
+    protRenderInfo(); prot.ok=ok; protBtns();
   });
 }
 function protBuild(){
@@ -210,38 +217,39 @@ function protDownload(){
 }
 function protUpload(){
   var cfg=getCfg(); if(!cfg){protMsg("Der Flow ist nicht eingerichtet (Einstellungen).","bad");return}
-  if(prot.busy) return; prot.busy=true; $("protUp").disabled=true; protMsg("Erstelle und sende …");
+  if(prot.busy) return; prot.busy=true; $("protUp").disabled=true; $("protPrevUp").disabled=true; protMsg("Erstelle und sende …");
   protBuild().then(function(b){
     if(b.size>9500000) throw new Error("Das Protokoll ist zu groß ("+Math.round(b.size/1048576)+" MB). Wähle weniger Fotos.");
     return toB64(b).then(function(d){return sendFile(cfg,{project:projForFlow(S.project),location:"",filename:prot.name,data:d,area:PROT_AREA})});
   }).then(function(r){
-    prot.busy=false; $("protUp").disabled=false;
+    prot.busy=false; protBtns();
     if(r==="ok"){ var c=tkFromProtocol(S.project,prot.data.aufgaben,prot.name); protTkInfo(); protMsg("Abgelegt: <b>"+esc(S.project)+"/"+PROT_AREA+"/"+esc(prot.name)+"</b>"+(c?"<br>"+c+" Aufgabe(n) in die Aufgabenliste übernommen.":""),"ok"); store.set("bf_protdraft|"+S.project,""); $("protNr").value=pad((parseInt(prot.nr,10)||0)+1,3); }
     else if(r==="dup"){ protMsg("Die Nummer "+esc(prot.nr)+" gibt es im Teams-Ordner schon. Es wurde nichts überschrieben. Tippe „Prüfen“, um die nächste freie Nummer zu holen.","warn") }
     else if(r==="nofolder"){ protMsg("Der Projektordner oder der Unterordner „"+PROT_AREA+"“ fehlt im Team. Es wurde nichts angelegt.","bad") }
     else if(r==="auth"){ protMsg("Der Flow lehnt den Schlüssel ab.","bad") }
     else if(r==="bad"){ protMsg("Der Flow hat die Datei abgelehnt (400). Hast du die Flow-Erweiterung für Protokolle eingebaut? Siehe Anleitung, Flow 1, Abschnitt Protokolle.","bad") }
     else { protMsg("Senden nicht möglich ("+esc(r)+"). Nutze „Word-Datei laden“ und lege sie von Hand ab, oder versuche es später erneut.","bad") }
-  }).catch(function(e){prot.busy=false;$("protUp").disabled=false;protMsg("Fehler: "+esc(e.message),"bad")});
+  }).catch(function(e){prot.busy=false;protBtns();protMsg("Fehler: "+esc(e.message),"bad")});
 }
 function openProt(){
   $("protProj").textContent=S.project||"(kein Projekt)";
   $("protJson").value=store.get("bf_protdraft|"+S.project,"")||""; try{prot.sel=JSON.parse(store.get("bf_protsel|"+S.project,"[]"))}catch(e){prot.sel=[]} prot.sel=prot.sel.filter(function(id){return S.photos.some(function(p){return p.id===id&&!p.deleted})}); prot.data=null; $("protNr").value="";
-  protTkInfo(); protMsg(""); protRenderInfo(); protRenderPhotos(); $("protDl").disabled=$("protUp").disabled=true;
+  protTkInfo(); protMsg(""); protRenderInfo(); protRenderPhotos(); prot.ok=false; prot.seen=false; protBtns();
   $("protModal").hidden=false;
 }
 $("protBtn").addEventListener("click",function(){ if(!S.project){toast("Bitte zuerst ein Projekt wählen.");return} openProt() });
 $("protClose").addEventListener("click",function(){$("protModal").hidden=true});
 $("protCheck").addEventListener("click",protCheck);
-$("protTk").addEventListener("change",function(){prot.blob=null;protRenderInfo()});
+$("protTk").addEventListener("change",function(){protChanged();protRenderInfo()});
+$("protNr").addEventListener("input",protChanged);
 $("protDl").addEventListener("click",protDownload);
 $("protUp").addEventListener("click",protUpload);
-$("protJson").addEventListener("input",function(){prot.blob=null;$("protDl").disabled=$("protUp").disabled=true;store.set("bf_protdraft|"+S.project,$("protJson").value)});
+$("protJson").addEventListener("input",function(){prot.ok=false;protChanged();store.set("bf_protdraft|"+S.project,$("protJson").value)});
 $("protPhotos").addEventListener("click",function(e){
   var b=e.target.closest(".rt"); if(!b) return; var id=b.getAttribute("data-id"), i=prot.sel.indexOf(id);
   if(i>=0) prot.sel.splice(i,1); else prot.sel.push(id);
   store.set("bf_protsel|"+S.project,JSON.stringify(prot.sel));
-  protRenderPhotos(); protRenderInfo();
+  protRenderPhotos(); protRenderInfo(); protChanged();
 });
 $("protPaste").addEventListener("click",function(){
   if(!navigator.clipboard||!navigator.clipboard.readText){protMsg("Dein Browser erlaubt das Einfügen per Knopf nicht. Halte im Feld gedrückt und wähle „Einfügen“.","warn");return}
@@ -252,3 +260,43 @@ $("protPrompt").addEventListener("click",function(){
   if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(PROT_PROMPT+tkPromptBlock(S.project)).then(ok,function(){$("protJson").value=PROT_PROMPT+tkPromptBlock(S.project);protMsg("Kopieren nicht erlaubt: Die Anweisung steht jetzt im Feld. Markieren und kopieren, danach das Feld leeren.","warn")});
   else {$("protJson").value=PROT_PROMPT+tkPromptBlock(S.project);protMsg("Die Anweisung steht im Feld. Markieren und kopieren, danach das Feld leeren.","warn")}
 });
+
+/* ---------- Vorschau (HTML-Darstellung derselben Daten wie die Word-Datei) ---------- */
+function pvTable(head,rows,cls){
+  return '<table class="pvt'+(cls||"")+'">'+(head?'<thead><tr>'+head.map(function(h){return '<th>'+esc(h)+'</th>'}).join("")+'</tr></thead>':"")+'<tbody>'+rows.map(function(r){
+    return '<tr>'+r.map(function(c){ if(c&&typeof c==="object") return '<td'+(c.color?' style="color:#'+c.color+';font-weight:700"':"")+'>'+(c.html!=null?c.html:esc(c.t))+'</td>'; return '<td>'+esc(c)+'</td>' }).join("")+'</tr>';
+  }).join("")+'</tbody></table>';
+}
+function protPreviewHtml(d,nr,project,imgs){
+  var h='<h1>Baubesprechungsprotokoll</h1><div class="pvsub">'+esc((d.art||"Baubesprechung")+" · "+project)+'</div>';
+  var info=[["Protokoll-Nr.",nr],["Projekt",project],["Art",d.art],["Datum",d.datum+(d.uhrzeit?", "+d.uhrzeit+" Uhr":"")],["Anlass",d.anlass],["Ort",[d.strasse,d.plz_ort].filter(Boolean).join(", ")],["Bauabschnitt",d.bauabschnitt],["Ansprechpartner",d.ansprechpartner],["Status",d.status]].filter(function(r){return r[1]});
+  h+=pvTable(null,info.map(function(r){return [{t:r[0],color:"5F6B66"},r[1]]}),"lab");
+  if(d.bautenstand) h+='<h2>Bautenstand</h2><p>'+esc(d.bautenstand).replace(/\n/g,"<br>")+'</p>';
+  if(d.teilnehmer.length) h+='<h2>Teilnehmer</h2>'+pvTable(["Name","Firma","Funktion"],d.teilnehmer.map(function(t){return [t.name,t.firma,t.funktion]}));
+  if(d.punkte.length) h+='<h2>Besprechungspunkte</h2>'+pvTable(["Nr.","Thema und Inhalt","Status","Verantwortlich","Bis","Abb."],d.punkte.map(function(p,i){
+    return [String(i+1),{html:(p.thema?'<b>'+esc(p.thema)+'</b>':"")+(p.inhalt?'<div>'+esc(p.inhalt).replace(/\n/g,"<br>")+'</div>':"")},{t:p.status,color:protStatusColor(p.status)},p.verantwortlich,p.bis,p.abb];
+  }));
+  if(d.aufgaben.length) h+='<h2>Aufgaben</h2>'+pvTable(["Aufgabe","Wer","Bis","Status"],d.aufgaben.map(function(a){return [a.was,a.wer,a.bis,{t:a.status,color:protStatusColor(a.status)}]}));
+  if(d.naechster_termin) h+='<h2>Nächster Termin</h2><p>'+esc(d.naechster_termin)+'</p>';
+  if(d.verteiler.length) h+='<h2>Verteiler</h2><p>'+esc(d.verteiler.join(", "))+'</p>';
+  if(imgs.length) h+='<h2>Fotodokumentation</h2><div class="pvimgs">'+imgs.map(function(im,i){return '<figure><img alt="Abb. '+(i+1)+'" src="'+im.url+'"><figcaption>Abb. '+(i+1)+(im.text?': '+esc(im.text):"")+'</figcaption></figure>'}).join("")+'</div>';
+  h+='<div class="pvfoot">Protokoll '+esc(nr)+' · '+esc(project)+'</div>';
+  return h;
+}
+function protPrevClose(){ $("protPrev").hidden=true; prot.urls.forEach(function(u){URL.revokeObjectURL(u)}); prot.urls=[]; $("protPrevBody").innerHTML="" }
+function protPreview(){
+  if(!prot.ok||!prot.data) return;
+  prot.nr=pad(parseInt($("protNr").value,10)||1,3); $("protNr").value=prot.nr;
+  var ps=prot.sel.map(function(id){return S.photos.filter(function(p){return p.id===id})[0]}).filter(Boolean);
+  prot.urls.forEach(function(u){URL.revokeObjectURL(u)}); prot.urls=[];
+  var imgs=ps.map(function(p,i){ var u=URL.createObjectURL(p.annBlob||p.blob); prot.urls.push(u); var cap=(prot.data.bilder[i]&&prot.data.bilder[i].text)||(p.loc+(p.note?", "+p.note:"")); return {url:u,text:cap} });
+  var d=protDataOut();
+  $("protPrevBody").innerHTML=protPreviewHtml(d,prot.nr,S.project,imgs);
+  $("protPrevName").textContent=protFileName()+" · "+d.punkte.length+" Punkte, "+d.aufgaben.length+" Aufgaben, "+imgs.length+" Fotos";
+  $("protPrev").hidden=false; $("protPrevScroll").scrollTop=0;
+  prot.seen=true; protBtns();
+}
+$("protPrevBtn").addEventListener("click",protPreview);
+$("protPrevClose").addEventListener("click",protPrevClose);
+$("protPrevDl").addEventListener("click",protDownload);
+$("protPrevUp").addEventListener("click",function(){protPrevClose();protUpload()});
