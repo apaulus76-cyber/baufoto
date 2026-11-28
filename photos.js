@@ -17,31 +17,33 @@ function scaledCanvas(img,max){
 }
 function canvasBlob(c,q){return new Promise(function(res){c.toBlob(function(b){res(b)},"image/jpeg",q)})}
 
-function addBlob(blob,note){
+function addBlob(blob,note,opts){
   return blobToImage(blob).then(function(img){
     var big=scaledCanvas(img,MAX_SIDE), small=scaledCanvas(img,360);
     return canvasBlob(big,0.88).then(function(jpg){
-      var d=new Date(), n=S.photos.filter(function(x){return x.project===S.project&&x.loc===S.loc}).length+1;
+      var d=new Date(), loc=(opts&&opts.loc)||S.loc, n=S.photos.filter(function(x){return x.project===S.project&&x.loc===loc}).length+1;
       var p={
         id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),
-        project:S.project, loc:S.loc, time:d.getTime(),
+        project:S.project, loc:loc, time:d.getTime(),
         base:stamp(d)+"_"+pad(n,3), note:note||"", dims:[], dimScale:1, rev:1,
         blob:jpg, annBlob:null, thumb:small.toDataURL("image/jpeg",0.7), thumbAnn:null,
         up:{jpg:false,ann:false,json:false}, fail:null
       };
+      if(opts&&opts.pin) p.pin=opts.pin;
       S.photos.push(p);
+      if(p.pin) pnAttach(p);
       renderAll();
       return savePhoto(p).then(function(){pump()});
     });
   });
 }
-function addFiles(files,noteText){
+function addFiles(files,noteText,opts){
   var arr=Array.prototype.slice.call(files||[]);
   if(!arr.length) return;
   var note=(noteText!==undefined?noteText:$("note").value.trim());
   if(noteText===undefined && note) $("note").value="";
   arr.reduce(function(ch,f){
-    return ch.then(function(){return addBlob(f,note)}).catch(function(){toast("Ein Foto konnte nicht gelesen werden.")});
+    return ch.then(function(){return addBlob(f,note,opts)}).catch(function(){toast("Ein Foto konnte nicht gelesen werden.")});
   },Promise.resolve());
 }
 
@@ -72,7 +74,7 @@ function renderStatus(){
   $("netPill").className="pill "+(on?"on":"off");
   $("netText").textContent=on?"Online":"Offline";
   $("netToggle").textContent=S.simOffline?"Wieder online":"Offline testen";
-  var wait=0,done=0,fail=0;
+  var wait=extraPending().n,done=0,fail=extraFails();
   S.photos.forEach(function(p){var st=photoState(p); if(st==="u")done++; else if(st==="f")fail++; else wait++;});
   S.notes.forEach(function(n){
     if(n.deleted||!n.ready) return;
@@ -107,7 +109,7 @@ function renderList(){
     }).join("")+'</div></div>';
   }).join("");
 }
-function renderAll(){renderProjects();renderChips();renderStatus();renderList()}
+function renderAll(){renderProjects();renderChips();renderStatus();renderList();tkBar()}
 
 /* ---------- Live-Kamera ---------- */
 var live={stream:null,count:0};
@@ -144,7 +146,7 @@ function openModal(p){
   curUrl=URL.createObjectURL(p.annBlob||p.blob);
   $("mImg").src=curUrl; $("mImg").alt=p.base;
   var st=photoState(p);
-  $("mMeta").textContent=p.loc+" · "+jname(p)+" · "+(st==="u"?"hochgeladen":st==="f"?"Fehler: "+(p.fail&&p.fail.msg||""):"wartet auf Upload");
+  $("mMeta").textContent=p.loc+" · "+jname(p)+" · "+(st==="u"?"hochgeladen":st==="f"?"Fehler: "+(p.fail&&p.fail.msg||""):"wartet auf Upload")+(p.pin?" · Plan „"+p.pin.planName+"“, Pin „"+p.pin.label+"“":"");
   $("mNote").value=p.note||"";
   $("mLoc").innerHTML=allLocs().map(function(l){return '<option'+(l===p.loc?' selected':'')+'>'+esc(l)+'</option>'}).join("");
   $("mDel").textContent="Löschen"; $("mDel").setAttribute("data-sure","");
@@ -152,8 +154,10 @@ function openModal(p){
   showDimList(p); $("modal").hidden=false;
 }
 function closeModal(){
+  dictStop();
   $("modal").hidden=true; cur=null;
   if(curUrl){URL.revokeObjectURL(curUrl);curUrl=null}
+  pnResume();
 }
 function bumpRev(p){
   if(p.up.json||p.up.ann){ p.rev=(p.rev||1)+1; p.up.json=false; p.up.ann=false; }
@@ -229,7 +233,7 @@ function rotatePhoto(dir){
 }
 function openModalMeta(p){
   var st=photoState(p);
-  $("mMeta").textContent=p.loc+" · "+jname(p)+" · "+(st==="u"?"hochgeladen":st==="f"?"Fehler: "+(p.fail&&p.fail.msg||""):"wartet auf Upload");
+  $("mMeta").textContent=p.loc+" · "+jname(p)+" · "+(st==="u"?"hochgeladen":st==="f"?"Fehler: "+(p.fail&&p.fail.msg||""):"wartet auf Upload")+(p.pin?" · Plan „"+p.pin.planName+"“, Pin „"+p.pin.label+"“":"");
 }
 $("mRotL").addEventListener("click",function(){rotatePhoto(-1)});
 $("mRotR").addEventListener("click",function(){rotatePhoto(1)});

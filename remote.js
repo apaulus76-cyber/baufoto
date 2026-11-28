@@ -2,7 +2,7 @@
 /* Baufoto: Frühere Fotos aus Teams ansehen (über den Abfrage-Flow, Adresse der Projektliste) */
 var rem={files:[],cache:{},stop:false,loading:false,viewUrl:null};
 function remLoc(){return $("remLoc").value}
-function remKey(n){return S.project+"|"+remLoc()+"|"+n}
+function remKey(n,loc){return S.project+"|"+(loc||remLoc())+"|"+n}
 function remListKey(){return "bf_rl|"+S.project+"|"+remLoc()}
 function remCall(body){
   var c=getCfg();
@@ -32,15 +32,16 @@ function remLabel(base){
   return m?(m[3]+"."+m[2]+"."+m[1]+" "+m[4]+":"+m[5]):base;
 }
 function b64ToBlob(b64){var bin=atob(b64),a=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:"image/jpeg"})}
-function remFetchPhoto(name){
-  return remCall({action:"file",project:projForFlow(S.project),location:safeName(remLoc()),filename:name}).then(function(j){
+function remFetchPhoto(name,loc){
+  loc=loc||remLoc();
+  return remCall({action:"file",project:projForFlow(S.project),location:safeName(loc),filename:name}).then(function(j){
     if(!j||typeof j.data!=="string") throw new Error("Unerwartete Antwort des Flows.");
     return blobToImage(b64ToBlob(j.data));
   }).then(function(img){
     var thumb=scaledCanvas(img,360).toDataURL("image/jpeg",0.7);
     return canvasBlob(scaledCanvas(img,1200),0.8).then(function(mid){
-      var rec={id:remKey(name),project:S.project,loc:remLoc(),name:name,mid:mid,thumb:thumb,time:Date.now()};
-      rem.cache[name]=rec;
+      var rec={id:remKey(name,loc),project:S.project,loc:loc,name:name,mid:mid,thumb:thumb,time:Date.now()};
+      if(loc===remLoc()) rem.cache[name]=rec;
       return dbWriteS("remote",function(st){st.put(rec)}).catch(function(){}).then(function(){return rec});
     });
   });

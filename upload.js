@@ -6,6 +6,7 @@ function jname(p){return p.base+((p.jrev&&p.jrev>1)?"_r"+p.jrev:"")+".jpg"}
 function metaOf(p){
   return {
     app:"Baufoto "+VERSION, project:p.project, location:p.loc, photo:jname(p),
+    pin:p.pin?{plan:p.pin.planName,planId:p.pin.plan,pin:p.pin.label,pinId:p.pin.id,position:[p.pin.x,p.pin.y]}:null,
     annotated:p.annBlob?(p.base+"_bemasst"+rv(p)+".jpg"):null,
     taken:new Date(p.time).toISOString(), comment:p.note||"", revision:p.rev||1,
     loupes:(p.loupes||[]).map(function(l){return {source:[l.rx,l.ry,l.rw,l.rh],position:[l.px,l.py],zoom:l.sc}}),
@@ -38,7 +39,7 @@ function nextJob(){
     var n=ns[j]; if(n.fail||n.deleted||!n.ready) continue;
     var nms=noteNames(n); for(var pg=0;pg<nms.length;pg++){ if(!n.up[nms[pg]]) return {n:n,i:pg,name:nms[pg]}; }
   }
-  return null;
+  return plNextJob()||tkNextJob();
 }
 // Ergebnis: ok | dup | auth | bad | nofolder | retry | net
 function sendFile(cfg,payload){
@@ -72,6 +73,8 @@ function pump(){
   function step(){
     var job=nextJob();
     if(!job){S.current=null;return Promise.resolve("idle")}
+    if(job.pl) return plStep(job,cfg,step);
+    if(job.tk) return tkStep(job,cfg,step);
     var o=job.p||job.n;
     S.current=o.id; renderStatus(); renderList(); renderNoteList();
     var prep;
@@ -149,7 +152,7 @@ function openProjModal(){
   $("projModal").hidden=false; renderProjList(); refreshList(true); $("projSearch").focus();
 }
 function pickProject(n){
-  S.project=n; store.set("bf_project",n); $("projModal").hidden=true; renderAll();
+  S.project=n; store.set("bf_project",n); $("projModal").hidden=true; renderAll(); tkSync(false);
 }
 var pendingNew=null;
 function startNewProject(){

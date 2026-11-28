@@ -1,8 +1,12 @@
 // Baufoto Service Worker: App-Dateien offline verfügbar machen. Anfragen an andere Server (Flow) werden nie angefasst.
-var CACHE = "baufoto-v6";
-var FILES = ["./","index.html","style.css","core.js","photos.js","upload.js","dims.js","export.js","notes.js","remote.js","protokoll.js","main.js","manifest.webmanifest","icon-192.png","icon-512.png"];
+var CACHE = "baufoto-v12";
+var FILES = ["./","index.html","style.css","core.js","photos.js","upload.js","dims.js","export.js","notes.js","remote.js","plans.js","tasks.js","search.js","protokoll.js","main.js","manifest.webmanifest","icon-192.png","icon-512.png"];
+// Optional: PDF-Bibliothek und Schriften. Fehlen sie, funktioniert die App trotzdem (nur der PDF-Import nicht).
+var OPT=["pdfjs/pdf.min.js","pdfjs/pdf.worker.min.js"].concat(["FoxitDingbats.pfb","FoxitFixed.pfb","FoxitFixedBold.pfb","FoxitFixedBoldItalic.pfb","FoxitFixedItalic.pfb","FoxitSerif.pfb","FoxitSerifBold.pfb","FoxitSerifBoldItalic.pfb","FoxitSerifItalic.pfb","FoxitSymbol.pfb","LiberationSans-Bold.ttf","LiberationSans-BoldItalic.ttf","LiberationSans-Italic.ttf","LiberationSans-Regular.ttf"].map(function(f){return "pdfjs/standard_fonts/"+f}));
 self.addEventListener("install",function(e){
-  e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(FILES)}).then(function(){return self.skipWaiting()}));
+  e.waitUntil(caches.open(CACHE).then(function(c){
+    return c.addAll(FILES).then(function(){ return Promise.all(OPT.map(function(u){return c.add(u).catch(function(){})})) });
+  }).then(function(){return self.skipWaiting()}));
 });
 self.addEventListener("activate",function(e){
   e.waitUntil(caches.keys().then(function(keys){

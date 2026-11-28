@@ -24,6 +24,9 @@
       
       <button id="notesBtn" type="button" aria-label="Besprechungsnotizen">Notizen</button>
       <button id="protBtn" type="button" aria-label="Baustellenprotokoll">Protokoll</button>
+      <button id="plansBtn" type="button" aria-label="Pläne und Pins">Pläne</button>
+      <button id="tasksBtn" type="button" aria-label="Aufgabenliste">Aufgaben</button>
+      <button id="searchBtn" type="button" aria-label="Suche">Suche</button>
       <button id="settingsBtn" type="button" aria-label="Einstellungen">Einstellungen</button>
     </div>
   </div>
@@ -42,6 +45,8 @@
     <div id="alerts"></div>
   </div>
 
+  <button id="taskBar" type="button" class="taskbar" hidden></button>
+
   <h2>Verortung</h2>
   <div class="chips" id="chips"></div>
   <div class="add row" id="newLocRow">
@@ -59,6 +64,7 @@
 <div class="bar">
   <div class="noteRow">
     <input type="text" id="note" placeholder="Kommentar für die nächsten Fotos (optional)" aria-label="Kommentar vor der Aufnahme" maxlength="300" autocomplete="off">
+    <button id="noteDict" type="button" class="small" hidden aria-label="Kommentar diktieren">Diktieren</button>
   </div>
   <div class="in">
     <label class="shoot" for="cam">Foto</label>
@@ -87,7 +93,7 @@
     <div class="mnotes" id="mNotes"></div>
     <label for="mLoc">Verortung</label>
     <select id="mLoc" style="width:100%;margin-bottom:12px"></select>
-    <label for="mNote">Kommentar</label>
+    <div class="row" style="justify-content:space-between;margin-bottom:6px"><label for="mNote" style="margin:0">Kommentar</label><button id="mDict" type="button" class="small" hidden>Diktieren</button></div>
     <textarea id="mNote" placeholder="z. B. Riss in der Wand, Steckdose fehlt" maxlength="500"></textarea>
     <div class="acts">
       <button id="mDel" type="button" class="danger">Löschen</button>
@@ -179,6 +185,17 @@
   </div>
 </div>
 
+<!-- Foto in Notiz einfügen -->
+<div class="modal" id="ntImgModal" hidden style="z-index:60">
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Foto in die Notiz einfügen">
+    <h2 style="margin-top:0">Foto in die Notiz einfügen</h2>
+    <label class="filebtn small" style="display:inline-block;margin-bottom:8px"><input type="file" id="ntImgFile" accept="image/*" style="max-width:100%"></label>
+    <div class="help">Oder ein Foto aus diesem Projekt (bemaßte Fotos werden mit Maßen eingefügt):</div>
+    <div class="photos" id="ntImgGrid"></div>
+    <div class="acts"><button type="button" id="ntImgClose" class="primary" style="flex:1">Abbrechen</button></div>
+  </div>
+</div>
+
 <!-- Baustellenprotokoll -->
 <div class="modal" id="protModal" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-label="Baustellenprotokoll">
@@ -187,6 +204,8 @@
     <div class="row" style="margin:8px 0"><button class="small" id="protPrompt" type="button">Copilot-Anweisung kopieren</button><button class="small" id="protPaste" type="button">Aus Zwischenablage einfügen</button></div>
     <textarea id="protJson" rows="7" style="width:100%" placeholder="JSON von Copilot hier einfügen" spellcheck="false"></textarea>
     <div class="field" style="margin-top:8px"><label for="protNr">Protokoll-Nr. (wird aus Teams ermittelt)</label><input id="protNr" inputmode="numeric" maxlength="4" style="width:90px"></div>
+    <label class="snap" style="margin:6px 0"><input type="checkbox" id="protTk" checked> Offene Aufgaben aus der Liste ins Protokoll übernehmen (<span id="protTkN">0</span>)</label>
+    <div class="help" id="protTkList" style="white-space:pre-wrap;max-height:90px;overflow:auto"></div>
     <div class="help">Fotos für die Fotodokumentation (Reihenfolge = Abb. 1, 2, …):</div>
     <div class="photos" id="protPhotos"></div>
     <div class="result" id="protMsg" hidden></div>
@@ -250,6 +269,12 @@
     <span class="zoomlbl" id="ntZoomLbl">100 %</span>
     <button id="ntZoomIn" type="button" aria-label="Vergrößern">+</button>
   </div>
+  <div class="edtools" role="group" aria-label="Foto und Auswahl">
+    <button id="ntImgBtn" type="button">+ Foto</button>
+    <button id="ntSel" class="tool" type="button" aria-pressed="false" title="Bereich oder Foto antippen/aufziehen, dann verschieben">Auswahl</button>
+    <button id="ntGap" class="tool" type="button" aria-pressed="false" title="Ab der Stelle nach unten ziehen: alles darunter rutscht mit">Platz</button>
+    <button id="ntSelDel" type="button" class="danger" disabled>Auswahl löschen</button>
+  </div>
   <div class="edstage" id="ntStage"><canvas id="ntCv" aria-label="Notizseite"></canvas></div>
   <div class="edbot">
     <div class="row">
@@ -267,10 +292,113 @@
         <select id="ntLoc" aria-label="Ort der Notiz"></select>
       </label>
       <label class="snap"><input type="checkbox" id="ntFinger"> Auch mit dem Finger zeichnen</label>
-      <button id="ntDel" type="button" class="danger">Notiz löschen</button>
+      <label class="snap"><input type="checkbox" id="ntShape" checked> Formen erkennen (Strichende kurz halten)</label>
+      <button id="ntDel" type="button" class="danger small">Notiz löschen</button>
     </div>
     <div class="row" style="font-size:13px;color:var(--muted)"><span id="ntPhotoLbl"></span><button id="ntUnlink" type="button" class="small" hidden>Foto lösen</button></div>
+    <details id="ntCop" class="ntcop"><summary>Text tippen, diktieren, Copilot</summary>
+      <textarea id="ntText" rows="6" style="width:100%" lang="de" spellcheck="true" autocapitalize="sentences" enterkeyhint="enter" placeholder="Text zur Notiz: mit der Tastatur tippen, mit dem Mikrofon der Tastatur oder dem Knopf „Diktieren“ sprechen, oder mit dem Apple Pencil hineinschreiben (Scribble)." aria-label="Text zur Notiz"></textarea>
+      <div class="row" style="margin-top:6px;flex-wrap:wrap">
+        <button id="ntDict" type="button" class="small" hidden>Diktieren</button>
+        <button id="ntRec" type="button" class="small" hidden>Handschrift erkennen</button>
+        <button id="ntCopyTxt" type="button" class="small">Text + Anweisung kopieren</button>
+        <button id="ntCopyAll" type="button" class="small">Ganze Notiz als Bild kopieren</button>
+        <button id="ntCopy" type="button" class="small">Diese Seite als Bild kopieren</button>
+        <button id="ntCopyPrompt" type="button" class="small">Nur Anweisung kopieren</button>
+      </div>
+      <div class="help" id="ntRecHelp"></div>
+    </details>
     <div class="edinfo" id="ntInfo"></div>
+  </div>
+</div>
+
+<!-- Vorlage für neue Notiz -->
+<div class="modal" id="tplModal" hidden style="z-index:40">
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Vorlage wählen">
+    <h2 style="margin-top:0">Neue Notiz: Vorlage wählen</h2>
+    <div class="tpls">
+      <button type="button" data-t="">Leer</button>
+      <button type="button" data-t="meeting">Besprechung</button>
+      <button type="button" data-t="stand">Bautenstand</button>
+      <button type="button" data-t="check">Checkliste</button>
+      <button type="button" data-t="walk">Begehung</button>
+    </div>
+    <p class="help">Die Vorlage druckt feste Felder auf die Seite und legt im Textfeld passende Überschriften an. Bei „Besprechung“ stehen die offenen Aufgaben des Projekts schon im Textfeld.</p>
+    <div class="acts"><button type="button" data-t="cancel" style="flex:1">Abbrechen</button></div>
+  </div>
+</div>
+
+<!-- Pläne -->
+<div class="editor" id="plans" hidden>
+  <div class="edtop">
+    <button id="plClose" type="button">Schließen</button>
+    <strong id="plTitle" style="flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></strong>
+    <label class="btnlbl primary" for="plFile">+ Plan</label>
+    <input type="file" id="plFile" accept="image/*,application/pdf,.pdf" multiple>
+  </div>
+  <div class="edtools"><button id="plSync" type="button">Abgleich mit Teams</button><span class="help" id="plInfo" style="margin:0 0 0 8px"></span></div>
+  <div class="nlist" id="plList"></div>
+</div>
+<div class="editor" id="planView" hidden>
+  <div class="edtop">
+    <button id="pvBack" type="button">Zurück</button>
+    <input type="text" id="pvName" maxlength="60" aria-label="Name des Plans" autocomplete="off" style="flex:1;min-height:42px">
+  </div>
+  <div class="edtools">
+    <button id="pvAdd" class="tool" type="button" aria-pressed="false">+ Pin setzen</button>
+    <button id="pvMinus" type="button" aria-label="Verkleinern">−</button><span class="zoomlbl" id="pvZoom">100 %</span><button id="pvPlus" type="button" aria-label="Vergrößern">+</button>
+    <button id="pvFit" type="button">Einpassen</button>
+    <button id="pvDel" type="button" class="danger">Plan löschen</button>
+  </div>
+  <div class="pvstage" id="pvStage"><div class="pvwrap" id="pvWrap"><img id="pvImg" alt="Plan" draggable="false"><div id="pvPins"></div></div></div>
+  <div class="edbot"><div class="edhelp" id="pvHelp"></div></div>
+</div>
+<div class="modal" id="pinModal" hidden style="z-index:35">
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Pin">
+    <div class="field"><label for="pnName">Name des Pins (z. B. Behandlung 2, Wand Nord)</label><input type="text" id="pnName" maxlength="60" autocomplete="off"></div>
+    <div class="field"><label for="pnLoc">Ort der Fotos (Ordner im Team)</label><select id="pnLoc" style="width:100%"></select></div>
+    <div class="row" style="margin-bottom:8px"><input type="text" id="pnNote" maxlength="300" placeholder="Kommentar für die nächsten Fotos (optional)" aria-label="Kommentar für die nächsten Fotos" autocomplete="off"><button id="pnDict" type="button" class="small" hidden>Diktieren</button></div>
+    <div class="row" style="margin-bottom:10px">
+      <label class="btnlbl primary" for="pnCam" style="flex:1">Foto aufnehmen</label>
+      <label class="btnlbl" for="pnLib" style="flex:1">Aus Mediathek</label>
+      <input type="file" id="pnCam" accept="image/*" capture="environment">
+      <input type="file" id="pnLib" accept="image/*" multiple>
+    </div>
+    <div class="help" id="pnCount"></div>
+    <div class="photos" id="pnPhotos"></div>
+    <div class="help" id="pnMsg"></div>
+    <div class="acts"><button type="button" id="pnDel" class="danger">Pin löschen</button><button type="button" id="pnMove">Pin verschieben</button><button type="button" id="pnClose" class="primary">Schließen</button></div>
+  </div>
+</div>
+
+<!-- Aufgaben -->
+<div class="modal" id="tasks" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Aufgabenliste">
+    <h2 style="margin-top:0">Aufgaben · <span id="tkProj"></span></h2>
+    <label class="snap" style="margin-bottom:8px"><input type="checkbox" id="tkDone"> <span id="tkDoneLbl">Erledigte anzeigen</span></label>
+    <div id="tkList"></div>
+    <div class="field" style="margin-top:12px">
+      <label for="tkWas">Was ist zu tun?</label>
+      <div class="row"><input type="text" id="tkWas" maxlength="300" autocomplete="off"><button id="tkDict" type="button" class="small" hidden>Diktieren</button></div>
+    </div>
+    <div class="row" style="margin-bottom:10px">
+      <div style="flex:1"><label for="tkWer" style="font-size:13px;color:var(--muted);font-weight:600">Wer</label><input type="text" id="tkWer" maxlength="80" autocomplete="off"></div>
+      <div style="flex:1"><label for="tkBis" style="font-size:13px;color:var(--muted);font-weight:600">Bis</label><input type="date" id="tkBis" style="width:100%;min-height:46px;font:inherit;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--surface);color:var(--ink)"></div>
+    </div>
+    <div class="acts"><button type="button" id="tkCancel" hidden>Abbrechen</button><button type="button" id="tkAdd" class="primary">Aufgabe hinzufügen</button></div>
+    <div class="help" id="tkMsg"></div>
+    <p class="help">Die Liste liegt auf dem Gerät und wird als Aufgaben_rN.json in den Teams-Ordner „Aufgaben“ des Projekts gesichert. Beim Erstellen eines Protokolls werden die offenen Aufgaben übernommen, und Aufgaben aus dem Protokoll landen hier.</p>
+    <div class="acts"><button type="button" id="tkSync">Abgleich mit Teams</button><button type="button" id="tkClose" class="primary">Schließen</button></div>
+  </div>
+</div>
+
+<!-- Suche -->
+<div class="modal" id="search" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Suche">
+    <h2 style="margin-top:0">Suche</h2>
+    <input type="search" id="srQ" placeholder="Begriff eingeben …" aria-label="Suchbegriff" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;margin-bottom:8px">
+    <div id="srList"></div>
+    <div class="acts"><button type="button" id="srClose" class="primary" style="flex:1">Schließen</button></div>
   </div>
 </div>
 
@@ -331,6 +459,9 @@
 <script src="export.js"></script>
 <script src="notes.js"></script>
 <script src="remote.js"></script>
+<script src="plans.js"></script>
+<script src="tasks.js"></script>
+<script src="search.js"></script>
 <script src="protokoll.js"></script>
 <script src="main.js"></script>
 </body>

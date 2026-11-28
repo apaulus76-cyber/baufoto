@@ -33,13 +33,20 @@ $("mDims").addEventListener("click",openEditor);
 $("modal").addEventListener("click",function(e){if(e.target===$("modal"))closeModal()});
 $("netToggle").addEventListener("click",function(){S.simOffline=!S.simOffline;renderStatus();if(online())pump()});
 $("retryBtn").addEventListener("click",function(){
-  S.photos.forEach(function(p){p.fail=null;savePhoto(p)}); S.notes.forEach(function(n){n.fail=null;saveNote(n)}); S.authFail=false; S.retryMs=15000; renderStatus(); renderList(); pump();
+  S.photos.forEach(function(p){p.fail=null;savePhoto(p)}); S.notes.forEach(function(n){n.fail=null;saveNote(n)}); extraRetry(); S.authFail=false; S.retryMs=15000; renderStatus(); renderList(); pump();
 });
-window.addEventListener("online",function(){S.retryMs=15000;renderStatus();pump();refreshList()});
+window.addEventListener("online",function(){S.retryMs=15000;renderStatus();pump();refreshList();tkSync(false)});
 window.addEventListener("offline",renderStatus);
-document.addEventListener("visibilitychange",function(){if(!document.hidden)pump()});
+document.addEventListener("visibilitychange",function(){pump()});   // auch beim Wegwechseln: gesammelte Änderungen sofort senden
 document.addEventListener("keydown",function(e){
   if(e.key!=="Escape") return;
+  if(!$("tplModal").hidden){$("tplModal").hidden=true;return}
+  if(!$("search").hidden){$("srClose").click();return}
+  if(!$("pinModal").hidden){$("pnClose").click();return}
+  if(!$("planView").hidden){$("pvBack").click();return}
+  if(!$("plans").hidden){$("plClose").click();return}
+  if(!$("tasks").hidden){$("tkClose").click();return}
+  if(!$("ntImgModal").hidden){$("ntImgClose").click();return}
   if(!$("protModal").hidden){$("protClose").click();return}
   if(!$("remView").hidden){$("remViewClose").click();return}
   if(!$("remModal").hidden){$("remClose").click();return}
@@ -79,11 +86,14 @@ $("alerts").addEventListener("click",function(e){ if(e.target&&e.target.id==="re
 window.addEventListener("beforeunload",function(e){ if(S.pumping&&unsynced().n){ e.preventDefault(); e.returnValue=""; } });
 
 /* ---------- Start ---------- */
+$("noteDict").addEventListener("click",function(){dictToggle($("noteDict"),$("note"),toast)});
+$("mDict").addEventListener("click",function(){dictToggle($("mDict"),$("mNote"),toast)});
 function init(){
+  if(dictClass()){ $("noteDict").hidden=false; $("mDict").hidden=false; $("tkDict").hidden=false; }
   if(!S.projects.length){S.projects=["Mein Projekt"];store.set("bf_projects",S.projects)}
   if(S.projects.indexOf(S.project)<0&&S.plist.indexOf(S.project)<0) S.project=S.projects[0];
   if(allLocs().indexOf(S.loc)<0) S.loc=DEFAULT_LOCS[0];
-  renderAll(); refreshList();
+  renderAll(); refreshList(); tkSync(false);
   openDB().then(dbAll).then(function(list){
     S.photos=list.sort(function(a,b){return a.time-b.time});
     // Projekte und Verortungen aus gespeicherten Fotos ergänzen
@@ -94,8 +104,11 @@ function init(){
     store.set("bf_projects",S.projects); store.set("bf_custom",S.custom);
     renderAll(); pump();
   }).catch(function(){S.noDb=true;renderStatus()});
+  openDB().then(function(){return dbAllS("plans")}).then(function(list){ S.plans=list.sort(function(a,b){return a.time-b.time}); renderStatus(); pump() }).catch(function(){});
   openDB().then(function(){return dbAllS("notes")}).then(function(list){
     S.notes=list.sort(function(a,b){return a.time-b.time}); renderStatus(); renderNoteList(); pump();
+    var on=store.get("bf_openNote",""), n0=on&&S.notes.filter(function(x){return x.id===on&&!x.deleted})[0];
+    if(n0&&n0.project===S.project){ ntRestoreBackup(n0); $("notes").hidden=false; openNote(n0); toast("Die zuletzt geöffnete Notiz wurde wieder geöffnet.") }
   }).catch(function(){});
   if(navigator.storage&&navigator.storage.persist){
     (navigator.storage.persisted?navigator.storage.persisted():Promise.resolve(false)).then(function(was){

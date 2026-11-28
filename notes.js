@@ -4,7 +4,7 @@
 var NCOLS=["#111111","#1a4fd8","#d12b2b","#1e8a3c","#e08a00","#ffe100"];
 var NCOLN=["Schwarz","Blau","Rot","Grün","Orange","Gelb"];
 var NW=[2,3.5,6], PH=1.4142, EXPORT_W=1654;
-var nt={n:null,pg:0,tool:"pen",col:0,zoom:1,undo:[],redo:[],cur:null,erase:null,pan:null,penSeen:false,saveT:null};
+var nt={sel:{strokes:[],imgs:[],pg:-1},op:null,n:null,pg:0,tool:"pen",col:0,zoom:1,undo:[],redo:[],cur:null,erase:null,pan:null,penSeen:false,saveT:null};
 function noteBlank(){return {paper:"blank",strokes:[]}}
 function paintPaper(ctx,W,H,paper){
   ctx.fillStyle="#fff"; ctx.fillRect(0,0,W,H);
@@ -36,8 +36,61 @@ function drawStroke(ctx,W,s){
   }
   for(var j=1;j<s.pts.length;j++) strokeSeg(ctx,W,s,j);
 }
+var NIMG={};
+function nImg(im){
+  var c=NIMG[im.id]; if(c) return c.ready?c.img:null;
+  c=NIMG[im.id]={img:null,ready:false,p:null};
+  c.p=blobToImage(im.blob).then(function(img){c.img=img;c.ready=true;if(nt.n)redrawNote();return img});
+  return null;
+}
+function nImgP(im){ nImg(im); var c=NIMG[im.id]; return c.ready?Promise.resolve(c.img):c.p }
+/* Vorlagen: feste Felder, die auf die Seite gedruckt werden (in der Anzeige, im Upload und beim Kopieren) */
+var NTPL={
+  meeting:{name:"Besprechung",fields:[["Datum, Ort, Anlass",.08],["Teilnehmer",.12],["Themen und Beschlüsse",.48],["Aufgaben: Was – Wer – Bis",.36]]},
+  stand:{name:"Bautenstand",table:{cols:[["Gewerk",.38],["Stand in %",.14],["Bemerkung",.48]],rows:19,rh:.062}},
+  check:{name:"Checkliste",checks:22},
+  walk:{name:"Begehung",fields:[["Ort / Raum",.08],["Feststellungen und Mängel",.50],["Fotos (Nr.)",.10],["Maßnahmen, Frist, Wer",.28]]}
+};
+function paintTpl(ctx,W,key){
+  var t=NTPL[key]; if(!t) return;
+  var m=W*.05, y=W*.045, fs=W*.03, i;
+  ctx.save(); ctx.lineWidth=Math.max(1,W/700); ctx.strokeStyle="#8a95a3"; ctx.fillStyle="#6b7785"; ctx.textBaseline="top";
+  ctx.font="600 "+fs+"px system-ui,sans-serif"; ctx.fillText(t.name,m,y); y+=fs*1.9;
+  ctx.font=(W*.021)+"px system-ui,sans-serif";
+  if(t.fields) t.fields.forEach(function(f){ var h=f[1]*W; ctx.strokeRect(m,y,W-2*m,h); ctx.fillText(f[0],m+W*.012,y+W*.008); y+=h+W*.018 });
+  if(t.table){
+    var tw=W-2*m, x=m, rh=t.table.rh*W, rows=t.table.rows+1;
+    ctx.strokeRect(m,y,tw,rh*rows);
+    for(i=1;i<rows;i++){ ctx.beginPath(); ctx.moveTo(m,y+i*rh); ctx.lineTo(m+tw,y+i*rh); ctx.stroke() }
+    t.table.cols.forEach(function(c,k){
+      ctx.fillText(c[0],x+W*.012,y+rh*.3);
+      x+=c[1]*tw; if(k<t.table.cols.length-1){ ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x,y+rh*rows); ctx.stroke() }
+    });
+  }
+  if(t.checks) for(i=0;i<t.checks;i++){ var yy=y+i*W*.058; ctx.strokeRect(m,yy+W*.012,W*.026,W*.026); ctx.beginPath(); ctx.moveTo(m+W*.045,yy+W*.04); ctx.lineTo(W-m,yy+W*.04); ctx.stroke() }
+  ctx.restore();
+}
+function ntTplText(key,pr){
+  var t={
+    meeting:"Datum, Ort, Anlass:\nTeilnehmer:\nThemen und Beschlüsse:\nAufgaben (Was / Wer / Bis):\n",
+    stand:"Bautenstand (Gewerk / Stand in % / Bemerkung):\n",
+    check:"Checkliste (Punkt / erledigt ja oder nein):\n",
+    walk:"Ort / Raum:\nFeststellungen und Mängel:\nFotos (Nr.):\nMaßnahmen, Frist, Wer:\n"
+  }[key]||"";
+  if(key==="meeting"){
+    var o=tkOpenList(pr);
+    if(o.length) t+="\nOffene Punkte vom letzten Termin:\n"+o.map(function(a){return "- "+a.was+" ("+(a.wer||"niemand")+(a.bis?", bis "+tkDate(a.bis):"")+", "+a.status+")"}).join("\n")+"\n";
+  }
+  return t;
+}
 function paintPage(ctx,W,page,extra){
   var H=Math.round(W*PH); paintPaper(ctx,W,H,page.paper);
+  if(page.tpl) paintTpl(ctx,W,page.tpl);
+  (page.imgs||[]).forEach(function(im){
+    var img=nImg(im);
+    if(img) ctx.drawImage(img,im.x*W,im.y*W,im.w*W,im.h*W);
+    else { ctx.fillStyle="#e3e7e4"; ctx.fillRect(im.x*W,im.y*W,im.w*W,im.h*W) }
+  });
   page.strokes.forEach(function(s){drawStroke(ctx,W,s)});
   if(extra) drawStroke(ctx,W,extra);
 }
@@ -45,13 +98,15 @@ function noteMeta(n){
   var ph=S.photos.filter(function(p){return p.id===n.photoId})[0];
   return {app:"Baufoto "+VERSION,project:n.project,title:n.title,location:n.loc||"",
     photo:ph?jname(ph):(n.photoName||null), annotatedPhoto:(ph&&ph.annBlob)?(ph.base+"_bemasst"+rv(ph)+".jpg"):null,
-    created:new Date(n.time).toISOString(), pages:n.pages.map(function(_,i){return noteFile(n,i)})};
+    text:n.text||"",created:new Date(n.time).toISOString(), pages:n.pages.map(function(_,i){return noteFile(n,i)})};
 }
 function noteBlob(n,i){
   if(i>=n.pages.length) return Promise.resolve(new Blob([JSON.stringify(noteMeta(n),null,2)],{type:"application/json"}));
   var c=document.createElement("canvas"); c.width=EXPORT_W; c.height=Math.round(EXPORT_W*PH);
-  paintPage(c.getContext("2d"),c.width,n.pages[i]);
-  return canvasBlob(c,0.88);
+  return Promise.all((n.pages[i].imgs||[]).map(nImgP)).then(function(){
+    paintPage(c.getContext("2d"),c.width,n.pages[i]);
+    return canvasBlob(c,0.88);
+  });
 }
 var ncv=$("ntCv"), nx=ncv.getContext("2d"), nstage=$("ntStage");
 function ntPage(){return nt.n.pages[nt.pg]}
@@ -62,15 +117,17 @@ function sizeNote(){
   $("ntZoomLbl").textContent=Math.round(nt.zoom*100)+" %";
   redrawNote();
 }
-function redrawNote(extra){ if(!nt.n) return; paintPage(nx,ncv.width,ntPage(),extra) }
+function redrawNote(extra){ if(!nt.n) return; paintPage(nx,ncv.width,ntPage(),extra); ntOverlay() }
 function ntSync(){
   var n=nt.n; if(!n) return;
   $("ntPg").textContent="Seite "+(nt.pg+1)+" von "+n.pages.length;
   $("ntPrev").disabled=nt.pg<=0; $("ntNext").disabled=nt.pg>=n.pages.length-1;
   $("ntDelPg").disabled=n.pages.length<2;
   $("ntPaper").value=ntPage().paper;
+  if((nt.tool!=="sel"||nt.sel.pg!==nt.pg)&&(nt.sel.strokes.length||nt.sel.imgs.length)){nt.sel={strokes:[],imgs:[],pg:nt.pg}; redrawNote()}
+  $("ntSelDel").disabled=!(nt.sel.strokes.length||nt.sel.imgs.length);
   $("ntUndo").disabled=!nt.undo.length; $("ntRedo").disabled=!nt.redo.length;
-  [["ntPen","pen"],["ntHl","hl"],["ntEr","er"]].forEach(function(t){$(t[0]).setAttribute("aria-pressed",nt.tool===t[1]?"true":"false")});
+  [["ntPen","pen"],["ntHl","hl"],["ntEr","er"],["ntSel","sel"],["ntGap","gap"]].forEach(function(t){$(t[0]).setAttribute("aria-pressed",nt.tool===t[1]?"true":"false")});
   var cols=$("ntCols").querySelectorAll(".col"); for(var i=0;i<cols.length;i++) cols[i].setAttribute("aria-pressed",String(i===nt.col));
   var st=n.ready?(noteAllUp(n)?"im Team":"wartet auf Upload"):"Entwurf (wird erst mit „Fertig“ hochgeladen)";
   var ph=n.photoId?photoById(n.photoId):null;
@@ -88,15 +145,19 @@ $("ntUnlink").addEventListener("click",function(){ if(nt.n){ nt.n.photoId=""; nt
 function ntSaveSoon(){
   var n=nt.n; if(!n) return;
   n.ready=false; n.fail=null; n.edited=true;
-  clearTimeout(nt.saveT); nt.saveT=setTimeout(function(){saveNote(n)},500);
+  clearTimeout(nt.saveT); nt.saveT=setTimeout(function(){saveNote(n)},300);
 }
 function openNote(n){
+  nt.pid=null; nt.panPid=null; nt.pan=null; nt.cur=null; nt.erase=null;
+  nt.op=null; nt.sel={strokes:[],imgs:[],pg:-1};
   nt.n=n; nt.pg=0; nt.undo=[]; nt.redo=[]; nt.cur=null; nt.erase=null; nt.zoom=1;
   $("ntTitle").value=n.title||""; fillNtLoc(n); $("ntDel").textContent="Notiz löschen"; $("ntDel").removeAttribute("data-sure"); $("ntDelPg").textContent="Seite löschen"; $("ntDelPg").removeAttribute("data-sure");
+  store.set("bf_openNote",n.id); ntRestoreBackup(n); $("ntTitle").value=n.title||""; $("ntText").value=n.text||""; $("ntCop").open=!!(n.text&&n.text.trim()!==(n.tplText||"").trim()); ntRecInit();
   $("noteEd").hidden=false; sizeNote(); ntSync();
 }
-function noteEmpty(n){return n.pages.every(function(p){return !p.strokes.length})}
+function noteEmpty(n){return !(n.text&&n.text.trim()&&n.text.trim()!==(n.tplText||"").trim())&&n.pages.every(function(p){return !p.strokes.length&&!(p.imgs&&p.imgs.length)})}
 function closeNote(){
+  ntDictStop(); store.set("bf_openNote","");
   var n=nt.n; if(!n){$("noteEd").hidden=true;return}
   clearTimeout(nt.saveT); n.title=$("ntTitle").value.trim()||n.title;
   $("noteEd").hidden=true; nt.n=null;
@@ -113,7 +174,7 @@ function finishNote(){
   if(!n.folder||!uploaded) n.folder=safeName(stamp(new Date(n.time)).slice(0,10)+" "+n.title,80);
   if(uploaded&&n.edited){ n.rev=(n.rev||1)+1; n.up={}; }
   n.ready=true; n.edited=false; n.fail=null;
-  clearTimeout(nt.saveT); $("noteEd").hidden=true; nt.n=null;
+  clearTimeout(nt.saveT); ntDictStop(); store.set("bf_openNote",""); $("noteEd").hidden=true; nt.n=null;
   saveNote(n).then(function(){renderNoteList();renderStatus();refreshModalNotes();pump();toast(online()&&getCfg()?"Notiz wird hochgeladen.":"Notiz gespeichert. Sie wird hochgeladen, sobald eine Verbindung besteht.")});
 }
 function renderNoteList(){
@@ -127,9 +188,10 @@ function renderNoteList(){
     return '<button type="button" class="nitem" data-id="'+n.id+'"><span><div class="t">'+esc(n.title||"Ohne Titel")+'</div><div class="s">'+new Date(n.time).toLocaleString("de-DE")+' · '+n.pages.length+' Seite'+(n.pages.length>1?'n':'')+(n.loc?' · '+esc(n.loc):'')+(n.photoId?' · mit Foto':'')+(n.fail?' · '+esc(n.fail.msg):'')+'</div></span>'+b+'</button>';
   }).join("");
 }
-function newNote(loc,photoId){
+function newNote(loc,photoId,tpl){
   var d=new Date();
   var n={id:"n"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),project:S.project,time:d.getTime(),title:"Besprechung "+d.toLocaleDateString("de-DE"),folder:"",pages:[noteBlank()],rev:1,ready:false,edited:false,up:{},fail:null,loc:loc||"",photoId:photoId||"",photoName:""};
+  if(tpl&&NTPL[tpl]){ n.pages[0].tpl=tpl; n.title=NTPL[tpl].name+" "+d.toLocaleDateString("de-DE"); n.text=ntTplText(tpl,S.project); n.tplText=n.text; }
   if(photoId){var ph=photoById(photoId); if(ph){ n.photoName=jname(ph); n.title="Notiz zu "+ph.loc+" "+d.toLocaleDateString("de-DE"); }}
   S.notes.push(n); saveNote(n); openNote(n);
 }
@@ -152,26 +214,48 @@ function eraseAt(e){
     redrawNote();
   }
 }
+/* Stifterkennung: genau ein Zeichen-Zeiger zur Zeit. Weitere Zeiger (Handballen, zweiter Finger) stoeren einen laufenden Strich nicht. */
+nt.pid=null; nt.panPid=null; nt.lastPen=0;
+function ntPenBusy(){return nt.pid!=null&&nt.penDown||Date.now()-nt.lastPen<700}
 ncv.addEventListener("pointerdown",function(e){
   if(!nt.n) return;
-  if(e.pointerType==="pen") nt.penSeen=true;
-  var draws=e.pointerType!=="touch"||!nt.penSeen||$("ntFinger").checked;
-  e.preventDefault(); try{ncv.setPointerCapture(e.pointerId)}catch(x){}
-  if(!draws){ nt.pan={x:e.clientX,y:e.clientY}; return }
-  if(nt.tool==="er"){ nt.erase={pg:nt.pg,items:[]}; eraseAt(e); return }
-  nt.cur={t:nt.tool==="hl"?"hl":"pen",c:nt.col,w:NW[+$("ntW").value],pts:[ntPoint(e,ntPressure(e))]};
+  e.preventDefault();
+  if(e.pointerType==="pen"){ nt.penSeen=true; nt.lastPen=Date.now();
+    if(nt.pid!=null&&nt.pid!==e.pointerId&&nt.cur){ ntEnd({pointerId:nt.pid}) }   // neuer Stift-Kontakt beendet einen haengenden Strich
+  }
+  else if(nt.pid!=null) return;                                        // laufender Strich: andere Zeiger ignorieren
+  var finger=e.pointerType==="touch";
+  var draws=!finger||!nt.penSeen||$("ntFinger").checked;
+  if(finger&&nt.penSeen&&!$("ntFinger").checked&&ntPenBusy()) return;  // Handballen waehrend/kurz nach dem Schreiben: ignorieren
+  try{ncv.setPointerCapture(e.pointerId)}catch(x){}
+  if(!draws){ if(nt.panPid==null){nt.panPid=e.pointerId; nt.pan={x:e.clientX,y:e.clientY}} return }
+  nt.pid=e.pointerId; nt.penDown=e.pointerType==="pen";
+  if(nt.tool==="sel"||nt.tool==="gap"){ ntOpDown(e); return }
+  var tool=nt.tool; if(e.pointerType==="pen"&&(e.buttons&32||e.button===5)) tool="er";   // Radierer am Stift (falls vorhanden)
+  nt.tmpTool=tool;
+  if(tool==="er"){ nt.erase={pg:nt.pg,items:[]}; eraseAt(e); return }
+  nt.cur={t:tool==="hl"?"hl":"pen",c:nt.col,w:NW[+$("ntW").value],pts:[ntPoint(e,ntPressure(e))]};
   if(nt.cur.t==="pen"&&nt.cur.pts.length===1) drawStroke(nx,ncv.width,nt.cur); else redrawNote(nt.cur);
 });
 ncv.addEventListener("pointermove",function(e){
-  if(nt.pan){ nstage.scrollTop-=e.clientY-nt.pan.y; nstage.scrollLeft-=e.clientX-nt.pan.x; nt.pan.x=e.clientX; nt.pan.y=e.clientY; return }
+  if(e.pointerType==="pen") nt.lastPen=Date.now();
+  if(nt.pan&&e.pointerId===nt.panPid){ nstage.scrollTop-=e.clientY-nt.pan.y; nstage.scrollLeft-=e.clientX-nt.pan.x; nt.pan.x=e.clientX; nt.pan.y=e.clientY; return }
+  if(e.pointerId!==nt.pid) return;
+  if(nt.op){ ntOpMove(e); return }
   if(nt.erase){ eraseAt(e); return }
-  var s=nt.cur; if(!s) return;
+  var s=nt.cur; if(!s||s.snapped) return;
+  clearTimeout(nt.snapT); if($("ntShape").checked) nt.snapT=setTimeout(ntSnap,600);
   var evs=(e.getCoalescedEvents&&e.getCoalescedEvents().length)?e.getCoalescedEvents():[e];
   evs.forEach(function(ev){ s.pts.push(ntPoint(ev,ntPressure(ev))); if(s.t==="pen") strokeSeg(nx,ncv.width,s,s.pts.length-1); });
   if(s.t==="hl") redrawNote(s);
 });
-function ntEnd(){
-  if(nt.pan){nt.pan=null;return}
+function ntEnd(e){
+  clearTimeout(nt.snapT);
+  var id=e&&e.pointerId;
+  if(nt.pan&&id===nt.panPid){nt.pan=null;nt.panPid=null;return}
+  if(id!==nt.pid) return;                       // fremder Zeiger (Handballen) beendet nichts
+  nt.pid=null; nt.penDown=false; if(e&&e.pointerType==="pen") nt.lastPen=Date.now();
+  if(nt.op){ ntOpEnd(); return }
   if(nt.erase){
     var er=nt.erase; nt.erase=null;
     if(er.items.length){ nt.undo.push({pg:er.pg,type:"del",items:er.items}); nt.redo=[]; ntSaveSoon(); ntSync(); }
@@ -182,17 +266,25 @@ function ntEnd(){
   redrawNote(); ntSaveSoon(); ntSync();
 }
 ncv.addEventListener("pointerup",ntEnd); ncv.addEventListener("pointercancel",ntEnd);
+ncv.addEventListener("lostpointercapture",function(e){ if(e.pointerId===nt.pid&&nt.cur) ntEnd(e) });
+ncv.addEventListener("touchstart",function(e){e.preventDefault()},{passive:false});   // iPad: kein Scrollen/Zoomen mitten im Strich
 function ntUndo(){
   var a=nt.undo.pop(); if(!a) return;
   nt.pg=a.pg; var st=nt.n.pages[a.pg].strokes;
-  if(a.type==="add"){ var i=st.indexOf(a.s); if(i>=0) st.splice(i,1); }
+  if(a.type==="xf"){ ntXf(a.items,a.op,-1) }
+  else if(a.type==="rm"){ var pgU=nt.n.pages[a.pg]; pgU.imgs=pgU.imgs||[]; a.imgs.forEach(function(it){pgU.imgs.splice(it.i,0,it.im)}); a.strokes.forEach(function(it){st.splice(it.i,0,it.s)}) }
+  else if(a.type==="addimg"){ var ii=(nt.n.pages[a.pg].imgs||[]).indexOf(a.im); if(ii>=0) nt.n.pages[a.pg].imgs.splice(ii,1) }
+  else if(a.type==="add"){ var i=st.indexOf(a.s); if(i>=0) st.splice(i,1); }
   else { for(var k=a.items.length-1;k>=0;k--) st.splice(a.items[k].i,0,a.items[k].s); }
   nt.redo.push(a); sizeNote(); ntSaveSoon(); ntSync();
 }
 function ntRedo(){
   var a=nt.redo.pop(); if(!a) return;
   nt.pg=a.pg; var st=nt.n.pages[a.pg].strokes;
-  if(a.type==="add") st.push(a.s);
+  if(a.type==="xf") ntXf(a.items,a.op,1);
+  else if(a.type==="rm"){ a.strokes.forEach(function(it){var k=st.indexOf(it.s); if(k>=0) st.splice(k,1)}); a.imgs.forEach(function(it){var k=nt.n.pages[a.pg].imgs.indexOf(it.im); if(k>=0) nt.n.pages[a.pg].imgs.splice(k,1)}) }
+  else if(a.type==="addimg"){ var pgR=nt.n.pages[a.pg]; pgR.imgs=pgR.imgs||[]; pgR.imgs.push(a.im) }
+  else if(a.type==="add") st.push(a.s);
   else a.items.forEach(function(it){var i=st.indexOf(it.s); if(i>=0) st.splice(i,1)});
   nt.undo.push(a); sizeNote(); ntSaveSoon(); ntSync();
 }
@@ -228,9 +320,362 @@ $("ntDel").addEventListener("click",function(){
 window.addEventListener("resize",function(){if(nt.n&&!$("noteEd").hidden) sizeNote()});
 $("notesBtn").addEventListener("click",function(){$("notes").hidden=false;renderNoteList()});
 $("notesClose").addEventListener("click",function(){$("notes").hidden=true});
-$("noteNew").addEventListener("click",function(){newNote()});
+$("noteNew").addEventListener("click",function(){$("tplModal").hidden=false});
+$("tplModal").addEventListener("click",function(e){
+  var b=e.target.closest("button"); if(!b){ if(e.target===$("tplModal")) $("tplModal").hidden=true; return }
+  $("tplModal").hidden=true; var t=b.getAttribute("data-t"); if(t==="cancel") return;
+  newNote("","",t||"");
+});
 $("noteList").addEventListener("click",function(e){
   var b=e.target.closest(".nitem"); if(!b) return;
   var id=b.getAttribute("data-id"), n=S.notes.filter(function(x){return x.id===id})[0]; if(n) openNote(n);
 });
 
+
+
+
+/* ---------- Fotos in der Notiz, Auswahl verschieben, Platz einfügen ---------- */
+function ntXf(items,op,dir){
+  if(op.t==="mv"){
+    var dx=op.dx*dir, dy=op.dy*dir;
+    items.strokes.forEach(function(s){s.pts.forEach(function(p){p[0]+=dx;p[1]+=dy})});
+    items.imgs.forEach(function(im){im.x+=dx;im.y+=dy});
+  } else {
+    var k=dir>0?op.k:1/op.k;
+    items.strokes.forEach(function(s){s.pts.forEach(function(p){p[0]=op.ox+(p[0]-op.ox)*k;p[1]=op.oy+(p[1]-op.oy)*k})});
+    items.imgs.forEach(function(im){im.x=op.ox+(im.x-op.ox)*k;im.y=op.oy+(im.y-op.oy)*k;im.w*=k;im.h*=k});
+  }
+  redrawNote(); ntSaveSoon(); ntSync();
+}
+function ntBox(items){
+  var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  items.strokes.forEach(function(s){s.pts.forEach(function(p){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])})});
+  items.imgs.forEach(function(im){x0=Math.min(x0,im.x);x1=Math.max(x1,im.x+im.w);y0=Math.min(y0,im.y);y1=Math.max(y1,im.y+im.h)});
+  return x0>x1?null:{x0:x0,y0:y0,x1:x1,y1:y1};
+}
+function ntImgAt(p){var im=ntPage().imgs||[]; for(var i=im.length-1;i>=0;i--){var m=im[i]; if(p[0]>=m.x&&p[0]<=m.x+m.w&&p[1]>=m.y&&p[1]<=m.y+m.h) return m} return null}
+function ntAnnot(im){
+  return ntPage().strokes.filter(function(s){
+    var n=0; s.pts.forEach(function(p){ if(p[0]>=im.x&&p[0]<=im.x+im.w&&p[1]>=im.y&&p[1]<=im.y+im.h) n++ });
+    return n>=0.6*s.pts.length;
+  });
+}
+function ntClampMove(items,dx,dy){
+  var b=ntBox(items); if(!b) return [0,0];
+  var lo=-b.x0, hi=1-b.x1; dx=(hi<lo)?0:Math.max(lo,Math.min(hi,dx));
+  lo=-b.y0; hi=PH-b.y1; dy=(hi<lo)?0:Math.max(lo,Math.min(hi,dy));
+  return [dx,dy];
+}
+function ntOpDown(e){
+  var p=ntPoint(e), pg=ntPage(), sel=nt.sel;
+  if(nt.tool==="gap"){
+    var items={strokes:[],imgs:[]};
+    pg.strokes.forEach(function(s){var c=0; s.pts.forEach(function(q){c+=q[1]}); if(c/s.pts.length>p[1]) items.strokes.push(s)});
+    (pg.imgs||[]).forEach(function(im){ if(im.y+im.h/2>p[1]) items.imgs.push(im) });
+    nt.op={t:"gap",y:p[1],items:items,applied:0}; redrawNote(); return;
+  }
+  if(sel.pg!==nt.pg) nt.sel=sel={strokes:[],imgs:[],pg:nt.pg};
+  if(sel.imgs.length===1&&sel.strokes.length>=0){
+    var m=sel.imgs[0];
+    if(Math.hypot(p[0]-(m.x+m.w),p[1]-(m.y+m.h))<0.04){ nt.op={t:"rs",im:m,items:{strokes:sel.strokes,imgs:[m]},k:1,w0:m.w,ox:m.x,oy:m.y}; return }
+  }
+  var b=ntBox(sel);
+  if(b&&p[0]>=b.x0-0.01&&p[0]<=b.x1+0.01&&p[1]>=b.y0-0.01&&p[1]<=b.y1+0.01){ nt.op={t:"mv",last:p,tot:[0,0],items:sel}; return }
+  var im=ntImgAt(p);
+  if(im){ nt.sel={strokes:ntAnnot(im),imgs:[im],pg:nt.pg}; nt.op={t:"mv",last:p,tot:[0,0],items:nt.sel}; ntSync(); redrawNote(); return }
+  nt.sel={strokes:[],imgs:[],pg:nt.pg}; nt.op={t:"marq",a:p,b:p}; ntSync(); redrawNote();
+}
+function ntOpMove(e){
+  var op=nt.op, p=ntPoint(e);
+  if(op.t==="marq"){ op.b=p; redrawNote(); return }
+  if(op.t==="mv"){
+    var d=ntClampMove(op.items,p[0]-op.last[0],p[1]-op.last[1]);
+    if(d[0]||d[1]){ ntXfRaw(op.items,{t:"mv",dx:d[0],dy:d[1]}); op.tot[0]+=d[0]; op.tot[1]+=d[1] }
+    op.last=[op.last[0]+d[0],op.last[1]+d[1]]; if(d[0]===0&&d[1]===0){} redrawNote(); return;
+  }
+  if(op.t==="rs"){
+    var k=Math.max(0.2,Math.min(4,(p[0]-op.ox)/op.w0)), im=op.im;
+    var kmax=Math.min((1-op.ox)/op.w0,(PH-op.oy)/(op.w0*(im.h/im.w))); k=Math.min(k,kmax);
+    var f=k/op.k; if(Math.abs(f-1)>1e-6){ ntXfRaw(op.items,{t:"sc",ox:op.ox,oy:op.oy,k:f}); op.k=k } redrawNote(); return;
+  }
+  if(op.t==="gap"){
+    var b=ntBox(op.items), dy=p[1]-op.y;
+    if(b){ var hi=PH-0.005-b.y1+op.applied, lo=-(b.y0-op.applied-op.y); dy=Math.max(lo,Math.min(hi,dy)); }
+    var delta=dy-op.applied; if(Math.abs(delta)>1e-7){ ntXfRaw(op.items,{t:"mv",dx:0,dy:delta}); op.applied=dy }
+    op.cy=p[1]; redrawNote();
+  }
+}
+function ntXfRaw(items,op){
+  if(op.t==="mv"){ items.strokes.forEach(function(s){s.pts.forEach(function(q){q[0]+=op.dx;q[1]+=op.dy})}); items.imgs.forEach(function(im){im.x+=op.dx;im.y+=op.dy}) }
+  else { items.strokes.forEach(function(s){s.pts.forEach(function(q){q[0]=op.ox+(q[0]-op.ox)*op.k;q[1]=op.oy+(q[1]-op.oy)*op.k})}); items.imgs.forEach(function(im){im.x=op.ox+(im.x-op.ox)*op.k;im.y=op.oy+(im.y-op.oy)*op.k;im.w*=op.k;im.h*=op.k}) }
+}
+function ntOpEnd(){
+  var op=nt.op; nt.op=null; if(!op) return;
+  if(op.t==="marq"){
+    var x0=Math.min(op.a[0],op.b[0]),x1=Math.max(op.a[0],op.b[0]),y0=Math.min(op.a[1],op.b[1]),y1=Math.max(op.a[1],op.b[1]), pg=ntPage(), sel={strokes:[],imgs:[],pg:nt.pg};
+    if(x1-x0<0.012&&y1-y0<0.012){
+      var best=null,bd=0.02; pg.strokes.forEach(function(s){ s.pts.forEach(function(q,k){ var d=Math.hypot(q[0]-op.a[0],q[1]-op.a[1]); if(d<bd){bd=d;best=s} }) });
+      if(best) sel.strokes.push(best);
+    } else {
+      pg.strokes.forEach(function(s){ var b=ntBox({strokes:[s],imgs:[]}), cx=(b.x0+b.x1)/2, cy=(b.y0+b.y1)/2; if(cx>=x0&&cx<=x1&&cy>=y0&&cy<=y1) sel.strokes.push(s) });
+      (pg.imgs||[]).forEach(function(im){ var cx=im.x+im.w/2, cy=im.y+im.h/2; if(cx>=x0&&cx<=x1&&cy>=y0&&cy<=y1){ sel.imgs.push(im); ntAnnot(im).forEach(function(s){ if(sel.strokes.indexOf(s)<0) sel.strokes.push(s) }) } });
+    }
+    nt.sel=sel; ntSync(); redrawNote(); return;
+  }
+  var entry=null;
+  if(op.t==="mv"&&(op.tot[0]||op.tot[1])) entry={type:"xf",pg:nt.pg,items:{strokes:op.items.strokes.slice(),imgs:op.items.imgs.slice()},op:{t:"mv",dx:op.tot[0],dy:op.tot[1]}};
+  if(op.t==="rs"&&Math.abs(op.k-1)>1e-6) entry={type:"xf",pg:nt.pg,items:{strokes:op.items.strokes.slice(),imgs:op.items.imgs.slice()},op:{t:"sc",ox:op.ox,oy:op.oy,k:op.k}};
+  if(op.t==="gap"&&Math.abs(op.applied)>1e-7) entry={type:"xf",pg:nt.pg,items:{strokes:op.items.strokes.slice(),imgs:op.items.imgs.slice()},op:{t:"mv",dx:0,dy:op.applied}};
+  if(entry){ nt.undo.push(entry); nt.redo=[]; ntSaveSoon() }
+  ntSync(); redrawNote();
+}
+function ntOverlay(){
+  if(!nt.n) return;
+  var W=ncv.width, lw=Math.max(1.5,W/500);
+  nx.save(); nx.setLineDash([lw*4,lw*3]); nx.lineWidth=lw; nx.strokeStyle="#0b6b5c";
+  if(nt.tool==="sel"&&nt.sel.pg===nt.pg){
+    var b=ntBox(nt.sel); if(b){ nx.strokeRect(b.x0*W-4,b.y0*W-4,(b.x1-b.x0)*W+8,(b.y1-b.y0)*W+8);
+      if(nt.sel.imgs.length===1){ var m=nt.sel.imgs[0]; nx.setLineDash([]); nx.fillStyle="#0b6b5c"; nx.fillRect((m.x+m.w)*W-9,(m.y+m.h)*W-9,18,18) } }
+  }
+  if(nt.op&&nt.op.t==="marq"){ var o=nt.op; nx.strokeRect(Math.min(o.a[0],o.b[0])*W,Math.min(o.a[1],o.b[1])*W,Math.abs(o.a[0]-o.b[0])*W,Math.abs(o.a[1]-o.b[1])*W) }
+  if(nt.op&&nt.op.t==="gap"){ nx.setLineDash([]); nx.strokeStyle="#d12b2b"; nx.beginPath(); nx.moveTo(0,nt.op.y*W); nx.lineTo(W,nt.op.y*W); nx.stroke() }
+  nx.restore();
+}
+$("ntSel").addEventListener("click",function(){nt.tool="sel";ntSync()});
+$("ntGap").addEventListener("click",function(){nt.tool="gap";ntSync();ntInfoMsg("Platz: Auf die Stelle drücken, ab der alles nach unten rutschen soll, und nach unten ziehen.")});
+$("ntSelDel").addEventListener("click",function(){
+  var sel=nt.sel; if(!sel.strokes.length&&!sel.imgs.length) return;
+  var pg=ntPage(); pg.imgs=pg.imgs||[];
+  var e={type:"rm",pg:nt.pg,strokes:[],imgs:[]};
+  pg.strokes.forEach(function(s,i){ if(sel.strokes.indexOf(s)>=0) e.strokes.push({i:i,s:s}) });
+  pg.imgs.forEach(function(im,i){ if(sel.imgs.indexOf(im)>=0) e.imgs.push({i:i,im:im}) });
+  e.strokes.slice().reverse().forEach(function(it){pg.strokes.splice(it.i,1)}); e.imgs.slice().reverse().forEach(function(it){pg.imgs.splice(it.i,1)});
+  nt.undo.push(e); nt.redo=[]; nt.sel={strokes:[],imgs:[],pg:nt.pg}; ntSaveSoon(); ntSync(); redrawNote();
+});
+function ntInsertImg(blob){
+  return blobToImage(blob).then(function(img){
+    var c=scaledCanvas(img,1600); return canvasBlob(c,0.85).then(function(jb){
+      var pg=ntPage(); pg.imgs=pg.imgs||[];
+      var w=0.62, h=w*c.height/c.width; if(h>PH*0.6){ h=PH*0.6; w=h*c.width/c.height }
+      var b=ntBox({strokes:pg.strokes,imgs:pg.imgs}), y=b?Math.min(b.y1+0.03,PH-h-0.02):0.05; y=Math.max(0.02,y);
+      var im={id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),blob:jb,x:(1-w)/2,y:y,w:w,h:h};
+      pg.imgs.push(im); nt.undo.push({type:"addimg",pg:nt.pg,im:im}); nt.redo=[];
+      nt.tool="sel"; nt.sel={strokes:[],imgs:[im],pg:nt.pg}; ntSaveSoon(); ntSync(); redrawNote();
+    });
+  });
+}
+$("ntImgBtn").addEventListener("click",function(){
+  var ps=S.photos.filter(function(p){return p.project===S.project&&!p.deleted}).sort(function(a,b){return seq(b)-seq(a)});
+  $("ntImgGrid").innerHTML=ps.length?ps.map(function(p){return '<button type="button" class="rt" data-id="'+p.id+'"><img alt="" src="'+(p.thumbAnn||p.thumb)+'"><span class="nb">'+esc(p.loc)+'</span></button>'}).join(""):'<div class="help">Keine Fotos in diesem Projekt auf dem Gerät.</div>';
+  $("ntImgFile").value=""; $("ntImgModal").hidden=false;
+});
+$("ntImgClose").addEventListener("click",function(){$("ntImgModal").hidden=true});
+$("ntImgFile").addEventListener("change",function(){ var f=$("ntImgFile").files[0]; if(!f) return; $("ntImgModal").hidden=true; ntInsertImg(f).catch(function(){ntInfoMsg("Das Bild konnte nicht gelesen werden.")}) });
+$("ntImgGrid").addEventListener("click",function(e){
+  var b=e.target.closest(".rt"); if(!b) return; var p=photoById(b.getAttribute("data-id")); if(!p) return;
+  $("ntImgModal").hidden=true; ntInsertImg(p.annBlob||p.blob);
+});
+
+/* ---------- Formerkennung: Strich am Ende kurz halten, dann wird er zu Linie, Kreis, Ellipse, Dreieck, Rechteck, Quadrat, Vieleck oder Stern ---------- */
+function shDist(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1])}
+function shDP(P,eps){
+  if(P.length<3) return P.slice();
+  var a=P[0], b=P[P.length-1], dx=b[0]-a[0], dy=b[1]-a[1], l=Math.hypot(dx,dy)||1e-9, mx=0, mi=-1;
+  for(var i=1;i<P.length-1;i++){ var d=Math.abs(dy*(P[i][0]-a[0])-dx*(P[i][1]-a[1]))/l; if(d>mx){mx=d;mi=i} }
+  if(mx<=eps) return [a,b];
+  var L=shDP(P.slice(0,mi+1),eps), R=shDP(P.slice(mi),eps); return L.slice(0,-1).concat(R);
+}
+function shPrune(V){
+  var ch=true; while(ch&&V.length>3){ ch=false;
+    for(var i=0;i<V.length;i++){ var a=V[(i+V.length-1)%V.length], b=V[i], c=V[(i+1)%V.length];
+      var t1=Math.atan2(b[1]-a[1],b[0]-a[0]), t2=Math.atan2(c[1]-b[1],c[0]-b[0]), d=Math.abs(t2-t1); d=Math.min(d,2*Math.PI-d);
+      if(d<22*Math.PI/180){ V=V.slice(0,i).concat(V.slice(i+1)); ch=true; break }
+    } }
+  return V;
+}
+function shCross(a,b,c,d){
+  function o(p,q,r){return (q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0])}
+  var o1=o(a,b,c),o2=o(a,b,d),o3=o(c,d,a),o4=o(c,d,b); return o1*o2<0&&o3*o4<0;
+}
+function shDense(poly,closed){
+  var out=[], pts=closed?poly.concat([poly[0]]):poly;
+  for(var i=1;i<pts.length;i++){
+    var a=pts[i-1], b=pts[i], n=Math.max(1,Math.ceil(shDist(a,b)/0.006));
+    for(var k=0;k<n;k++) out.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n,0.5]);
+  }
+  var l=pts[pts.length-1]; out.push([l[0],l[1],0.5]); return out;
+}
+function shStar(V,pentagram){
+  var cx=0,cy=0; V.forEach(function(v){cx+=v[0];cy+=v[1]}); cx/=V.length; cy/=V.length;
+  var ang=V.map(function(v){return Math.atan2(v[1]-cy,v[0]-cx)}).sort(function(a,b){return a-b});
+  var sx=0,sy=0; ang.forEach(function(a,k){var t=a-2*Math.PI*k/5; sx+=Math.cos(t); sy+=Math.sin(t)});
+  var rot=Math.atan2(sy,sx), R=V.reduce(function(s,v){return s+Math.hypot(v[0]-cx,v[1]-cy)},0)/V.length, o=[];
+  for(var k=0;k<5;k++) o.push([cx+R*Math.cos(rot+2*Math.PI*k/5),cy+R*Math.sin(rot+2*Math.PI*k/5)]);
+  if(pentagram) return shDense([o[0],o[2],o[4],o[1],o[3]],true);
+  var poly=[]; for(var j=0;j<5;j++){ poly.push(o[j]); var t=rot+2*Math.PI*(j+.5)/5; poly.push([cx+R*0.42*Math.cos(t),cy+R*0.42*Math.sin(t)]) }
+  return shDense(poly,true);
+}
+function shapeFit(pts){
+  var P=pts.map(function(p){return [p[0],p[1]]}); if(P.length<8) return null;
+  var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,L=0;
+  P.forEach(function(p,i){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1]); if(i) L+=shDist(P[i-1],p)});
+  var w=x1-x0, h=y1-y0, diag=Math.hypot(w,h); if(L<0.06||diag<0.03) return null;
+  var a=P[0], b=P[P.length-1], chord=shDist(a,b);
+  if(chord>0.85*L){   // fast gerade
+    var dx=b[0]-a[0], dy=b[1]-a[1], l=chord||1e-9, mx=0;
+    P.forEach(function(p){mx=Math.max(mx,Math.abs(dy*(p[0]-a[0])-dx*(p[1]-a[1]))/l)});
+    if(mx<0.06*chord) return {name:"Linie",pts:shDense([a,b],false)};
+    return null;
+  }
+  if(chord>0.3*L) return null;   // offener Bogen: keine Form
+  var cx=(x0+x1)/2, cy=(y0+y1)/2, ra=w/2, rb=h/2;
+  if(ra>0.008&&rb>0.008){
+    var dev=0; P.forEach(function(p){dev+=Math.abs(Math.sqrt(Math.pow((p[0]-cx)/ra,2)+Math.pow((p[1]-cy)/rb,2))-1)}); dev/=P.length;
+    if(dev<0.09){
+      var circ=Math.min(w,h)/Math.max(w,h)>0.86, A=circ?(ra+rb)/2:ra, B=circ?(ra+rb)/2:rb, e=[];
+      for(var k=0;k<72;k++){var t=2*Math.PI*k/72; e.push([cx+A*Math.cos(t),cy+B*Math.sin(t)])}
+      return {name:circ?"Kreis":"Ellipse",pts:shDense(e,true)};
+    }
+  }
+  var Q=P.slice(); Q.push(P[0]);
+  var fi=0,fd=0; Q.forEach(function(q,i){var d=shDist(q,Q[0]); if(d>fd){fd=d;fi=i}});
+  var V=shDP(Q.slice(0,fi+1),0.045*diag).concat(shDP(Q.slice(fi),0.045*diag).slice(1)); V.pop();
+  V=shPrune(V);
+  var n=V.length;
+  if(n===5){ var cr=0; for(var i=0;i<5;i++) for(var j=i+2;j<5;j++){ if(i===0&&j===4) continue; if(shCross(V[i],V[(i+1)%5],V[j],V[(j+1)%5])) cr++ } if(cr>=4) return {name:"Stern",pts:shStar(V,true)} }
+  if(n===10){
+    var gx=0,gy=0; V.forEach(function(v){gx+=v[0];gy+=v[1]}); gx/=10; gy/=10;
+    var r=V.map(function(v){return Math.hypot(v[0]-gx,v[1]-gy)}), ev=0,od=0; r.forEach(function(q,i){ if(i%2) od+=q; else ev+=q });
+    var hi=Math.max(ev,od)/5, lo=Math.min(ev,od)/5;
+    if(hi/lo>1.3){ var outer=V.filter(function(_,i){return (ev>od)===(i%2===0)}); return {name:"Stern",pts:shStar(outer,false)} }
+  }
+  if(n===3) return {name:"Dreieck",pts:shDense(V,true)};
+  if(n===4){
+    var ok=true; for(var q=0;q<4;q++){ var e1=[V[(q+1)%4][0]-V[q][0],V[(q+1)%4][1]-V[q][1]], an=Math.abs(Math.atan2(e1[1],e1[0])*180/Math.PI)%90; if(an>18&&an<72) ok=false }
+    if(ok){
+      var sq=Math.min(w,h)/Math.max(w,h)>0.88, W2=sq?(w+h)/2:w, H2=sq?(w+h)/2:h, rc=[[cx-W2/2,cy-H2/2],[cx+W2/2,cy-H2/2],[cx+W2/2,cy+H2/2],[cx-W2/2,cy+H2/2]];
+      return {name:sq?"Quadrat":"Rechteck",pts:shDense(rc,true)};
+    }
+    return {name:"Viereck",pts:shDense(V,true)};
+  }
+  if(n>=5&&n<=8){
+    var ls=V.map(function(v,i){return shDist(v,V[(i+1)%n])}), m=ls.reduce(function(s,q){return s+q},0)/n, sd=Math.sqrt(ls.reduce(function(s,q){return s+(q-m)*(q-m)},0)/n);
+    if(sd/m<0.35) return {name:n+"-Eck",pts:shDense(V,true)};
+  }
+  return null;
+}
+nt.snapT=null;
+function ntSnap(){
+  var s=nt.cur; if(!s||s.snapped) return;
+  var r=shapeFit(s.pts); if(!r) return;
+  s.pts=r.pts; s.snapped=true; redrawNote(s); ntInfoMsg("Form erkannt: "+r.name+". Loslassen übernimmt sie, Rückgängig stellt nichts Altes her, zeichne sonst neu.");
+}
+try{ $("ntShape").checked=store.get("bf_shape","1")!=="0" }catch(e){}
+$("ntShape").addEventListener("change",function(){store.set("bf_shape",$("ntShape").checked?"1":"0")});
+
+/* ---------- Fuer Copilot kopieren ---------- */
+function ntPngBlob(i){
+  return noteBlob(nt.n,i==null?nt.pg:i).then(blobToImage).then(function(img){
+    var c=document.createElement("canvas"); c.width=img.naturalWidth; c.height=img.naturalHeight;
+    var x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(img,0,0);
+    return new Promise(function(res){c.toBlob(res,"image/png")});
+  });
+}
+function ntInfoMsg(t){$("ntInfo").textContent=t}
+$("ntCopy").addEventListener("click",function(){
+  if(!nt.n) return;
+  var p=ntPngBlob();
+  if(navigator.clipboard&&window.ClipboardItem){
+    navigator.clipboard.write([new ClipboardItem({"image/png":p})]).then(function(){ntInfoMsg("Seite "+(nt.pg+1)+" als Bild kopiert. In Copilot einfügen (lange tippen, Einfügen).")},
+      function(){ p.then(function(b){return deliver(b,"Notiz-Seite-"+(nt.pg+1)+".png","image/png")}).then(function(){ntInfoMsg("Kopieren nicht erlaubt. Das Bild wurde zum Teilen oder Speichern angeboten.")}) });
+  } else p.then(function(b){return deliver(b,"Notiz-Seite-"+(nt.pg+1)+".png","image/png")}).then(function(){ntInfoMsg("Dein Browser kann keine Bilder kopieren. Das Bild wurde zum Teilen oder Speichern angeboten.")});
+});
+$("ntCopyPrompt").addEventListener("click",function(){
+  var t=PROT_PROMPT.replace("<hier die OneNote-Notizen einfügen>","(Handschriftliche Notiz als Bild angehängt. Lies die Schrift sorgfältig. Unleserliches nicht raten, sondern das Feld leer lassen.)");
+  function ok(){ntInfoMsg("Copilot-Anweisung kopiert. Erst die Anweisung einfügen und senden, dann das Notizbild anhängen, oder beides in eine Nachricht.")}
+  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok,function(){ntInfoMsg("Kopieren nicht erlaubt.")}); else ntInfoMsg("Kopieren nicht möglich.");
+});
+
+/* ---------- Text zur Notiz, Erkennung, ganze Notiz kopieren ---------- */
+$("ntText").addEventListener("input",function(){ if(!nt.n) return; nt.n.text=$("ntText").value; ntBackup(); ntSaveSoon(); });
+var ntSR=null;
+function ntSRClass(){return window.SpeechRecognition||window.webkitSpeechRecognition}
+function ntDictStop(){ if(ntSR){ try{ntSR.stop()}catch(e){} ntSR=null } $("ntDict").textContent="Diktieren"; $("ntDict").classList.remove("on") }
+$("ntDict").addEventListener("click",function(){
+  if(ntSR){ ntDictStop(); ntInfoMsg("Diktat beendet."); return }
+  var SR=ntSRClass(); if(!SR) return;
+  var r=new SR(); r.lang="de-DE"; r.continuous=true; r.interimResults=false; ntSR=r;
+  r.onresult=function(ev){
+    var add=""; for(var i=ev.resultIndex;i<ev.results.length;i++){ if(ev.results[i].isFinal) add+=ev.results[i][0].transcript+" " }
+    if(!add||!nt.n) return; var ta=$("ntText"), v=ta.value;
+    ta.value=v+(v&&!/\s$/.test(v)?" ":"")+add.trim(); nt.n.text=ta.value; ntSaveSoon();
+  };
+  r.onerror=function(e){ ntDictStop(); ntInfoMsg("Diktat nicht möglich ("+(e&&e.error||"Fehler")+"). Erlaube den Mikrofonzugriff oder nutze das Mikrofon der Tastatur.") };
+  r.onend=function(){ if(ntSR===r){ ntDictStop() } };
+  try{ r.start(); $("ntDict").textContent="Diktat stoppen"; $("ntDict").classList.add("on"); ntInfoMsg("Sprich jetzt. Der Text erscheint im Feld. Die Erkennung läuft über den Dienst deines Browsers (bei Safari über Apple), nicht über Teams."); }catch(e){ ntDictStop(); ntInfoMsg("Diktat konnte nicht starten.") }
+});
+function ntRecInit(){
+  ntDictStop(); $("ntDict").hidden=!ntSRClass();
+  var ok=typeof navigator.createHandwritingRecognizer==="function"&&typeof HandwritingStroke!=="undefined";
+  $("ntRec").hidden=!ok;
+  $("ntRecHelp").textContent=ok?"„Handschrift erkennen“ nutzt die Erkennung deines Browsers (Versuchsfunktion, Ergebnis bitte prüfen).":"Automatische Erkennung gibt es im Browser nur auf manchen Geräten (Chrome auf Android und ChromeOS). Auf dem iPad schreibst du mit dem Pencil direkt ins Textfeld (Scribble). Oder kopiere die Notiz als Bild: Copilot kann Handschrift lesen.";
+}
+$("ntRec").addEventListener("click",function(){
+  if(!nt.n) return; var n=nt.n; ntInfoMsg("Erkenne Handschrift …");
+  var out=[];
+  navigator.createHandwritingRecognizer({languages:["de"]}).then(function(rec){
+    var chain=Promise.resolve();
+    n.pages.forEach(function(pg){
+      chain=chain.then(function(){
+        var strokes=pg.strokes.filter(function(s){return s.t!=="hl"&&s.pts.length>1}); if(!strokes.length) return;
+        var d=rec.startDrawing({recognitionType:"text",inputType:"pen",alternatives:1});
+        strokes.forEach(function(s){var hs=new HandwritingStroke(); s.pts.forEach(function(p,k){hs.addPoint({x:p[0]*1000,y:p[1]*1000,t:k*8})}); d.addStroke(hs)});
+        return d.getPrediction().then(function(pr){ if(pr&&pr[0]&&pr[0].text) out.push(pr[0].text); d.clear&&d.clear(); });
+      });
+    });
+    return chain.then(function(){ try{rec.finish()}catch(e){} });
+  }).then(function(){
+    if(!out.length){ntInfoMsg("Es wurde kein Text erkannt.");return}
+    var t=out.join("\n"); $("ntText").value=($("ntText").value?$("ntText").value+"\n":"")+t; n.text=$("ntText").value; ntSaveSoon();
+    ntInfoMsg("Text erkannt und eingefügt. Bitte prüfen.");
+  },function(e){ntInfoMsg("Erkennung nicht möglich: "+(e&&e.message||e))});
+});
+function ntStitchPng(){
+  var n=nt.n, cnt=n.pages.length, W=1240, maxH=12000;
+  if(W*PH*cnt>maxH) W=Math.floor(maxH/(PH*cnt));
+  var h1=Math.round(W*PH), c=document.createElement("canvas"); c.width=W; c.height=h1*cnt+(cnt-1)*8;
+  var x=c.getContext("2d"); x.fillStyle="#8a948f"; x.fillRect(0,0,c.width,c.height);
+  var chain=Promise.resolve();
+  n.pages.forEach(function(_,i){ chain=chain.then(function(){return noteBlob(n,i)}).then(blobToImage).then(function(img){ x.drawImage(img,0,i*(h1+8),W,h1) }); });
+  return chain.then(function(){return new Promise(function(res){c.toBlob(res,"image/png")})});
+}
+$("ntCopyAll").addEventListener("click",function(){
+  if(!nt.n) return;
+  var p=ntStitchPng(), name="Notiz-"+safeName(nt.n.title||"Notiz")+".png", cnt=nt.n.pages.length;
+  function fb(msg){ p.then(function(b){return deliver(b,name,"image/png")}).then(function(){ntInfoMsg(msg)}) }
+  if(navigator.clipboard&&window.ClipboardItem){
+    navigator.clipboard.write([new ClipboardItem({"image/png":p})]).then(function(){ntInfoMsg("Ganze Notiz ("+cnt+" Seite"+(cnt>1?"n":"")+") als ein Bild kopiert. In Copilot einfügen.")},function(){fb("Kopieren nicht erlaubt. Das Bild wurde zum Teilen oder Speichern angeboten.")});
+  } else fb("Dein Browser kann keine Bilder kopieren. Das Bild wurde zum Teilen oder Speichern angeboten.");
+});
+$("ntCopyTxt").addEventListener("click",function(){
+  if(!nt.n) return; var tx=($("ntText").value||"").trim();
+  if(!tx){ntInfoMsg("Noch kein Text vorhanden. Schreibe im Textfeld (Scribble), nutze „Handschrift erkennen“ oder kopiere die Notiz als Bild.");return}
+  var t=PROT_PROMPT.replace("<hier die OneNote-Notizen einfügen>",tx);
+  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function(){ntInfoMsg("Anweisung und Text kopiert. In Copilot einfügen und senden.")},function(){ntInfoMsg("Kopieren nicht erlaubt.")}); else ntInfoMsg("Kopieren nicht möglich.");
+});
+
+/* ---------- Nichts verlieren beim Wechseln ---------- */
+function ntFlush(){
+  var n=nt.n; if(!n) return;
+  n.title=$("ntTitle").value.trim()||n.title; n.text=$("ntText").value; clearTimeout(nt.saveT);
+  if(!noteEmpty(n)||n.ready||Object.keys(n.up).length) saveNote(n);
+}
+$("ntTitle").addEventListener("input",function(){ if(nt.n){ nt.n.title=$("ntTitle").value; ntBackup(); ntSaveSoon() } });
+document.addEventListener("visibilitychange",function(){ if(document.hidden) ntFlush() });
+window.addEventListener("pagehide",ntFlush);
+
+function ntBackup(){ if(nt.n) store.set("bf_noteBackup",{id:nt.n.id,title:$("ntTitle").value,text:$("ntText").value}) }   // sofort und synchron: ueberlebt auch ein Beenden der App
+function ntRestoreBackup(n){
+  var b=store.get("bf_noteBackup",null); if(!b||b.id!==n.id) return;
+  if((b.text||"")!==(n.text||"")||(b.title||"")!==(n.title||"")){ n.text=b.text||""; n.title=b.title||n.title; n.edited=true; n.ready=false; saveNote(n) }
+}

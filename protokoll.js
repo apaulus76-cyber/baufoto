@@ -151,10 +151,19 @@ function protRenderPhotos(){
     return '<button type="button" class="rt'+(i>=0?" sel":"")+'" data-id="'+p.id+'" aria-pressed="'+(i>=0)+'"><img alt="" src="'+(p.thumbAnn||p.thumb)+'"><span class="nb">'+(i>=0?"Abb. "+(i+1)+" · ":"")+esc(p.loc)+'</span></button>';
   }).join(""):'<div class="help">In diesem Projekt sind keine Fotos auf dem Gerät.</div>';
 }
+function protDataOut(){
+  var d=Object.assign({},prot.data);
+  if($("protTk").checked) d.aufgaben=tkForProtocol(S.project,prot.data.aufgaben);
+  return d;
+}
+function protTkInfo(){
+  var o=tkOpenList(S.project); $("protTkN").textContent=String(o.length);
+  $("protTkList").textContent=o.length?o.map(function(t){return "• "+t.was+" ("+(t.wer||"niemand")+(t.bis?", bis "+tkDate(t.bis):"")+")"}).join("\n"):"Keine offenen Aufgaben in der Liste.";
+}
 function protRenderInfo(){
   var el=$("protInfo");
   if(!prot.data){el.textContent="";return}
-  el.textContent="Datei: "+protFileName()+" · "+prot.data.punkte.length+" Punkte, "+prot.data.aufgaben.length+" Aufgaben, "+prot.sel.length+" Fotos";
+  el.textContent="Datei: "+protFileName()+" · "+prot.data.punkte.length+" Punkte, "+protDataOut().aufgaben.length+" Aufgaben, "+prot.sel.length+" Fotos";
 }
 function protNextNumber(){
   var cfg=getCfg();
@@ -193,11 +202,11 @@ function protBuild(){
       });
     });
   })).then(function(imgs){
-    prot.name=protFileName(); prot.blob=buildDocx(prot.data,prot.nr,S.project,imgs); return prot.blob;
+    prot.name=protFileName(); prot.blob=buildDocx(protDataOut(),prot.nr,S.project,imgs); return prot.blob;
   });
 }
 function protDownload(){
-  protBuild().then(function(b){return deliver(b,prot.name,b.type)}).then(function(){protMsg("Word-Datei „"+esc(prot.name)+"“ erstellt. Sie ist noch nicht in Teams abgelegt.","ok")},function(e){protMsg("Fehler beim Erstellen: "+esc(e.message),"bad")});
+  protBuild().then(function(b){return deliver(b,prot.name,b.type)}).then(function(){var c=tkFromProtocol(S.project,prot.data.aufgaben,prot.name);protTkInfo();protMsg("Word-Datei „"+esc(prot.name)+"“ erstellt. Sie ist noch nicht in Teams abgelegt."+(c?" "+c+" Aufgabe(n) in die Aufgabenliste übernommen.":""),"ok")},function(e){protMsg("Fehler beim Erstellen: "+esc(e.message),"bad")});
 }
 function protUpload(){
   var cfg=getCfg(); if(!cfg){protMsg("Der Flow ist nicht eingerichtet (Einstellungen).","bad");return}
@@ -207,7 +216,7 @@ function protUpload(){
     return toB64(b).then(function(d){return sendFile(cfg,{project:projForFlow(S.project),location:"",filename:prot.name,data:d,area:PROT_AREA})});
   }).then(function(r){
     prot.busy=false; $("protUp").disabled=false;
-    if(r==="ok"){ protMsg("Abgelegt: <b>"+esc(S.project)+"/"+PROT_AREA+"/"+esc(prot.name)+"</b>","ok"); store.set("bf_protdraft|"+S.project,""); $("protNr").value=pad((parseInt(prot.nr,10)||0)+1,3); }
+    if(r==="ok"){ var c=tkFromProtocol(S.project,prot.data.aufgaben,prot.name); protTkInfo(); protMsg("Abgelegt: <b>"+esc(S.project)+"/"+PROT_AREA+"/"+esc(prot.name)+"</b>"+(c?"<br>"+c+" Aufgabe(n) in die Aufgabenliste übernommen.":""),"ok"); store.set("bf_protdraft|"+S.project,""); $("protNr").value=pad((parseInt(prot.nr,10)||0)+1,3); }
     else if(r==="dup"){ protMsg("Die Nummer "+esc(prot.nr)+" gibt es im Teams-Ordner schon. Es wurde nichts überschrieben. Tippe „Prüfen“, um die nächste freie Nummer zu holen.","warn") }
     else if(r==="nofolder"){ protMsg("Der Projektordner oder der Unterordner „"+PROT_AREA+"“ fehlt im Team. Es wurde nichts angelegt.","bad") }
     else if(r==="auth"){ protMsg("Der Flow lehnt den Schlüssel ab.","bad") }
@@ -217,19 +226,21 @@ function protUpload(){
 }
 function openProt(){
   $("protProj").textContent=S.project||"(kein Projekt)";
-  $("protJson").value=store.get("bf_protdraft|"+S.project,"")||""; prot.sel=[]; prot.data=null; $("protNr").value="";
-  protMsg(""); protRenderInfo(); protRenderPhotos(); $("protDl").disabled=$("protUp").disabled=true;
+  $("protJson").value=store.get("bf_protdraft|"+S.project,"")||""; try{prot.sel=JSON.parse(store.get("bf_protsel|"+S.project,"[]"))}catch(e){prot.sel=[]} prot.sel=prot.sel.filter(function(id){return S.photos.some(function(p){return p.id===id&&!p.deleted})}); prot.data=null; $("protNr").value="";
+  protTkInfo(); protMsg(""); protRenderInfo(); protRenderPhotos(); $("protDl").disabled=$("protUp").disabled=true;
   $("protModal").hidden=false;
 }
 $("protBtn").addEventListener("click",function(){ if(!S.project){toast("Bitte zuerst ein Projekt wählen.");return} openProt() });
 $("protClose").addEventListener("click",function(){$("protModal").hidden=true});
 $("protCheck").addEventListener("click",protCheck);
+$("protTk").addEventListener("change",function(){prot.blob=null;protRenderInfo()});
 $("protDl").addEventListener("click",protDownload);
 $("protUp").addEventListener("click",protUpload);
 $("protJson").addEventListener("input",function(){prot.blob=null;$("protDl").disabled=$("protUp").disabled=true;store.set("bf_protdraft|"+S.project,$("protJson").value)});
 $("protPhotos").addEventListener("click",function(e){
   var b=e.target.closest(".rt"); if(!b) return; var id=b.getAttribute("data-id"), i=prot.sel.indexOf(id);
   if(i>=0) prot.sel.splice(i,1); else prot.sel.push(id);
+  store.set("bf_protsel|"+S.project,JSON.stringify(prot.sel));
   protRenderPhotos(); protRenderInfo();
 });
 $("protPaste").addEventListener("click",function(){
@@ -238,6 +249,6 @@ $("protPaste").addEventListener("click",function(){
 });
 $("protPrompt").addEventListener("click",function(){
   function ok(){protMsg("Copilot-Anweisung kopiert. In Copilot einfügen, darunter deine Notizen, senden, die Antwort hier einfügen.","ok")}
-  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(PROT_PROMPT).then(ok,function(){$("protJson").value=PROT_PROMPT;protMsg("Kopieren nicht erlaubt: Die Anweisung steht jetzt im Feld. Markieren und kopieren, danach das Feld leeren.","warn")});
-  else {$("protJson").value=PROT_PROMPT;protMsg("Die Anweisung steht im Feld. Markieren und kopieren, danach das Feld leeren.","warn")}
+  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(PROT_PROMPT+tkPromptBlock(S.project)).then(ok,function(){$("protJson").value=PROT_PROMPT+tkPromptBlock(S.project);protMsg("Kopieren nicht erlaubt: Die Anweisung steht jetzt im Feld. Markieren und kopieren, danach das Feld leeren.","warn")});
+  else {$("protJson").value=PROT_PROMPT+tkPromptBlock(S.project);protMsg("Die Anweisung steht im Feld. Markieren und kopieren, danach das Feld leeren.","warn")}
 });
