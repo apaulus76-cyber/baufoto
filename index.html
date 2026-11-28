@@ -28,6 +28,7 @@
       <button id="notesBtn" type="button" aria-label="Besprechungsnotizen">Notizen</button>
       <button id="protBtn" type="button" aria-label="Baustellenprotokoll">Protokoll</button>
       <button id="plansBtn" type="button" aria-label="Pläne und Pins">Pläne</button>
+      <button id="floorBtn" type="button" aria-label="Grundriss zeichnen">Grundriss</button>
       <button id="tasksBtn" type="button" aria-label="Aufgabenliste">Aufgaben</button>
       <button id="searchBtn" type="button" aria-label="Suche">Suche</button>
       <button id="settingsBtn" type="button" aria-label="Einstellungen">Einstellungen</button>
@@ -397,6 +398,40 @@
   </div>
 </div>
 
+<!-- Grundriss -->
+<div class="editor" id="floors" hidden>
+  <div class="edtop">
+    <button id="flClose" type="button">Schließen</button>
+    <strong id="flTitle" style="flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></strong>
+    <button id="flNew" type="button" class="primary">+ Grundriss</button>
+  </div>
+  <div class="nlist" id="flList"></div>
+</div>
+<div class="editor" id="floorView" hidden>
+  <div class="edtop">
+    <button id="fvBack" type="button">Zurück</button>
+    <input type="text" id="fvName" maxlength="60" aria-label="Name des Grundrisses" autocomplete="off" style="flex:1;min-height:42px">
+    <button id="fvExp" type="button">Export</button>
+  </div>
+  <div class="edtools">
+    <button id="fvSel" class="tool" type="button" aria-pressed="true">Bearbeiten</button>
+    <button id="fvDrawB" class="tool" type="button" aria-pressed="false">Wand zeichnen</button>
+    <button id="fvUndoB" type="button" disabled>Rückgängig</button>
+    <button id="fvMinus" type="button" aria-label="Verkleinern">−</button><span class="zoomlbl" id="fvZoom" style="min-width:90px"></span><button id="fvPlus" type="button" aria-label="Vergrößern">+</button>
+    <button id="fvFitB" type="button">Einpassen</button>
+    <button id="fvObjB" class="tool" type="button" aria-pressed="false">Objekt</button>
+    <button id="fvBgB" type="button">Unterlage</button>
+    <button id="fvCalB" class="tool" type="button" aria-pressed="false">Maßstab setzen</button>
+    <button id="fvMeasB" class="tool" type="button" aria-pressed="false">Messen</button>
+    <button id="fvCheckB" type="button">Kontrolle</button>
+    <button id="fvLeg" class="tool" type="button" aria-pressed="true">Legende</button>
+    <button id="fvDelB" type="button" class="danger">Löschen</button>
+    <input type="file" id="fvBgFile" accept="image/*,application/pdf,.pdf">
+  </div>
+  <div class="pvstage" id="fvStage"><canvas id="fvCan"></canvas></div>
+  <div class="edbot" id="fvPanel"></div>
+</div>
+
 <!-- Pläne -->
 <div class="editor" id="plans" hidden>
   <div class="edtop">
@@ -541,6 +576,7 @@
 <script src="notes.js"></script>
 <script src="remote.js"></script>
 <script src="plans.js"></script>
+<script src="grund.js"></script>
 <script src="tasks.js"></script>
 <script src="search.js"></script>
 <script src="vorlage.js"></script>

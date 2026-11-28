@@ -222,3 +222,34 @@ button.on{background:var(--bad);color:#fff;border-color:var(--bad)}
 .txbar{position:absolute;left:0;top:100%;display:flex;gap:6px;align-items:center;margin-top:4px;background:var(--bg);padding:4px 6px;border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.3);white-space:nowrap}
 .txbar select,.txbar button{min-height:34px;font-size:14px}
 .txmove{display:inline-flex;align-items:center;justify-content:center;width:36px;height:34px;font-size:20px;cursor:grab;touch-action:none;background:#e9efec;border-radius:6px}
+
+/* Grundriss */
+#fvCan{position:absolute;left:0;top:0;touch-action:none;background:#fff;cursor:crosshair}
+#fvBgFile{display:none}
+.fvtab{border-collapse:collapse;width:100%;font-size:13px}.fvtab td,.fvtab th{padding:3px 8px;border-bottom:1px solid var(--line);text-align:left}
+.btnlbl.dis{opacity:.5;pointer-events:none}
+#fvPanel .row{flex-wrap:wrap}
+
+/* Querformat (Tablet): Werkzeuge links (schmal), Zeichenfläche maximal, Kopf und Fuß zierlich */
+@media (orientation:landscape) and (min-width:700px) and (max-height:900px){
+  .editor:has(.edstage),.editor:has(.pvstage){display:grid;grid-template-columns:calc(124px + env(safe-area-inset-left)) minmax(0,1fr);grid-template-rows:auto auto auto 1fr auto}
+  .editor:has(.edstage)>.edtop,.editor:has(.pvstage)>.edtop{grid-column:1/-1;grid-row:1;padding:calc(3px + env(safe-area-inset-top)) 10px 3px;gap:6px}
+  .editor:has(.edstage)>.edtop button,.editor:has(.pvstage)>.edtop button,.editor:has(.edstage)>.edtop input,.editor:has(.pvstage)>.edtop input{min-height:32px;font-size:14px;padding-top:0;padding-bottom:0}
+  .editor:has(.edstage)>.edtools,.editor:has(.pvstage)>.edtools{grid-column:1;flex-wrap:wrap;align-content:flex-start;overflow-x:hidden;overflow-y:auto;border-bottom:0;border-right:1px solid var(--line);padding:4px 4px 4px calc(4px + env(safe-area-inset-left));gap:3px}
+  .editor:has(.edstage)>.edtools:only-of-type,.editor:has(.pvstage)>.edtools:only-of-type{grid-row:2/5}
+  .editor:has(.edstage)>.edtools>button:not(.step),.editor:has(.pvstage)>.edtools>button:not(.step){flex:1 1 52px;min-height:30px;font-size:12.5px;padding:0 4px;border-radius:8px}
+  .editor:has(.edstage)>.edtools select,.editor:has(.pvstage)>.edtools select{min-height:30px;font-size:12.5px;flex:1 1 52px;width:auto;padding:0 4px}
+  .editor:has(.edstage)>.edtools .cols{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
+  .editor:has(.edstage)>.edtools .cols button,.editor:has(.edstage)>.edtools .cols .col{width:24px;height:24px;min-height:24px;min-width:24px}
+  .editor:has(.edstage)>.edtools .zoomlbl,.editor:has(.pvstage)>.edtools .zoomlbl{flex:1 1 100%;text-align:center;min-width:0;font-size:11px}
+  .editor>.edstage,.editor>.pvstage{grid-column:2;grid-row:2/5;min-height:0}
+  .editor:has(.edstage)>.edbot,.editor:has(.pvstage)>.edbot{grid-column:2;grid-row:5;flex-direction:row;flex-wrap:wrap;align-items:center;gap:3px 10px;padding:3px 10px calc(3px + env(safe-area-inset-bottom));font-size:12.5px}
+  .editor>.edbot button,.editor>.edbot select{min-height:30px;font-size:12.5px;padding-top:0;padding-bottom:0}
+  .editor>.edbot input[type=text]{min-height:32px;font-size:15px}
+  .editor>.edbot .step{min-width:34px;font-size:18px}
+  .editor>.edbot label,.editor>.edbot .edhelp,.editor>.edbot .help,.editor>.edbot .edinfo{font-size:12.5px;margin:0}
+  .editor>.edbot>.row{flex:0 1 auto;gap:5px}
+  .editor>.edbot>.edhelp,.editor>.edbot>.help,.editor>.edbot>.edinfo{flex:1 1 100%}
+  .editor>.edbot>.ntcop{flex:1 1 100%;padding:0}
+  .editor>.edbot>.ntcop summary{padding:4px 8px;min-height:0}
+}

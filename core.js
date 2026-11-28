@@ -57,13 +57,14 @@ function openDB(){
   if(dbp) return dbp;
   dbp = new Promise(function(res,rej){
     if(!window.indexedDB){rej(new Error("no idb"));return}
-    var r=indexedDB.open("baufoto",4);
+    var r=indexedDB.open("baufoto",5);
     r.onupgradeneeded=function(){
       var d=r.result;
       if(!d.objectStoreNames.contains("photos")) d.createObjectStore("photos",{keyPath:"id"});
       if(!d.objectStoreNames.contains("notes")) d.createObjectStore("notes",{keyPath:"id"});
       if(!d.objectStoreNames.contains("remote")) d.createObjectStore("remote",{keyPath:"id"});
       if(!d.objectStoreNames.contains("plans")) d.createObjectStore("plans",{keyPath:"id"});
+      if(!d.objectStoreNames.contains("floors")) d.createObjectStore("floors",{keyPath:"id"});
     };
     r.onblocked=function(){toast("Bitte die App in anderen Fenstern oder Tabs schließen und neu öffnen.")};
     r.onsuccess=function(){ r.result.onversionchange=function(){r.result.close()}; res(r.result)};

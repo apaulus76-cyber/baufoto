@@ -41,6 +41,8 @@ window.addEventListener("offline",renderStatus);
 document.addEventListener("visibilitychange",function(){pump()});   // auch beim Wegwechseln: gesammelte Änderungen sofort senden
 document.addEventListener("keydown",function(e){
   if(e.key!=="Escape") return;
+  if(!$("floorView").hidden){ if(fv.chain||fv.mode!=="sel"){fvMode("sel")}else{$("fvBack").click()} return }
+  if(!$("floors").hidden){$("flClose").click();return}
   if(!$("tplModal").hidden){$("tplModal").hidden=true;return}
   if(!$("search").hidden){$("srClose").click();return}
   if(!$("pinModal").hidden){$("pnClose").click();return}
