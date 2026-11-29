@@ -418,6 +418,7 @@ function fvPaintPlan(x,view,W,H,o){
   f.walls.forEach(function(w){
     var a=P(fvN(w.a)),c=P(fvN(w.b)),L=Math.hypot(c.x-a.x,c.y-a.y),t=fvFmt(fvLen(w))+(fvIsSlope(w)?" · H "+fvNum((w.h||2000)/1000,2)+" m":"")+(w.vs?" · WV":"")+(w.alock&&o.angles?" ∠":""),tw=x.measureText(t).width+(w.lock?fs*1.1:0)+fs*0.9;
     if(L<tw+6) return;
+    if(o.hideLock&&w.lock) return; /* Export: grünes Schloss-Maß weglassen, es überdeckt Wandtext und Symbole */
     if(fvIsRun(w)&&o.sel!==w.id) return;
     if((w.hd||!fvDC(f).wl)&&o.sel!==w.id) return;
     var ang=Math.atan2(c.y-a.y,c.x-a.x); if(ang>Math.PI/2||ang<-Math.PI/2) ang+=Math.PI;
@@ -1360,7 +1361,7 @@ function fvRenderExport(){
   x.fillStyle="#fff"; x.fillRect(0,0,cv.width,cv.height);
   x.save(); x.beginPath(); x.rect(0,0,W,H0); x.clip();
   var saved=fv.f.bg&&!fv.f.bg.cal; // nicht gesetzter Maßstab: Unterlage nicht in den Plan nehmen
-  fvPaintPlan(x,{s:s,tx:m-minx*s,ty:m-miny*s},W,H0,{grid:false,nodes:true,fs:fs,lw:Math.max(3,Math.round(fs/4)),bgAlpha:saved?0:0.55,angles:fv.showAng,symStyle:fv.f.symStyle});
+  fvPaintPlan(x,{s:s,tx:m-minx*s,ty:m-miny*s},W,H0,{grid:false,nodes:true,fs:fs,lw:Math.max(3,Math.round(fs/4)),bgAlpha:saved?0:0.55,angles:fv.showAng,symStyle:fv.f.symStyle,hideLock:true});
   x.restore();
   x.strokeStyle="#9db4d6"; x.lineWidth=2; x.strokeRect(1,1,W-2,H0-2);
   // Titelzeile
