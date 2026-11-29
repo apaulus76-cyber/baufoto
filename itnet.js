@@ -7,7 +7,8 @@
    - trägt Messwerte in die IT-Felder ein (leere Felder; abweichende Werte werden als Hinweis angeboten),
    - zeigt Ampel je Prüfpunkt, WLAN-Raumvergleich und legt offene Punkte als Aufgaben an.
    Das Werkzeug liegt NICHT in der öffentlichen App, sondern nur auf deinem Gerät (Speicher dieser App). */
-var itn={msg:"",pend:null,tmsg:""};
+var itn={msg:"",pend:null,tmsg:"",dir:""};
+try{ itnHGet().then(function(h){ if(h) itn.dir=h.name }) }catch(e){}
 var ITN_BOGEN={C1:"C1 Basis-Netzwerk",M1:"M1 LAN am Aufstellort",M2:"M2 WLAN",M3:"M3 Cloud-Scanner / Internet",M4:"M4 TRIOS",M5:"M5 Dentsply-Fertigung / mDNS",M6:"M6 CEREC SW / inLab CAM (PC)",M7:"M7 CEREC MC statische IP",M8:"M8 Workstation / PC",M9:"M9 Datenablage"};
 var ITN_ST={OK:"O",PRUEFEN:"P",FEHLER:"F",NICHT_GEMESSEN:"N",INFO:"I"};
 function itnH(s){ var h=5381,i; for(i=0;i<s.length;i++) h=((h<<5)+h+s.charCodeAt(i))>>>0; return h.toString(36) }
@@ -184,6 +185,33 @@ function itnMakeStick(mode){
     return window.showDirectoryPicker({mode:"readwrite"}).then(function(dir){ itn.tmsg="Schreibe auf „"+dir.name+"“ ..."; itnPaint(); return itnWriteDir(dir,files).then(function(n){ itn.tmsg=n+" Dateien auf „"+dir.name+"“ geschrieben (Ordner „tool“, Start-Datei, Ergebnisse). Stick am Kunden-PC einstecken und Start-Netzwerkcheck.cmd doppelklicken."; itnPaint() }) },function(e){ if(e&&e.name==="AbortError") return; itn.tmsg="Schreiben nicht möglich: "+((e&&e.message)||"Zugriff verweigert"); itnPaint() });
   }).catch(function(e){ itn.tmsg=e.message; itnPaint() });
 }
+/* ---------- Team-Ordner (OneDrive, offline) ---------- */
+/* Der Ordner „6 Netzwerkcheck-Tool“ des Teams liegt über OneDrive auf dem Laptop. Er wird einmal gewählt (Chrome/Edge), der Zugriff bleibt gemerkt.
+   Werkzeug dorthin schreiben und Ergebnisse von dort einlesen funktioniert offline; OneDrive gleicht später mit dem Team ab. */
+function itnDb(){ return new Promise(function(res,rej){ var q=indexedDB.open("baulog-handles",1); q.onupgradeneeded=function(){ q.result.createObjectStore("h") }; q.onsuccess=function(){ res(q.result) }; q.onerror=function(){ rej(q.error) } }) }
+function itnHGet(){ return itnDb().then(function(d){ return new Promise(function(res){ var r=d.transaction("h").objectStore("h").get("ncdir"); r.onsuccess=function(){ res(r.result||null) }; r.onerror=function(){ res(null) } }) }).catch(function(){ return null }) }
+function itnHPut(h){ return itnDb().then(function(d){ return new Promise(function(res,rej){ var t=d.transaction("h","readwrite"); if(h) t.objectStore("h").put(h,"ncdir"); else t.objectStore("h").delete("ncdir"); t.oncomplete=function(){ res() }; t.onerror=function(){ rej(t.error) } }) }) }
+function itnPerm(h,w){ var o={mode:w?"readwrite":"read"}; return h.queryPermission(o).then(function(p){ return p==="granted"?p:h.requestPermission(o) }).then(function(p){ return p==="granted" }) }
+function itnScan(dir,depth,out){
+  var it=dir.values?dir.values():null; if(!it) return Promise.resolve(out);
+  function step(){ return it.next().then(function(r){ if(r.done) return out; var e=r.value;
+    if(e.kind==="file"){ if(/\.json$/i.test(e.name)) return e.getFile().then(function(f){ if(/daten\.json$/i.test(f.name)||f.size<2000000) out.push(f) }).then(step); return step() }
+    if(depth>0&&!/^(tool|Werkzeug)$/i.test(e.name)) return itnScan(e,depth-1,out).then(step); return step() }) }
+  return step();
+}
+function itnTeamConnect(){
+  if(!window.showDirectoryPicker){ itn.tmsg="Ordner verbinden geht nur in Chrome oder Edge am PC/Laptop. Auf dem iPad nimm „Ergebnisse einlesen“ mit Dateiauswahl."; itnPaint(); return }
+  window.showDirectoryPicker({mode:"readwrite"}).then(function(h){ return itnHPut(h).then(function(){ itn.tmsg="Ordner „"+h.name+"“ verbunden. Er wird gemerkt."; itn.dir=h.name; pjRender() }) },function(e){ if(e&&e.name!=="AbortError"){ itn.tmsg="Nicht möglich: "+e.message; itnPaint() } });
+}
+function itnTeamForget(){ itnHPut(null).then(function(){ itn.dir=""; itn.tmsg="Ordner-Verbindung entfernt (Dateien bleiben unberührt)."; pjRender() }) }
+function itnTeamTool(){
+  itnHGet().then(function(h){ if(!h){ itn.tmsg="Erst den Team-Ordner verbinden."; itnPaint(); return } return itnPerm(h,true).then(function(ok){ if(!ok){ itn.tmsg="Zugriff nicht erlaubt."; itnPaint(); return }
+    return itnToolFiles().then(function(files){ if(!files){ itn.tmsg="Noch kein Werkzeug eingelesen."; itnPaint(); return } return itnWriteDir(h,files).then(function(n){ itn.tmsg=n+" Dateien in „"+h.name+"“ geschrieben. OneDrive gleicht sie mit dem Team ab. Zum Messen den Ordner „"+h.name+"“ auf einen Stick kopieren oder das Team-Laufwerk am Messrechner öffnen."; itnPaint() }) }) }) }).catch(function(e){ itn.tmsg=e.message; itnPaint() });
+}
+function itnTeamRead(){
+  itnHGet().then(function(h){ if(!h){ itn.msg="Erst den Team-Ordner verbinden."; itnPaint(); return } return itnPerm(h,false).then(function(ok){ if(!ok){ itn.msg="Zugriff nicht erlaubt."; itnPaint(); return }
+    itn.msg="Lese „"+h.name+"“ ..."; itnPaint(); return itnScan(h,4,[]).then(function(fs){ return itnImportFiles(fs) }) }) }).catch(function(e){ itn.msg=e.message; itnPaint() });
+}
 /* ---------- Auswertung ---------- */
 function itnLatest(){
   var m={}; itnRuns().forEach(function(r){ var k=r.m+"|"+r.w; if(!m[k]||r.t>m[k].t) m[k]=r }); return Object.keys(m).map(function(k){return m[k]});
@@ -228,6 +256,7 @@ function itnHtml(pr){
   h+='<div class="rmc"><b>So läuft es ab</b><ol style="margin:6px 0 0 18px"><li>Hier unten das Werkzeug einmal einlesen und einen <b>USB-Stick erstellen</b> (am Laptop).</li><li>Stick am <b>Kunden-PC oder Techniker-Laptop (Windows)</b> einstecken, <b>Start-Netzwerkcheck.cmd</b> doppelklicken. Beim Check die Kd.-Nr. unten eingeben (ein Messort je Raum). Der Check läuft nie am iPad oder Handy.</li><li>Stick am Laptop einstecken, hier <b>Ergebnisse einlesen</b>: den ganzen Ordner „Ergebnisse“ wählen (oder einzelne daten.json). Das geht auch am iPad, wenn die Dateien dort liegen.</li><li>BauLog trägt die Werte in die IT-Felder ein, zeigt die Ampel und den WLAN-Raumvergleich und legt offene Punkte als Aufgaben an.</li><li>Dateien vom Stick löschen (Netzwerkdaten des Kunden).</li></ol></div>';
   h+='<div class="rmc"><div class="itgrid"><div class="field"><label>Kd.-Nr. für den Check</label><input type="text" data-itf="it.kd" value="'+esc(itV("it.kd"))+'" maxlength="30" placeholder="z. B. 94353" autocomplete="off"></div></div><div class="help">Diese Nummer gibst du im Check ein. BauLog erkennt damit beim Einlesen, ob eine Messung zu diesem Projekt gehört.</div></div>';
   var t=itnTool();
+  h+='<div class="rmc"><b>Team-Ordner (OneDrive, funktioniert offline)</b><div class="help" style="margin:4px 0 8px">'+(itn.dir?'Verbunden mit <b>'+esc(itn.dir)+'</b>. Lege im Team einen Kanal „6 Netzwerkcheck-Tool“ an und wähle seinen Ordner im OneDrive deines Laptops. Das Werkzeug und alle Messergebnisse liegen dann dort, auch ohne Internet, und OneDrive gleicht später mit dem Team ab.':'Lege im Team einen Kanal „6 Netzwerkcheck-Tool“ an und wähle einmal seinen Ordner im OneDrive deines Laptops (nur Chrome/Edge am PC). Danach schreibt BauLog das Werkzeug dorthin und liest die Ergebnisse von dort, auch ohne Internet.')+'</div><div class="acts"><button type="button" class="primary" data-itn="tConn">'+(itn.dir?'Anderen Ordner wählen':'Team-Ordner verbinden')+'</button><button type="button" data-itn="tTool"'+(itn.dir&&t?'':' disabled')+'>Werkzeug in Team-Ordner schreiben</button><button type="button" data-itn="tRead"'+(itn.dir?'':' disabled')+'>Ergebnisse aus Team-Ordner einlesen</button>'+(itn.dir?'<button type="button" class="small" data-itn="tOff">Verbindung lösen</button>':'')+'</div></div>';
   h+='<div class="rmc"><b>1 · Werkzeug und USB-Stick</b><div class="help" style="margin:4px 0 8px">'+(t?'Eingelesen: Version <b>'+esc(t.ver||"?")+'</b>, '+t.files.length+' Dateien, '+esc(itnDe(t.ts))+'. Das Werkzeug liegt nur auf diesem Gerät und nicht in der öffentlichen App.':'Noch kein Werkzeug auf diesem Gerät. Lies es einmal ein: die ZIP-Datei des Netzwerkchecks (z. B. „HS-Netzwerkcheck.zip“) oder den entpackten Ordner. Danach kannst du beliebig viele Sticks erzeugen, auch wenn dein Stick kaputt geht.')+'</div>';
   h+='<div class="row" style="gap:8px;flex-wrap:wrap"><label class="btn" style="min-height:44px;display:inline-flex;align-items:center;padding:0 14px;cursor:pointer">ZIP / Dateien wählen<input type="file" id="itnToolZip" accept=".zip,.ps1,.json,.cmd,.txt" multiple hidden></label><label class="btn" style="min-height:44px;display:inline-flex;align-items:center;padding:0 14px;cursor:pointer">Ordner wählen<input type="file" id="itnToolDir" webkitdirectory hidden></label></div>';
   h+='<div class="acts"><button type="button" class="primary" data-itn="stick"'+(t?'':' disabled')+'>Auf USB-Stick schreiben</button><button type="button" data-itn="zip"'+(t?'':' disabled')+'>Als ZIP herunterladen</button></div><div class="help" id="itnTMsg">'+esc(itn.tmsg)+'</div></div>';
@@ -251,6 +280,7 @@ $("pjBody").addEventListener("change",function(e){
 });
 $("pjBody").addEventListener("click",function(e){
   var t=e.target.closest("[data-itn]"); if(!t||pj.tab!=="it") return; var a=t.getAttribute("data-itn"), pr=S.project; if(!pr||!itOn(pr)) return;
+  if(a==="tConn"){ itnTeamConnect(); return } if(a==="tTool"){ itnTeamTool(); return } if(a==="tRead"){ itnTeamRead(); return } if(a==="tOff"){ itnTeamForget(); return }
   if(a==="stick"){ itnMakeStick("dir"); return } if(a==="zip"){ itnMakeStick("zip"); return }
   if(a==="pendOk"){ itnCommit(itn.pend||[],[]); return } if(a==="pendNo"){ itn.pend=null; itn.msg="Verworfen."; pjRender(); return }
   if(a==="del"){ itnRemove(t.closest("[data-id]").getAttribute("data-id")); pjRender(); return }

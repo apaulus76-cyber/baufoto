@@ -98,7 +98,7 @@ function plRender(){
   $("plList").innerHTML=list.length?list.map(function(p){
     var pins=pinsOf(p), ph=0; pins.forEach(function(x){ph+=plCountPhotos(p,x)});
     var up=p.up.img&&(p.ver||0)<=(p.upVer||0), b=p.fail?'<span class="badge f">Fehler</span>':up?'<span class="badge u">im Team</span>':'<span class="badge w">wartet</span>';
-    return '<button type="button" class="nitem" data-id="'+p.id+'"><img alt="" src="'+p.thumb+'" style="width:64px;height:64px;object-fit:cover;border-radius:8px;flex:none"><span style="flex:1;min-width:0"><div class="t">'+esc(p.name)+'</div><div class="s">'+pins.length+' Pin'+(pins.length===1?"":"s")+' · '+ph+' Foto'+(ph===1?"":"s")+(p.fail?" · "+esc(p.fail.msg):"")+'</div></span>'+b+'</button>';
+    return '<button type="button" class="nitem" data-id="'+p.id+'"><img alt="" src="'+p.thumb+'" style="width:64px;height:64px;object-fit:cover;border-radius:8px;flex:none"><span style="flex:1;min-width:0"><div class="t">'+esc(p.name)+'</div><div class="s">'+pins.length+' Pin'+(pins.length===1?"":"s")+' · '+ph+' Foto'+(ph===1?"":"s")+(plLateCount(p)?' · <b style="color:#ff8a80">'+plLateCount(p)+' überfällig</b>':'')+(p.fail?" · "+esc(p.fail.msg):"")+'</div></span>'+b+'</button>';
   }).join(""):'<div class="empty">Noch keine Pläne in diesem Projekt. Tippe auf „+ Plan“ und wähle ein Bild oder ein PDF. Mit „Abgleich“ holst du die Pläne, die schon im Team liegen.</div>';
 }
 function plOpen(){
@@ -146,11 +146,21 @@ function plModeUi(){
   $("pvHelp").textContent=pv.mode==="add"?"Tippe auf die Stelle im Plan, an der der Pin sitzen soll."
     :pv.mode==="move"?"Tippe auf die neue Stelle für den Pin „"+(pv.moving?pv.moving.label:"")+"“.":"Pin setzen: lange auf den Plan tippen oder „+ Pin setzen“. Pin antippen: Fotos ansehen und aufnehmen. Zwei Finger zoomen, ein Finger verschiebt.";
 }
+var PL_DIRS=[["","keine"],["N","oben (Nord)"],["NO","oben rechts"],["O","rechts"],["SO","unten rechts"],["S","unten"],["SW","unten links"],["W","links"],["NW","oben links"]], PL_AMPT={R:"Frist überschritten",Y:"Frist in 7 Tagen",G:"erledigt"};
+function plDirDeg(d){ var i=["N","NO","O","SO","S","SW","W","NW"].indexOf(d); return i<0?null:i*45 }
+function plDueDe(s){ var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||""); return m?m[3]+"."+m[2]+".":"" }
+function plPinAmp(x){
+  if(x.st==="erledigt") return "G"; if(!x.due) return "";
+  var t=new Date(); t.setHours(0,0,0,0); var d=new Date(x.due+"T00:00:00"); if(isNaN(d)) return "";
+  var days=Math.round((d-t)/864e5); return days<0?"R":(days<=7?"Y":"");
+}
+function plLateCount(p){ return pinsOf(p).filter(function(x){ return plPinAmp(x)==="R" }).length }
 function plRenderPins(){
   var p=pv.plan; if(!p) return;
   $("pvPins").innerHTML=pinsOf(p).map(function(x){
     var n=plCountPhotos(p,x);
-    return '<button type="button" class="pin'+(pv.moving&&pv.moving.id===x.id?" mv":"")+'" data-id="'+x.id+'" style="left:'+(x.x*p.w)+'px;top:'+(x.y*p.h)+'px" aria-label="Pin '+esc(x.label)+', '+n+' Fotos"><b>'+n+'</b><span>'+esc(x.label)+'</span></button>';
+    var am=plPinAmp(x), dg=plDirDeg(x.dir);
+    return '<button type="button" class="pin'+(am?" p"+am:"")+(pv.moving&&pv.moving.id===x.id?" mv":"")+'" data-id="'+x.id+'" style="left:'+(x.x*p.w)+'px;top:'+(x.y*p.h)+'px" aria-label="Pin '+esc(x.label)+', '+n+' Fotos'+(am?", "+PL_AMPT[am]:"")+'">'+(dg==null?'':'<i class="pdir" style="transform:rotate('+dg+'deg)"></i>')+'<b>'+n+'</b><span>'+esc(x.label)+(x.due&&x.st!=="erledigt"?' · '+esc(plDueDe(x.due)):'')+'</span></button>';
   }).join("");
 }
 function plToPlan(cx,cy){
@@ -273,6 +283,7 @@ function plPinOpen(id,fresh){
   var ls=allLocs(); if(pin.loc&&ls.indexOf(pin.loc)<0) ls=ls.concat([pin.loc]);
   $("pnLoc").innerHTML=ls.map(function(l){return '<option'+(l===pin.loc?' selected':'')+'>'+esc(l)+'</option>'}).join("");
   $("pnLoc").value=pin.loc||S.loc; $("pnNote").value=""; $("pnMsg").textContent="";
+  $("pnDir").value=pin.dir||""; $("pnDue").value=pin.due||""; $("pnSt").value=pin.st||"offen";
   $("pnDel").textContent="Pin löschen"; $("pnDel").removeAttribute("data-sure");
   $("pnDict").hidden=!dictClass();
   dbAllS("remote").then(function(all){ pv.rcache={}; all.forEach(function(r){ if(r.project===p.project) pv.rcache[r.id]=r; }); plPinRender() }).catch(function(){plPinRender()});
@@ -298,6 +309,9 @@ $("pnName").addEventListener("change",function(){
   var pin=pv.pin; if(!pin) return; var v=$("pnName").value.trim().slice(0,60)||pin.label; $("pnName").value=v;
   if(v!==pin.label){pin.label=v; pin.m=Date.now(); plPinSaved()}
 });
+$("pnDir").addEventListener("change",function(){ var pin=pv.pin; if(!pin) return; pin.dir=$("pnDir").value; pin.m=Date.now(); plPinSaved() });
+$("pnDue").addEventListener("change",function(){ var pin=pv.pin; if(!pin) return; pin.due=$("pnDue").value; pin.m=Date.now(); plPinSaved() });
+$("pnSt").addEventListener("change",function(){ var pin=pv.pin; if(!pin) return; pin.st=$("pnSt").value; pin.m=Date.now(); plPinSaved() });
 $("pnLoc").addEventListener("change",function(){ var pin=pv.pin; if(!pin) return; pin.loc=$("pnLoc").value; pin.m=Date.now(); plPinSaved() });
 function pnTake(files){
   var pin=pv.pin, p=pv.plan; if(!pin||!p) return;
@@ -462,3 +476,9 @@ function plStep(job,cfg,next){
     return r;
   });
 }
+
+/* Nebeneinander (breite Fenster): Plan links, Pin-Details rechts */
+(function(){ var m=$("pinModal"); if(!m||!window.MutationObserver) return;
+  new MutationObserver(function(){ var side=!m.hidden&&window.matchMedia("(min-width:1000px)").matches, pvw=$("planView"); if(pvw.classList.contains("side")===side) return; pvw.classList.toggle("side",side); window.dispatchEvent(new Event("resize")) }).observe(m,{attributes:true,attributeFilter:["hidden"]});
+  window.matchMedia("(min-width:1000px)").addEventListener&&window.matchMedia("(min-width:1000px)").addEventListener("change",function(){ var pvw=$("planView"); if(!m.hidden){ pvw.classList.toggle("side",window.matchMedia("(min-width:1000px)").matches); window.dispatchEvent(new Event("resize")) } });
+})();

@@ -96,9 +96,40 @@ function renderStatus(){
   if(S.updateReady) al+='<div class="alert">Neue Version der App verfügbar. <button class="small" id="reloadBtn" type="button">Jetzt neu laden</button></div>';
   $("alerts").innerHTML=al;
 }
+/* Filter der Fotosammlung (nur Anzeige, ändert keine Daten) */
+var flt={loc:"",t:"",s:"",q:""};
+function fltDays(v){ return v==="1"?1:v==="7"?7:v==="30"?30:0 }
+function fltPass(p){
+  if(flt.loc&&p.loc!==flt.loc) return false;
+  var d=fltDays(flt.t); if(d){ var c=new Date(); c.setHours(0,0,0,0); c.setDate(c.getDate()-(d-1)); if(p.time<c.getTime()) return false }
+  if(flt.s==="w"&&photoState(p)==="u") return false;
+  if(flt.s==="u"&&photoState(p)!=="u") return false;
+  if(flt.s==="n"&&!p.note) return false;
+  if(flt.s==="m"&&!dimCount(p)) return false;
+  if(flt.s==="p"&&!p.pin) return false;
+  if(flt.q){ var h=((p.note||"")+" "+p.loc+" "+(p.pin?p.pin.label+" "+p.pin.planName:"")).toLowerCase(); if(!flt.q.toLowerCase().split(/\s+/).every(function(t){ return h.indexOf(t)>=0 })) return false }
+  return true;
+}
+function fltBar(mine){
+  var e=$("listFilter"); if(!e) return;
+  if(mine.length<2){ e.innerHTML=""; e.removeAttribute("data-sig"); return }
+  var locs=allLocs().filter(function(l){return mine.some(function(p){return p.loc===l})}), sig=locs.join("|")+"#"+flt.loc;
+  if(e.getAttribute("data-sig")===sig) return; e.setAttribute("data-sig",sig);
+  function opt(v,t,cur){ return '<option value="'+esc(v)+'"'+(v===cur?" selected":"")+'>'+esc(t)+'</option>' }
+  e.innerHTML='<div class="row" style="gap:6px;flex-wrap:wrap;margin:0 0 8px"><select id="flLoc" aria-label="Verortung filtern" style="flex:1;min-width:120px">'+opt("","Alle Orte",flt.loc)+locs.map(function(l){return opt(l,l,flt.loc)}).join("")+'</select>'
+   +'<select id="flT" aria-label="Zeitraum" style="flex:1;min-width:110px">'+[["","Alle Zeiten"],["1","Heute"],["7","7 Tage"],["30","30 Tage"]].map(function(a){return opt(a[0],a[1],flt.t)}).join("")+'</select>'
+   +'<select id="flS" aria-label="Art" style="flex:1;min-width:120px">'+[["","Alle Fotos"],["w","Noch nicht im Team"],["u","Im Team"],["n","Mit Notiz"],["m","Mit Maß"],["p","An Plan-Pin"]].map(function(a){return opt(a[0],a[1],flt.s)}).join("")+'</select>'
+   +'<input type="search" id="flQ" placeholder="Suchen …" aria-label="Fotos durchsuchen" value="'+esc(flt.q)+'" autocomplete="off" style="flex:2;min-width:120px"></div><div class="help" id="flInfo" style="margin:0 0 8px"></div>';
+}
+document.addEventListener("input",function(ev){ if(ev.target.id==="flQ"){ flt.q=ev.target.value.trim(); renderList() } });
+document.addEventListener("change",function(ev){ var i=ev.target.id; if(i==="flLoc"){ flt.loc=ev.target.value; $("listFilter").removeAttribute("data-sig"); renderList() } else if(i==="flT"){ flt.t=ev.target.value; renderList() } else if(i==="flS"){ flt.s=ev.target.value; renderList() } });
 function renderList(){
-  var mine=S.photos.filter(function(p){return p.project===S.project});
-  if(!mine.length){$("list").innerHTML='<div class="empty">Noch keine Fotos in diesem Projekt. Wähle eine Verortung und tippe auf „Foto“ oder „Live-Kamera“.</div>';return}
+  var all=S.photos.filter(function(p){return p.project===S.project}), mine=all;
+  fltBar(all);
+  if(all.length>=2){ mine=all.filter(fltPass); var fi=$("flInfo"); if(fi) fi.textContent=(mine.length===all.length?"":mine.length+" von "+all.length+" Fotos angezeigt.") }
+  else if(all.length) { /* kein Filter bei 1 Foto */ }
+  if(!all.length){$("list").innerHTML='<div class="empty">Noch keine Fotos in diesem Projekt. Wähle eine Verortung und tippe auf „Foto“ oder „Live-Kamera“.</div>';return}
+  if(!mine.length){$("list").innerHTML='<div class="empty">Kein Foto passt zu diesem Filter.</div>';return}
   var order=allLocs().filter(function(l){return mine.some(function(p){return p.loc===l})});
   order.sort(function(a,b){return (b===S.loc)-(a===S.loc)});
   $("list").innerHTML=order.map(function(l){

@@ -69,6 +69,7 @@
 
   <h2>Aufnahmen</h2>
   <div class="row" style="margin-bottom:8px"><button class="small" id="remBtn" type="button">Frühere Fotos aus Teams</button></div>
+  <div id="listFilter"></div>
   <div id="list"></div>
   <p class="hint">Fotos werden zuerst auf diesem Gerät gespeichert und automatisch in den Projektordner im Team hochgeladen, sobald eine Verbindung besteht. Gelöschte Fotos verschwinden nur auf diesem Gerät, nicht im Team. Zum Verschieben ein Foto gedrückt halten und auf die neue Stelle ziehen.</p>
 </main>
@@ -169,7 +170,8 @@
       <select id="edUnit" aria-label="Einheit"><option>mm</option><option>cm</option><option>m</option></select>
       <button id="segNext" class="step" type="button" aria-label="Nächstes Maß" disabled>›</button>
     </div>
-    <div class="row opts">
+        <div class="row opts">
+      <button id="edRef" type="button" class="small" title="Trage bei einem Maß den Wert ein: dann rechnen alle weiteren Maße selbst (gleiche Ebene, Foto frontal)">Als Maßstab</button><button id="edRefDel" type="button" class="small" disabled>Maßstab aus</button>
       <label>Farbe
         <select id="edCol" aria-label="Farbe">
           <option value="auto">Auto</option><option value="0">Weiß</option><option value="1">Schwarz</option>
@@ -493,6 +495,7 @@
   <div class="sheet" role="dialog" aria-modal="true" aria-label="Pin">
     <div class="field"><label for="pnName">Name des Pins (z. B. Behandlung 2, Wand Nord)</label><input type="text" id="pnName" maxlength="60" autocomplete="off"></div>
     <div class="field"><label for="pnLoc">Ort der Fotos (Ordner im Team)</label><select id="pnLoc" style="width:100%"></select></div>
+    <div class="row" style="margin-bottom:8px;gap:8px"><div class="field" style="flex:1;margin:0"><label for="pnDir">Blickrichtung</label><select id="pnDir" style="width:100%"><option value="">keine</option><option value="N">oben</option><option value="NO">oben rechts</option><option value="O">rechts</option><option value="SO">unten rechts</option><option value="S">unten</option><option value="SW">unten links</option><option value="W">links</option><option value="NW">oben links</option></select></div><div class="field" style="flex:1;margin:0"><label for="pnDue">Frist</label><input type="date" id="pnDue" style="width:100%"></div><div class="field" style="flex:1;margin:0"><label for="pnSt">Status</label><select id="pnSt" style="width:100%"><option value="offen">offen</option><option value="erledigt">erledigt</option></select></div></div>
     <div class="row" style="margin-bottom:8px"><input type="text" id="pnNote" maxlength="300" placeholder="Kommentar für die nächsten Fotos (optional)" aria-label="Kommentar für die nächsten Fotos" autocomplete="off"><button id="pnDict" type="button" class="small" hidden>Diktieren</button></div>
     <div class="row" style="margin-bottom:10px">
       <label class="btnlbl primary" for="pnCam" style="flex:1">Foto aufnehmen</label>
@@ -575,6 +578,8 @@
       <button id="cfgTest" type="button">Verbindung testen</button>
       <button id="cfgSave" type="button" class="primary">Speichern</button>
     </div>
+    <h2 class="sec">Anzeige</h2>
+    <div class="field"><div class="help">Wenn Leisten oder Werkzeuge fehlen (Fokus-Modus, ausgeblendete Werkzeuge, zu stark vergrößert), stellt dieser Knopf die Standardansicht wieder her. Deine Daten bleiben unverändert.</div><div class="acts"><button id="viewReset" type="button">Ansicht zurücksetzen</button><button id="quitBtn" type="button">Speichern und beenden …</button></div></div>
     <h2 class="sec">Bericht, Sicherung und Löschen</h2>
     <div class="field">
       <label for="expLoc">Projekt „<span id="expProj"></span>“, Umfang</label>
@@ -757,6 +762,9 @@
 <script src="itcheck.js"></script>
 <script src="itform.js"></script>
 <script src="itnet.js"></script>
+<script src="kolsync.js"></script>
+<script src="uebdoc.js"></script>
+<script src="berichte.js"></script>
 <script src="vorlage.js"></script>
 <script src="protokoll.js"></script>
 <script src="main.js"></script>

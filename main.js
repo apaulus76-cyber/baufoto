@@ -123,7 +123,34 @@ $("cfgClear").addEventListener("click",function(){
 
 $("alerts").addEventListener("click",function(e){ if(e.target&&e.target.id==="reloadBtn") location.reload(); });
 // Warnung beim Schließen, solange ein Upload läuft (Desktop-Browser; iOS zeigt sie nicht)
-window.addEventListener("beforeunload",function(e){ if(S.pumping&&unsynced().n){ e.preventDefault(); e.returnValue=""; } });
+function flushAll(){
+  try{ if(typeof ntFlush==="function") ntFlush() }catch(e){}
+  var p=Promise.resolve(); try{ if(typeof fv!=="undefined"&&fv.f&&typeof fvSaveNow==="function") p=fvSaveNow() }catch(e){}
+  try{ pump() }catch(e){}
+  return p;
+}
+// Beim Schließen: erst alles sichern. Die Warnung des Browsers (Text und Knöpfe sind vom Browser fest vorgegeben) kommt nur,
+// wenn wirklich etwas offen ist: ein Foto-Editor mit nicht übernommenen Änderungen oder ein laufender Upload.
+window.addEventListener("beforeunload",function(e){
+  flushAll(); var ed=$("editor")&&!$("editor").hidden;
+  if(ed||(S.pumping&&unsynced().n)){ e.preventDefault(); e.returnValue=""; }
+});
+window.addEventListener("pagehide",function(){ flushAll() });
+// Eigene Abfrage „Speichern und beenden“ (Einstellungen → Anzeige)
+function quitDialog(){
+  var o=document.createElement("div"); o.className="modal"; o.style.cssText="position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px";
+  o.innerHTML='<div class="sheet" role="dialog" aria-modal="true" aria-label="Beenden" style="max-width:440px;width:100%;background:var(--surface,#fff);border-radius:14px;padding:16px"><h2 style="margin:0 0 6px">Speichern und beenden?</h2><div class="help" id="qdMsg" style="margin:0 0 12px">Alles auf diesem Gerät ist bereits gesichert. „Ja“ sendet zusätzlich noch offene Änderungen an das Team und beendet danach die App.</div><div class="acts"><button type="button" class="primary" id="qdYes">Ja, speichern</button><button type="button" id="qdNo">Nein, beenden</button><button type="button" id="qdCancel">Abbrechen</button></div></div>';
+  document.body.appendChild(o);
+  function done(){ try{ window.close() }catch(e){} var m=$("qdMsg"); if(m) m.textContent="Fertig. Du kannst dieses Fenster jetzt schließen."; var b=o.querySelector(".acts"); if(b) b.innerHTML='<button type="button" id="qdOk" class="primary">OK</button>'; $("qdOk").onclick=function(){ o.remove() } }
+  $("qdCancel").onclick=function(){ o.remove() };
+  $("qdNo").onclick=function(){ flushAll().then(done,done) };
+  $("qdYes").onclick=function(){
+    var m=$("qdMsg"), t0=Date.now(); o.querySelector(".acts").style.display="none"; m.textContent="Sichere ...";
+    flushAll().then(function(){
+      (function wait(){ var n=unsynced().n; if(!n||Date.now()-t0>25000||!online()){ if(n) m.textContent=n+" Datei(en) konnten noch nicht gesendet werden (offline oder Zeitlimit). Sie sind auf diesem Gerät gesichert und werden beim nächsten Start gesendet."; setTimeout(function(){ o.querySelector(".acts").style.display=""; done() },n?1800:200); return } m.textContent="Sende ... noch "+n+" offen"; pump(); setTimeout(wait,700) })();
+    },function(){ m.textContent="Sichern nicht vollständig möglich."; o.querySelector(".acts").style.display="" });
+  };
+}
 
 /* ---------- Start ---------- */
 $("noteDict").addEventListener("click",function(){dictToggle($("noteDict"),$("note"),toast)});

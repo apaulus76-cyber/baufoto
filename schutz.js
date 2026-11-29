@@ -2,7 +2,7 @@
 /* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
 /* BauLog: Datenschutz gegen Verlust: lokale Zeitpunkt-Sicherungen, Verlusterkennung, Anhänge nach Teams sichern und zurückholen,
    Wiederherstellung aus Sicherungsdatei. Flow-Schlüssel und Flow-Adressen werden nie gesichert. */
-var SH_EXCL=/^bf_(key|url|lurl|nurl|keyh|keydate|snap_t|snap_h|alive|lastbak|shup|shtm|shwarn|ztpw|itpwk|ztold|ztrw|ztreset|ztsync|ztask|ztrun|wxon)/;
+var SH_EXCL=/^bf_(key|url|lurl|nurl|keyh|keydate|snap_t|snap_h|alive|lastbak|shup|shtm|shwarn|ztpw|itpwk|stpwk|ztold|ztrw|ztreset|ztsync|ztask|ztrun|wxon)/;
 var sh={busy:false,msg:""};
 
 function shKeys(){ var a=[]; try{ for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(k&&k.indexOf("bf_")===0&&!SH_EXCL.test(k)) a.push(k) } }catch(e){} return a }

@@ -839,3 +839,12 @@ function ntKbUpdate(){
 if(window.visualViewport){ window.visualViewport.addEventListener("resize",ntKbUpdate); window.visualViewport.addEventListener("scroll",ntKbUpdate) }
 document.addEventListener("focusin",function(){setTimeout(ntKbUpdate,60)});
 document.addEventListener("focusout",function(){setTimeout(ntKbUpdate,120)});
+
+$("viewReset").addEventListener("click",function(){
+  store.set("bf_ntfocus",false); try{ $("noteEd").classList.remove("notools","focus"); ntFocusApply() }catch(e){}
+  try{ document.documentElement.style.zoom=""; document.body.style.zoom="" }catch(e){}
+  toast("Ansicht zurückgesetzt. Falls noch etwas fehlt: Fenster neu laden (Strg+F5).");
+});
+window.addEventListener("keydown",function(e){ if(e.key==="Escape"&&!$("noteEd").hidden&&$("noteEd").classList.contains("focus")&&!/^(INPUT|TEXTAREA|SELECT)$/.test((e.target&&e.target.tagName)||"")) ntFocusSet(false) });
+
+$("quitBtn").addEventListener("click",function(){ quitDialog() });
