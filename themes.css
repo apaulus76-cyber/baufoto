@@ -174,3 +174,6 @@ html[data-design="c"] .sheet{border-radius:20px 20px 0 0}
   html[data-design="c"] header .row>button:not(.projbtn),html[data-design="c"] header .projbtn,html[data-design="c"] .status,html[data-design="c"] .lib,html[data-design="c"] .bar button.lib{background:rgba(23,38,59,.8)}
   html[data-design="a"] .bar{background:rgba(20,35,58,.96)}
 }
+
+/* Seitenleiste: schwebende Aufnahme-Kapsel (Design Fokus) beginnt rechts neben der Leiste */
+@media (min-width:700px){ html[data-design="b"] .bar{left:calc(var(--rail) + 12px)} }

@@ -41,6 +41,12 @@ window.addEventListener("offline",renderStatus);
 document.addEventListener("visibilitychange",function(){pump()});   // auch beim Wegwechseln: gesammelte Änderungen sofort senden
 document.addEventListener("keydown",function(e){
   if(e.key!=="Escape") return;
+  if(!$("symM").hidden){$("symClose").click();return}
+  if(!$("flTplM").hidden){$("flTplClose").click();return}
+  if(!$("schEdit").hidden){schCloseEdit();return}
+  if(!$("schTrM").hidden){$("schTrClose").click();return}
+  if(!$("sched").hidden){$("schClose").click();return}
+  if(!$("stats").hidden){$("stClose").click();return}
   if(!$("floorView").hidden){ if(fv.chain||fv.mode!=="sel"){fvMode("sel")}else{$("fvBack").click()} return }
   if(!$("floors").hidden){$("flClose").click();return}
   if(!$("tplModal").hidden){$("tplModal").hidden=true;return}
@@ -61,6 +67,36 @@ document.addEventListener("keydown",function(e){
   if(!$("projModal").hidden){$("projModal").hidden=true;return}
   if(!$("modal").hidden) closeModal();
 });
+
+/* ---------- Hauptmenü (Seitenleiste / Streifen) ---------- */
+var NAV_PANELS=[["notes","notesBtn"],["protModal","protBtn"],["plans","plansBtn"],["floors","floorBtn"],["tasks","tasksBtn"],["sched","schedBtn"],["stats","statBtn"],["projSet","projSetBtn"],["search","searchBtn"],["settings","settingsBtn"]];
+function navOpenCount(){return document.querySelectorAll(".editor:not([hidden]),.modal:not([hidden])").length}
+function navMark(){
+  var cur="navHome"; NAV_PANELS.forEach(function(p){ if($(p[0])&&!$(p[0]).hidden) cur=p[1] });
+  ["navHome"].concat(NAV_PANELS.map(function(p){return p[1]})).forEach(function(id){ var b=$(id); if(!b) return; if(id===cur) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current") });
+}
+new MutationObserver(navMark).observe(document.body,{subtree:true,attributes:true,attributeFilter:["hidden"]});
+/* offene Fenster der Reihe nach schließen (wie die Esc-Taste), danach das gewünschte öffnen */
+function navCloseAll(cb){
+  var tries=0;
+  (function step(){
+    if(!navOpenCount()||tries++>12){ cb(); return }
+    document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));
+    setTimeout(step,90);
+  })();
+}
+$("rail").addEventListener("click",function(e){
+  var b=e.target.closest("button"); if(!b) return;
+  if(b.navPass){ b.navPass=false; return }
+  if(b.id==="navHome"){ e.stopPropagation(); navCloseAll(function(){ window.scrollTo(0,0) }); return }
+  if(b.id==="chatBtn"){ e.stopPropagation(); pjChat(); return }
+  if(!navOpenCount()) return;
+  e.stopPropagation();
+  var own=NAV_PANELS.filter(function(p){return p[1]===b.id})[0];
+  if(own&&$(own[0])&&!$(own[0]).hidden) return;     // ist schon offen
+  navCloseAll(function(){ b.navPass=true; b.click() });
+},true);
+navMark();
 
 /* Einstellungen */
 $("settingsBtn").addEventListener("click",function(){

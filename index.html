@@ -24,15 +24,22 @@
     <h1>Projekt</h1>
     <div class="row">
       <button id="projBtn" type="button" class="projbtn" aria-label="Projekt wählen"></button>
-      
-      <button id="notesBtn" type="button" aria-label="Besprechungsnotizen">Notizen</button>
-      <button id="protBtn" type="button" aria-label="Baustellenprotokoll">Protokoll</button>
-      <button id="plansBtn" type="button" aria-label="Pläne und Pins">Pläne</button>
-      <button id="floorBtn" type="button" aria-label="Grundriss zeichnen">Grundriss</button>
-      <button id="tasksBtn" type="button" aria-label="Aufgabenliste">Aufgaben</button>
-      <button id="searchBtn" type="button" aria-label="Suche">Suche</button>
-      <button id="settingsBtn" type="button" aria-label="Einstellungen">Einstellungen</button>
     </div>
+  </div>
+  <nav id="rail" aria-label="Hauptmenü">
+    <button id="navHome" type="button" aria-label="Fotos (Startseite)"><span>Fotos</span></button>
+    <button id="notesBtn" type="button" aria-label="Besprechungsnotizen"><span>Notizen</span></button>
+    <button id="protBtn" type="button" aria-label="Baustellenprotokoll"><span>Protokoll</span></button>
+    <button id="plansBtn" type="button" aria-label="Pläne und Pins"><span>Pläne</span></button>
+    <button id="floorBtn" type="button" aria-label="Grundriss zeichnen"><span>Grundriss</span></button>
+    <button id="tasksBtn" type="button" aria-label="Aufgabenliste"><span>Aufgaben</span></button>
+    <button id="schedBtn" type="button" aria-label="Terminplan"><span>Termine</span></button>
+    <button id="statBtn" type="button" aria-label="Statistik"><span>Statistik</span></button>
+    <button id="projSetBtn" type="button" aria-label="Projekt: Beteiligte, Status, Vorlagen"><span>Projekt</span></button>
+    <button id="chatBtn" type="button" aria-label="Teams-Chat des Projekts öffnen"><span>Chat</span></button>
+    <button id="searchBtn" type="button" aria-label="Suche"><span>Suche</span></button>
+    <button id="settingsBtn" type="button" aria-label="Einstellungen" class="railend"><span>Optionen</span></button>
+  </nav>
   </div>
 </header>
 
@@ -403,9 +410,11 @@
   <div class="edtop">
     <button id="flClose" type="button">Schließen</button>
     <strong id="flTitle" style="flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></strong>
-    <button id="flSync" type="button">Team abgleichen</button><button id="flNew" type="button" class="primary">+ Grundriss</button>
+    <button id="flSync" type="button">Abgleich</button><button id="flTpl" type="button">+ aus Vorlage</button><button id="flNew" type="button" class="primary">+ Grundriss</button>
   </div>
   <div class="nlist" id="flList"></div>
+  <div class="row" style="padding:0 16px 8px"><button id="flBom" type="button">Stückliste (CSV)</button><button id="flObj" type="button">Objektliste je Raum (CSV)</button></div>
+  <div class="flgone" id="flGone" hidden></div>
 </div>
 <div class="editor" id="floorView" hidden>
   <div class="edtop">
@@ -416,12 +425,15 @@
   <div class="edtools">
     <button id="fvSel" class="tool" type="button" aria-pressed="true">Bearbeiten</button>
     <button id="fvDrawB" class="tool" type="button" aria-pressed="false">Wand zeichnen</button>
+    <button id="fvRoomB" class="tool" type="button" aria-pressed="false">Raum (Maße)</button>
     <button id="fvUndoB" type="button" disabled>Rückgängig</button>
+    <button id="fvRedoB" type="button" disabled>Wiederholen</button>
     <button id="fvMinus" type="button" aria-label="Verkleinern">−</button><span class="zoomlbl" id="fvZoom" style="min-width:90px"></span><button id="fvPlus" type="button" aria-label="Vergrößern">+</button>
     <button id="fvFitB" type="button">Einpassen</button>
     <button id="fvObjB" class="tool" type="button" aria-pressed="false">Objekt</button>
     <button id="fvMvB" class="tool" type="button" aria-pressed="false">Verschieben</button>
     <button id="fvShB" class="tool" type="button" aria-pressed="false">Form</button>
+    <button id="fvDimB" class="tool" type="button" aria-pressed="false">Maße</button>
     <button id="fvListB" class="tool" type="button" aria-pressed="false">Bauteile</button>
     <button id="fvPinB" class="tool" type="button" aria-pressed="false">Foto</button>
     <button id="fvAngB" class="tool" type="button" aria-pressed="false">Winkel zeigen</button>
@@ -492,7 +504,7 @@
       <div class="row"><input type="text" id="tkWas" maxlength="300" autocomplete="off"><button id="tkDict" type="button" class="small" hidden>Diktieren</button></div>
     </div>
     <div class="row" style="margin-bottom:10px">
-      <div style="flex:1"><label for="tkWer" style="font-size:13px;color:var(--muted);font-weight:600">Wer</label><input type="text" id="tkWer" maxlength="80" autocomplete="off"></div>
+      <div style="flex:1"><label for="tkWer" style="font-size:13px;color:var(--muted);font-weight:600">Wer</label><input type="text" id="tkWer" maxlength="80" autocomplete="off" list="pjWho"></div>
       <div style="flex:1"><label for="tkBis" style="font-size:13px;color:var(--muted);font-weight:600">Bis</label><input type="date" id="tkBis" style="width:100%;min-height:46px;font:inherit;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--surface);color:var(--ink)"></div>
     </div>
     <div class="acts"><button type="button" id="tkCancel" hidden>Abbrechen</button><button type="button" id="tkAdd" class="primary">Aufgabe hinzufügen</button></div>
@@ -574,6 +586,121 @@
 </div>
 
 <div class="toast" id="toast" hidden role="status"></div>
+<!-- Terminplan -->
+<div class="editor" id="sched" hidden>
+  <div class="edtop">
+    <button id="schClose" type="button">Schließen</button>
+    <strong id="schTitle" style="flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></strong>
+    <button id="schSync" type="button">Abgleich</button>
+    <button id="schAdd" type="button" class="primary">+ Vorgang</button>
+  </div>
+  <div class="edtools" id="schTools">
+    <button id="schAddP" type="button">+ Phase</button>
+    <button id="schAddM" type="button">+ Meilenstein</button>
+    <button id="schTr" type="button">Gewerke</button>
+    <button id="schView" type="button">Ansicht: Beides</button>
+    <button id="schMinus" type="button" aria-label="Zeitachse verkleinern">−</button><span class="zoomlbl" id="schZoom" style="min-width:64px"></span><button id="schPlus" type="button" aria-label="Zeitachse vergrößern">+</button>
+    <button id="schToday" type="button">Heute</button>
+    <button id="schAll" type="button">Alles auf/zu</button>
+    <button id="schBl" type="button">Soll einfrieren</button>
+    <button id="schPdf" type="button">PDF A3</button>
+    <button id="schPdfT" type="button">PDF ins Team</button>
+    <button id="schCsv" type="button">CSV</button>
+  </div>
+  <div class="schsum" id="schSum"></div>
+  <div class="schbody" id="schBody"></div>
+  <div class="schmsg" id="schMsg" aria-live="polite"></div>
+</div>
+<div class="modal" id="schEdit" hidden style="z-index:40">
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Termin bearbeiten">
+    <h2 style="margin-top:0" id="schEHead">Vorgang</h2>
+    <div class="field"><label for="schEName">Bezeichnung</label><input type="text" id="schEName" maxlength="120" autocomplete="off"></div>
+    <div class="field" id="schERowPar"><label for="schEPar">Gehört zu Phase</label><select id="schEPar" style="width:100%"></select></div>
+    <div class="field" id="schERowG"><label for="schEG">Gewerk</label>
+      <div class="row"><input type="text" id="schEG" list="schGList" maxlength="40" autocomplete="off" placeholder="z. B. Elektro, Trockenbau" style="flex:2">
+      <select id="schEWd" style="flex:1.2" aria-label="Arbeitswoche des Gewerks"><option value="5">5 Tage</option><option value="7">7 Tage</option></select></div>
+      <datalist id="schGList"></datalist>
+      <div class="help">5 Tage = Montag bis Freitag, 7 Tage = Montag bis Sonntag. Gilt für alle Vorgänge dieses Gewerks.</div></div>
+    <div class="field" id="schERowWv"><label for="schEWv">Zuständig</label><input type="text" id="schEWv" list="pjWho" maxlength="80" autocomplete="off" placeholder="aus der Beteiligtenliste wählen oder frei eintippen"></div>
+    <div class="field" id="schERowS"><div class="row">
+      <div style="flex:1.3"><label for="schES">Start</label><input type="date" id="schES" style="width:100%;min-height:46px"></div>
+      <div style="flex:.8"><label for="schED" id="schEDl">Arbeitstage</label><input type="number" id="schED" min="1" max="3650" inputmode="numeric" style="width:100%;min-height:46px"></div>
+      <div style="flex:1.3"><label for="schEE">Ende</label><input type="date" id="schEE" style="width:100%;min-height:46px"></div></div>
+      <div class="help" id="schEInfo"></div></div>
+    <div class="field" id="schERowM"><label for="schEMode">Termin</label>
+      <select id="schEMode" style="width:100%"><option value="a">Automatisch (folgt den Vorgängern)</option><option value="f">Fest (bleibt, wo er ist)</option></select></div>
+    <div class="field" id="schERowSI"><label>Soll-Ist</label><div class="row">
+      <div style="flex:1"><label for="schEAs" class="sub">Ist-Start</label><input type="date" id="schEAs" style="width:100%;min-height:46px"></div>
+      <div style="flex:1"><label for="schEAe" class="sub">Ist-Ende</label><input type="date" id="schEAe" style="width:100%;min-height:46px"></div></div>
+      <div class="row" style="margin-top:6px"><div style="flex:1"><label for="schEHp" class="sub">Stunden geplant</label><input type="number" id="schEHp" min="0" max="99999" step="0.5" inputmode="decimal" style="width:100%;min-height:46px"></div>
+      <div style="flex:1"><label for="schEHi" class="sub">Stunden Ist</label><input type="number" id="schEHi" min="0" max="99999" step="0.5" inputmode="decimal" style="width:100%;min-height:46px"></div></div>
+      <div class="help" id="schESoll"></div></div>
+    <div class="field" id="schERowPre"><label>Vorgänger (Ende → Start)</label><div class="schchk" id="schEPre"></div></div>
+    <div class="field" id="schERowPr"><label for="schEPr">Fortschritt in Prozent</label><input type="number" id="schEPr" min="0" max="100" inputmode="numeric" style="width:100%;min-height:46px"><div class="help" id="schEPrH"></div></div>
+    <div class="field" id="schERowTk"><label>Verknüpfte Aufgaben</label><div class="schchk" id="schETk"></div></div>
+    <div class="field"><label for="schENt">Notiz</label><textarea id="schENt" maxlength="500" style="min-height:64px"></textarea></div>
+    <div class="result bad" id="schEMsg" hidden></div>
+    <div class="acts"><button id="schEDel" type="button" class="danger">Löschen</button><button id="schECancel" type="button">Abbrechen</button><button id="schESave" class="primary" type="button">Speichern</button></div>
+  </div>
+</div>
+<div class="modal" id="schTrM" hidden style="z-index:40">
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Gewerke">
+    <h2 style="margin-top:0">Gewerke und Arbeitswoche</h2>
+    <div class="help" style="margin:0 0 10px">Für jedes Gewerk legst du fest, ob es Montag bis Freitag oder an 7 Tagen pro Woche arbeitet. Die Dauer in Arbeitstagen und die automatische Verschiebung richten sich danach. Vorgänge ohne Gewerk zählen Montag bis Freitag.</div>
+    <div id="schTrList"></div>
+    <div class="row" style="margin-top:10px"><input type="text" id="schTrName" maxlength="40" placeholder="Neues Gewerk" autocomplete="off" style="flex:2"><select id="schTrWd" style="flex:1.2"><option value="5">5 Tage</option><option value="7">7 Tage</option></select><button id="schTrAdd" type="button" class="primary">Hinzufügen</button></div>
+    <div class="acts"><button id="schTrClose" type="button" class="primary">Fertig</button></div>
+  </div>
+</div>
+
+<!-- Grundriss: Vorlagen und eigene Symbole -->
+<div class="modal" id="flTplM" hidden style="z-index:40">
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Grundriss aus Vorlage">
+    <h2 style="margin-top:0">Grundriss aus Vorlage</h2>
+    <div class="help" style="margin:0 0 10px">Wähle die Räume. Sie werden nebeneinander gezeichnet, mit Tür, Steckdosen, Datenanschlüssen und Wasser- bzw. Dentalanschlüssen. Alles lässt sich danach verschieben und ändern. Die Maße sind Richtwerte, kein Planungsstand.</div>
+    <div class="schchk" id="flTplList"></div>
+    <div class="acts"><button id="flTplClose" type="button">Abbrechen</button><button id="flTplOk" type="button" class="primary">Erstellen</button></div>
+  </div>
+</div>
+<div class="modal" id="symM" hidden style="z-index:40">
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Eigenes Symbol">
+    <h2 style="margin-top:0">Eigenes Symbol</h2>
+    <div class="field"><label for="symN">Name</label><input type="text" id="symN" maxlength="40" autocomplete="off" placeholder="z. B. Steckdose USB"></div>
+    <div class="row"><div style="flex:1"><label for="symC" class="sub">Kürzel (bis 5 Zeichen)</label><input type="text" id="symC" maxlength="5" autocomplete="off" style="width:100%"></div>
+    <div style="flex:1"><label for="symCat" class="sub">Gruppe</label><select id="symCat" style="width:100%"></select></div></div>
+    <div class="row" style="margin-top:6px"><div style="flex:1"><label for="symMount" class="sub">Einbau</label><select id="symMount" style="width:100%"><option value="wall">an der Wand</option><option value="free">frei im Raum</option></select></div>
+    <div style="flex:1"><label for="symZ" class="sub">Höhe über OKFF (mm)</label><input type="text" id="symZ" inputmode="numeric" style="width:100%"></div></div>
+    <div class="row" style="margin-top:6px"><div style="flex:1"><label for="symW" class="sub">Breite (mm, optional)</label><input type="text" id="symW" inputmode="numeric" style="width:100%"></div>
+    <div style="flex:1"><label for="symD" class="sub">Tiefe (mm, optional)</label><input type="text" id="symD" inputmode="numeric" style="width:100%"></div></div>
+    <div class="row" style="margin-top:6px"><div style="flex:1"><label for="symArt" class="sub">Artikel-Nr.</label><input type="text" id="symArt" maxlength="40" style="width:100%"></div>
+    <div style="flex:1"><label for="symMf" class="sub">Hersteller</label><input type="text" id="symMf" maxlength="40" style="width:100%"></div></div>
+    <div class="help bad" id="symMsg"></div>
+    <h3 style="margin:12px 0 4px">Deine Symbole</h3><div id="symList"></div>
+    <div class="acts"><button id="symClose" type="button">Schließen</button><button id="symSave" type="button" class="primary">Symbol speichern</button></div>
+  </div>
+</div>
+
+<!-- Projekt-Einstellungen -->
+<div class="modal" id="projSet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Projekt">
+    <h2 style="margin-top:0" id="pjTitle">Projekt</h2>
+    <div id="pjBody"></div>
+    <div class="acts"><button id="pjClose" type="button" class="primary" style="flex:1">Fertig</button></div>
+  </div>
+</div>
+<datalist id="pjWho"></datalist>
+
+<!-- Statistik -->
+<div class="editor" id="stats" hidden>
+  <div class="edtop">
+    <button id="stClose" type="button">Schließen</button>
+    <strong id="stTitle" style="flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></strong>
+    <button id="stCsvT" type="button">Aufgaben CSV</button>
+    <button id="stCsvS" type="button">Termine CSV</button>
+  </div>
+  <div class="nlist" id="stBody"></div>
+</div>
+
 <script src="core.js"></script>
 <script src="photos.js"></script>
 <script src="upload.js"></script>
@@ -584,6 +711,8 @@
 <script src="plans.js"></script>
 <script src="grund.js"></script>
 <script src="tasks.js"></script>
+<script src="schedule.js"></script>
+<script src="projekt.js"></script>
 <script src="search.js"></script>
 <script src="vorlage.js"></script>
 <script src="protokoll.js"></script>

@@ -4,7 +4,7 @@
 var TK_AREA="Aufgaben", TK_ST=["offen","in Arbeit","erledigt"];
 var tk={edit:null,showDone:false,syncing:false};
 function tkNorm(s){return String(s==null?"":s).toLowerCase().replace(/\s+/g," ").trim()}
-function tkStatus(s){ s=tkNorm(s); if(/erled|fertig|abgeschl|done|geschlossen/.test(s)) return "erledigt"; if(/arbeit|laufend|bearbeit/.test(s)) return "in Arbeit"; return "offen" }
+function tkStatus(s){ s=tkNorm(s); if(/erled|fertig|abgeschl|done|geschlossen/.test(s)) return "erledigt"; if(/arbeit|laufend|bearbeit/.test(s)) return "in Arbeit"; if(/blockiert|gesperrt|wartet/.test(s)) return "blockiert"; return "offen" }
 function tkKey(pr){return "bf_tasks|"+pr}
 function tkData(pr){var d=store.get(tkKey(pr),null); if(!d||!Array.isArray(d.list)) d={list:[],ver:0,upVer:0,rev:0}; return d}
 function tkWrite(pr,d){
@@ -74,10 +74,11 @@ function tkRender(){
   });
   var shown=tk.showDone?list:list.filter(function(t){return t.status!=="erledigt"});
   $("tkProj").textContent=pr;
+  pjWhoRefresh();
   $("tkList").innerHTML=shown.length?shown.map(function(t){
     var late=t.status!=="erledigt"&&tkIsoLate(t.bis);
     return '<div class="trow'+(late?" late":"")+(t.status==="erledigt"?" done":"")+'" data-id="'+t.id+'"><button type="button" class="ttxt" data-act="edit"><b>'+esc(t.was)+'</b><span>'+esc(t.wer||"niemand")+' · bis '+esc(tkDate(t.bis)||"offen")+(late?" · überfällig":"")+'</span></button>'+
-      '<select class="tst" aria-label="Status">'+TK_ST.map(function(s){return '<option'+(s===t.status?' selected':'')+'>'+s+'</option>'}).join("")+'</select>'+
+      (function(){var sl=pjStatuses(pr), cur=pjStOf(pr,t); return '<select class="tst" aria-label="Status" style="--sc:'+esc(cur.c)+'">'+sl.map(function(s){return '<option value="'+esc(s.id)+'"'+(s.id===cur.id?' selected':'')+'>'+esc(s.n)+'</option>'}).join("")+'</select>'})()+
       '<button type="button" class="small danger" data-act="del" aria-label="Aufgabe löschen">✕</button></div>';
   }).join(""):'<div class="empty">Keine offenen Aufgaben. Neue Aufgaben trägst du unten ein oder sie kommen aus dem Protokoll.</div>';
   var nd=list.length-list.filter(function(t){return t.status!=="erledigt"}).length;
@@ -114,7 +115,8 @@ $("tkList").addEventListener("click",function(e){
 });
 $("tkList").addEventListener("change",function(e){
   var sel=e.target.closest(".tst"); if(!sel) return; var id=sel.closest(".trow").getAttribute("data-id");
-  tkUpdate(S.project,id,{status:sel.value}); tkRender();
+  var it=pjStatuses(S.project).filter(function(s){return s.id===sel.value})[0]; if(!it) return;
+  tkUpdate(S.project,id,{status:it.k,sx:it.id}); tkRender();
 });
 
 /* ---------- Abgleich mit Teams ---------- */
@@ -138,13 +140,13 @@ function tkSync(manual){
     var d=tkData(pr); if(!best||best.rev<=(d.rev||0)) return 0;
     return plGetJson(pr,best.name,TK_AREA).then(function(doc){
       var d2=tkData(pr), rem=Array.isArray(doc.tasks)?doc.tasks:[], merged=tkMerge(d2.list,rem);
-      var sameAsRemote=plSig(merged)===plSig(rem);
-      d2.list=merged; d2.rev=best.rev;
+      var mergedSch=schMerge(d2.sch,doc.sched), mergedPj=pjMerge(d2.pj,doc.proj), sameAsRemote=plSig(merged)===plSig(rem)&&(doc.sched?schSig(mergedSch)===schSig(doc.sched):schSig(mergedSch)===schSig(null))&&pjSig(mergedPj)===pjSig(doc.proj);
+      d2.list=merged; d2.rev=best.rev; if(doc.sched||d2.sch) d2.sch=mergedSch; if(doc.proj||d2.pj) d2.pj=mergedPj;
       if(sameAsRemote) d2.upVer=d2.ver||0; else {d2.ver=(d2.ver||0)+1; d2.t=d2.t||Date.now()}
       store.set(tkKey(pr),d2); return rem.length;
     });
   }).then(function(n){
-    tk.syncing=false; tkBar(); if(!$("tasks").hidden&&S.project===pr) tkRender();
+    tk.syncing=false; tkBar(); if(!$("tasks").hidden&&S.project===pr) tkRender(); if(S.project===pr) schRefresh();
     if(manual) $("tkMsg").textContent=n?"Abgleich fertig.":"Abgleich fertig, im Team gibt es nichts Neueres."; pump();
   },function(e){tk.syncing=false; if(manual) $("tkMsg").textContent="Abgleich nicht möglich: "+e.message});
 }
@@ -170,7 +172,7 @@ function tkNextJob(){
 }
 function tkStep(job,cfg,next){
   var pr=job.tk, d=tkData(pr), v=d.ver||0, rev=(d.rev||0)+1, name="Aufgaben_r"+rev+".json";
-  var doc={app:"BauLog "+VERSION,kind:"tasks",project:pr,rev:rev,saved:new Date().toISOString(),tasks:d.list};
+  var doc={app:"BauLog "+VERSION,kind:"tasks",project:pr,rev:rev,saved:new Date().toISOString(),tasks:d.list,sched:d.sch||{items:[],tr:{},trm:0},proj:pjNorm(d.pj)};
   return toB64(new Blob([JSON.stringify(doc,null,2)],{type:"application/json"})).then(function(b){
     return sendFile(cfg,{project:projForFlow(pr),location:"",filename:name,data:b,area:TK_AREA});
   }).then(function(r){
