@@ -354,7 +354,7 @@ function fvPaintWallsCad(x,P,s,o,rms,f){
   x.restore();
 }
 function fvPaintPlan(x,view,W,H,o){
-  var f=fv.f,s=view.s,tx=view.tx,ty=view.ty,fs=o.fs||13; o.lbl=[];
+  var f=fv.f,s=view.s,tx=view.tx,ty=view.ty,fs=o.fs||13; o.lbl=[]; o.lbA=[];
   function P(n){return {x:n.x*s+tx,y:n.y*s+ty}}
   x.fillStyle="#fff"; x.fillRect(0,0,W,H);
   var b=f.bg;
@@ -407,6 +407,7 @@ function fvPaintPlan(x,view,W,H,o){
     x.beginPath(); x.moveTo(a.x,a.y); x.lineTo(c.x,c.y); x.stroke();
   });
   // Bauliche Objekte
+  (f.objs||[]).forEach(function(ob){ var tt=fvT(ob.type)||{}; if(!tt.sym||!fvObjShown(ob,f)||ob.hd) return; var Cc=P({x:ob.x,y:ob.y}), uu=fs*0.9*1.35; o.lbl.push({x0:Cc.x-uu,x1:Cc.x+uu,y0:Cc.y-uu,y1:Cc.y+uu}) });
   o.rooms=rms; [1,0].forEach(function(pass){ (f.objs||[]).forEach(function(ob){ if(!fvObjShown(ob,f)) return; var tt=fvT(ob.type)||{}; if(!!tt.mb===!!pass) fvPaintObj(x,ob,P,s,o)}) }); fvPaintDims(x,P,s,o);
   (f.pins||[]).forEach(function(pn,i){fvPaintPin(x,pn,i,P,o)});
   (f.shapes||[]).forEach(function(sh){fvPaintShape(x,sh,P,o)});
@@ -522,11 +523,16 @@ function fvPaintSym(x,o,P,s,op){
   var lt="+"+fvFmt(o.z||0), lw=x.measureText(lt).width+6, lh=fs*0.95, reg=op.lbl||(op.lbl=[]);
   function hit(cx,cy){ var b0=cx-lw/2,b1=cx+lw/2,c0=cy-lh/2,c1=cy+lh/2; return reg.some(function(r){return b0<r.x1&&b1>r.x0&&c0<r.y1&&c1>r.y0}) }
   /* Höhenangabe an die erste freie Stelle setzen (unten, oben, seitlich, weiter weg), damit sie bei eng liegenden Symbolen nichts überdeckt */
-  var cand=[[C.x,C.y+u*2.5],[C.x,C.y-u*2.5],[C.x+u*1.4+lw/2,C.y+u*2.5],[C.x-u*1.4-lw/2,C.y+u*2.5],[C.x,C.y+u*3.9],[C.x,C.y-u*3.9],[C.x+u*2.2+lw/2,C.y],[C.x-u*2.2-lw/2,C.y]], pick=cand[0];
-  for(var ci=0;ci<cand.length;ci++){ if(!hit(cand[ci][0],cand[ci][1])){ pick=cand[ci]; break } }
+  var cand=[[C.x,C.y+u*2.5],[C.x+u*1.5+lw/2,C.y+u*0.2],[C.x-u*1.5-lw/2,C.y+u*0.2],[C.x,C.y-u*2.5],[C.x+u*1.4+lw/2,C.y+u*2.5],[C.x-u*1.4-lw/2,C.y+u*2.5],[C.x,C.y+u*3.9],[C.x,C.y-u*3.9]], pick=cand[0];
+  /* weitere Ringe um das Symbol (jeweils 8 Richtungen), falls alles in der Nähe belegt ist */
+  [3.2,4.6,6.2,8].forEach(function(R){ [90,270,0,180,45,135,225,315].forEach(function(a){ var r=a*Math.PI/180; cand.push([C.x+Math.cos(r)*(R*u+Math.abs(Math.cos(r))*lw/2),C.y+Math.sin(r)*R*u]) }) });
+  function ovl(cx,cy){ var b0=cx-lw/2,b1=cx+lw/2,c0=cy-lh/2,c1=cy+lh/2,sum=0; reg.forEach(function(r){ var w=Math.min(b1,r.x1)-Math.max(b0,r.x0),h=Math.min(c1,r.y1)-Math.max(c0,r.y0); if(w>0&&h>0) sum+=w*h }); return sum }
+  var ci=0, found=false;
+  for(ci=0;ci<cand.length;ci++){ if(!hit(cand[ci][0],cand[ci][1])){ pick=cand[ci]; found=true; break } }
+  if(!found){ var bo=1e18; cand.forEach(function(c,i){ var v=ovl(c[0],c[1])+i*0.01; if(v<bo){ bo=v; pick=c; ci=i } }) }
   var lx=pick[0], ly=pick[1];
-  reg.push({x0:lx-lw/2,x1:lx+lw/2,y0:ly-lh/2,y1:ly+lh/2}); reg.push({x0:C.x-u,x1:C.x+u,y0:C.y-u,y1:C.y+u});
-  if(ci>0&&ci<cand.length){ x.strokeStyle=col; x.lineWidth=1; x.beginPath(); x.moveTo(C.x,C.y+(ly>C.y?u:-u)*(Math.abs(ly-C.y)>u?1:0)); x.lineTo(lx,ly+(ly>C.y?-lh/2:lh/2)*(Math.abs(ly-C.y)>u?1:0)); x.stroke() }
+  reg.push({x0:lx-lw/2,x1:lx+lw/2,y0:ly-lh/2,y1:ly+lh/2}); reg.push({x0:C.x-u,x1:C.x+u,y0:C.y-u,y1:C.y+u}); (op.lbA=op.lbA||[]).push({x0:lx-lw/2,x1:lx+lw/2,y0:ly-lh/2,y1:ly+lh/2,cx:C.x,cy:C.y,u:u});
+  if(ci>0&&ci<cand.length&&Math.hypot(lx-C.x,ly-C.y)>u*3.2){ x.strokeStyle=col; x.lineWidth=1; x.beginPath(); x.moveTo(C.x,C.y+(ly>C.y?u:-u)*(Math.abs(ly-C.y)>u?1:0)); x.lineTo(lx,ly+(ly>C.y?-lh/2:lh/2)*(Math.abs(ly-C.y)>u?1:0)); x.stroke() }
   x.strokeText(lt,lx,ly); x.fillStyle=col; x.fillText(lt,lx,ly); x.restore();
 }
 function fvDC(f){var d=(f||fv.f).dim||{}; return {mode:d.mode||"chain",ow:d.ow!==false,sy:d.sy!==false,fr:d.fr!==false,wl:d.wl!==false,wt:d.wt!==false,mo:d.mo!==false}}
