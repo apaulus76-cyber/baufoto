@@ -446,11 +446,13 @@ function plStep(job,cfg,next){
   var p=job.pl, part=job.part, v=p.ver||0, rev=(p.pinsRev||0)+1;
   var name=part==="img"?p.fb+".jpg":p.fb+"_pins_r"+rev+".json";
   S.current=p.id; renderStatus();
-  var blob=part==="img"?p.blob:new Blob([JSON.stringify(plPinsDoc(p,rev),null,2)],{type:"application/json"});
+  var ph=part==="img"?"":shHash(JSON.stringify(p.pins||[])+"|"+p.name);
+  if(part!=="img"&&p.pinsHash===ph&&(p.pinsRev||0)>0){ p.upVer=v; return savePlan(p).then(function(){ renderStatus(); return next() }) }
+  var blob=part==="img"?p.blob:new Blob([JSON.stringify(plPinsDoc(p,rev))],{type:"application/json"});
   return toB64(blob).then(function(d){return sendFile(cfg,{project:projForFlow(p.project),location:"",filename:name,data:d,area:PLAN_AREA})}).then(function(r){
     function after(){renderStatus();if(!$("plans").hidden)plRender();return next()}
     if(r==="ok"||r==="dup"){
-      if(part==="img") p.up.img=true; else { p.pinsRev=rev; if(r==="ok") p.upVer=v; }
+      if(part==="img") p.up.img=true; else { p.pinsRev=rev; if(r==="ok"){ p.upVer=v; p.pinsHash=ph } }
       S.authFail=false; S.retryMs=15000;
       return savePlan(p).then(after);
     }

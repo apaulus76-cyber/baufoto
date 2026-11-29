@@ -73,16 +73,19 @@ function tkRender(){
     return (a.bis||"9999").localeCompare(b.bis||"9999")||a.m-b.m;
   });
   var shown=tk.showDone?list:list.filter(function(t){return t.status!=="erledigt"});
+  var me=store.get("bf_me",""), mine=!!store.get("bf_mine",false)&&!!me;
+  if(mine) shown=shown.filter(function(t){return (t.wer||"").toLowerCase().indexOf(me.toLowerCase())>=0});
   $("tkProj").textContent=pr;
   pjWhoRefresh();
   $("tkList").innerHTML=shown.length?shown.map(function(t){
     var late=t.status!=="erledigt"&&tkIsoLate(t.bis);
-    return '<div class="trow'+(late?" late":"")+(t.status==="erledigt"?" done":"")+'" data-id="'+t.id+'"><button type="button" class="ttxt" data-act="edit"><b>'+esc(t.was)+'</b><span>'+esc(t.wer||"niemand")+' · bis '+esc(tkDate(t.bis)||"offen")+(late?" · überfällig":"")+'</span></button>'+
+    return '<div class="trow'+(late?" late":"")+(t.status==="erledigt"?" done":"")+'" data-id="'+t.id+'"><button type="button" class="ttxt" data-act="edit"><b>'+esc(t.was)+'</b><span>'+(pjColorOf(pr,t.wer)?'<i class="gdot" style="background:'+esc(pjColorOf(pr,t.wer))+'"></i>':'')+esc(t.wer||"niemand")+' · bis '+esc(tkDate(t.bis)||"offen")+(late?" · überfällig":"")+'</span></button>'+
       (function(){var sl=pjStatuses(pr), cur=pjStOf(pr,t); return '<select class="tst" aria-label="Status" style="--sc:'+esc(cur.c)+'">'+sl.map(function(s){return '<option value="'+esc(s.id)+'"'+(s.id===cur.id?' selected':'')+'>'+esc(s.n)+'</option>'}).join("")+'</select>'})()+
       '<button type="button" class="small danger" data-act="del" aria-label="Aufgabe löschen">✕</button></div>';
   }).join(""):'<div class="empty">Keine offenen Aufgaben. Neue Aufgaben trägst du unten ein oder sie kommen aus dem Protokoll.</div>';
   var nd=list.length-list.filter(function(t){return t.status!=="erledigt"}).length;
   $("tkDoneLbl").textContent="Erledigte anzeigen ("+nd+")";
+  if($("tkMine")){ $("tkMineLbl").textContent=me?"Nur meine ("+me+")":"Nur meine (Name unter Projekt → Kollegen wählen)"; $("tkMine").checked=mine }
   $("tkAdd").textContent=tk.edit?"Änderung speichern":"Aufgabe hinzufügen";
   $("tkCancel").hidden=!tk.edit;
 }
@@ -139,14 +142,14 @@ function tkSync(manual){
     var best=null; files.forEach(function(f){var m=/^Aufgaben_r(\d+)\.json$/.exec(f.name||""); if(m&&(!best||+m[1]>best.rev)) best={rev:+m[1],name:f.name}});
     var d=tkData(pr); if(!best||best.rev<=(d.rev||0)) return 0;
     return plGetJson(pr,best.name,TK_AREA).then(function(doc){
-      var d2=tkData(pr), rem=Array.isArray(doc.tasks)?doc.tasks:[], merged=tkMerge(d2.list,rem);
+      var d2=tkData(pr), rem=Array.isArray(doc.tasks)?doc.tasks:[], merged=tkMerge(d2.list,rem), sigBefore=plSig(d2.list)+"|"+schSig(d2.sch)+"|"+pjSig(d2.pj);
       var mergedSch=schMerge(d2.sch,doc.sched), mergedPj=pjMerge(d2.pj,doc.proj), sameAsRemote=plSig(merged)===plSig(rem)&&(doc.sched?schSig(mergedSch)===schSig(doc.sched):schSig(mergedSch)===schSig(null))&&pjSig(mergedPj)===pjSig(doc.proj);
       d2.list=merged; d2.rev=best.rev; if(doc.sched||d2.sch) d2.sch=mergedSch; if(doc.proj||d2.pj) d2.pj=mergedPj;
       if(sameAsRemote) d2.upVer=d2.ver||0; else {d2.ver=(d2.ver||0)+1; d2.t=d2.t||Date.now()}
-      store.set(tkKey(pr),d2); return rem.length;
+      store.set(tkKey(pr),d2); tk.remChanged=(sigBefore!==plSig(d2.list)+"|"+schSig(d2.sch)+"|"+pjSig(d2.pj)); return rem.length;
     });
   }).then(function(n){
-    tk.syncing=false; tkBar(); if(!$("tasks").hidden&&S.project===pr) tkRender(); if(S.project===pr) schRefresh();
+    tk.syncing=false; tkBar(); if(tk.remChanged&&!manual&&S.project===pr){ tk.remChanged=false; try{ window.dispatchEvent(new Event("bf-remote")) }catch(e){} } tk.remChanged=false; if(!$("tasks").hidden&&S.project===pr) tkRender(); if(S.project===pr) schRefresh();
     if(manual) $("tkMsg").textContent=n?"Abgleich fertig.":"Abgleich fertig, im Team gibt es nichts Neueres."; pump();
   },function(e){tk.syncing=false; if(manual) $("tkMsg").textContent="Abgleich nicht möglich: "+e.message});
 }
@@ -173,11 +176,14 @@ function tkNextJob(){
 function tkStep(job,cfg,next){
   var pr=job.tk, d=tkData(pr), v=d.ver||0, rev=(d.rev||0)+1, name="Aufgaben_r"+rev+".json";
   var doc={app:"BauLog "+VERSION,kind:"tasks",project:pr,rev:rev,saved:new Date().toISOString(),tasks:d.list,sched:d.sch||{items:[],tr:{},trm:0},proj:pjNorm(d.pj)};
-  return toB64(new Blob([JSON.stringify(doc,null,2)],{type:"application/json"})).then(function(b){
+  /* Keine neue Revision, wenn sich der Inhalt seit dem letzten Hochladen nicht geändert hat (spart Dateien in Teams) */
+  var hh=shHash(JSON.stringify({t:doc.tasks,s:doc.sched,p:doc.proj}));
+  if(d.upHash===hh&&(d.rev||0)>0){ var d3=tkData(pr); d3.upVer=v; store.set(tkKey(pr),d3); renderStatus(); return next() }
+  return toB64(new Blob([JSON.stringify(doc)],{type:"application/json"})).then(function(b){
     return sendFile(cfg,{project:projForFlow(pr),location:"",filename:name,data:b,area:TK_AREA});
   }).then(function(r){
     var d2=tkData(pr);
-    if(r==="ok"||r==="dup"){ d2.rev=rev; if(r==="ok") d2.upVer=v; S.authFail=false; S.retryMs=15000; store.set(tkKey(pr),d2); renderStatus(); return next() }
+    if(r==="ok"||r==="dup"){ d2.rev=rev; if(r==="ok"){ d2.upVer=v; d2.upHash=hh } S.authFail=false; S.retryMs=15000; store.set(tkKey(pr),d2); renderStatus(); return next() }
     if(r==="bad"){ d2.fail={msg:"Der Flow hat die Aufgabenliste abgelehnt (400). Ist die Flow-Erweiterung für „Aufgaben“ eingebaut?"}; store.set(tkKey(pr),d2); renderStatus(); return next() }
     if(r==="nofolder"){ d2.fail={msg:"Projektordner oder Unterordner „Aufgaben“ fehlt im Team."}; store.set(tkKey(pr),d2); renderStatus(); return next() }
     if(r==="auth"){S.authFail=true;return "auth"}

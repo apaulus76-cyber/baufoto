@@ -5,7 +5,7 @@
    Dafür ist keine Änderung am Flow nötig. Eigene Vorlagen liegen nur auf diesem Gerät (bf_tpls). */
 var PJ_KINDS=["offen","in Arbeit","erledigt","blockiert"];
 var PJ_STD=[{id:"s_offen",n:"Offen",k:"offen",c:"#B3261E"},{id:"s_arbeit",n:"In Arbeit",k:"in Arbeit",c:"#B4600A"},{id:"s_erl",n:"Erledigt",k:"erledigt",c:"#1D7A3E"},{id:"s_block",n:"Blockiert",k:"blockiert",c:"#6B2FA0"}];
-var PJ_ROLES=["Kunde","Praxisinhaber","Ansprechpartner Praxis","Montageleiter","Fachberater","Außendienst","Innendienst","Planung","Techniker","CAD/CAM-Techniker","IT-Techniker","Architekt","Bauleitung","Elektro","Sanitär","Trockenbau","Estrich","Netzwerkfirma","Schreiner","Maler"];
+var PJ_ROLES=["Kunde","Praxisinhaber","Ansprechpartner Praxis","Montageleiter","Fachberater","Außendienst","Innendienst","Planung","Techniker","CAD/CAM-Techniker","IT-Techniker","Architekt","Bauleitung","Schreinerei (Möbel)","Elektro","Sanitär","Trockenbau","Estrich","Netzwerkfirma","Schreiner","Maler"];
 var pj={tab:"chat"};
 
 function pjId(p){return p+Date.now().toString(36)+Math.random().toString(36).slice(2,5)}
@@ -28,22 +28,53 @@ function pjNorm(p){
   p=p&&typeof p==="object"?p:{};
   var stl=p.stl&&Array.isArray(p.stl.l)?{l:pjCleanSt(p.stl.l),m:p.stl.m||0}:{l:[],m:0};
   var ppl=p.ppl&&Array.isArray(p.ppl.l)?p.ppl.l.filter(function(x){return x&&typeof x==="object"&&typeof x.id==="string"&&x.id}).map(function(x){
-    return {id:x.id.slice(0,40),n:String(x.n||"").slice(0,80),r:String(x.r||"").slice(0,60),f:String(x.f||"").slice(0,80),t:String(x.t||"").slice(0,40),e:String(x.e||"").slice(0,120),m:x.m||0,del:x.del?true:undefined}
+    return {id:x.id.slice(0,40),n:String(x.n||"").slice(0,80),r:String(x.r||"").slice(0,60),f:String(x.f||"").slice(0,80),t:String(x.t||"").slice(0,40),e:String(x.e||"").slice(0,120),c:/^#[0-9a-fA-F]{6}$/.test(x.c||"")?x.c:"",m:x.m||0,del:x.del?true:undefined}
   }):[];
   var ch=p.chat&&typeof p.chat==="object"?{u:pjUrl(p.chat.u),m:p.chat.m||0}:{u:"",m:0};
-  return {stl:stl,ppl:{l:ppl},chat:ch};
+  var o={stl:stl,ppl:{l:ppl},chat:ch};
+  PJ_LISTS.forEach(function(k){ o[k]={l:pjCleanList(p[k]&&p[k].l)} });
+  o.lf=pjCleanObj(p.lf);
+  return o;
 }
+/* weitere Listen des Projekts (Räume, Dokumente, Betriebsurlaub, Kollegen, Besprechungen, Erstbegehung, Planrückläufer):
+   je Eintrag gewinnt die neuere Änderung (Feld m), gelöschte Einträge bleiben als Marke (del) */
+var PJ_LISTS=["rm","dc","bu","cr","bs","eb","rl","ax","bg"];
+function pjCleanVal(v,d){
+  if(v==null) return v;
+  if(typeof v==="string") return v.slice(0,4000);
+  if(typeof v==="number"||typeof v==="boolean") return v;
+  if(d>3) return undefined;
+  if(Array.isArray(v)) return v.slice(0,300).map(function(x){return pjCleanVal(x,d+1)}).filter(function(x){return x!==undefined});
+  if(typeof v==="object"){ var o={}; Object.keys(v).slice(0,60).forEach(function(k){ var r=pjCleanVal(v[k],d+1); if(r!==undefined) o[k.slice(0,20)]=r }); return o }
+  return undefined;
+}
+function pjCleanList(l){
+  return (Array.isArray(l)?l:[]).filter(function(x){return x&&typeof x==="object"&&typeof x.id==="string"&&x.id}).map(function(x){ var o=pjCleanVal(x,0); o.id=x.id.slice(0,40); o.m=+x.m||0; if(x.del) o.del=true; else delete o.del; return o });
+}
+function pjCleanObj(x){ if(!x||typeof x!=="object") return {m:0}; var o=pjCleanVal(x,0)||{}; o.m=+x.m||0; return o }
+/* Hilfen für die Listen */
+function pjLive(p,k){return p[k].l.filter(function(x){return !x.del})}
+function pjSet(pr,k,item){
+  var p=pjGet(pr), now=Date.now(), l=p[k].l, hit=false; item.m=now;
+  l.forEach(function(x,i){ if(x.id===item.id){ l[i]=item; hit=true } }); if(!hit) l.push(item);
+  pjPut(pr,p); return item;
+}
+function pjRemove(pr,k,id){ var p=pjGet(pr), now=Date.now(); p[k].l.forEach(function(x){ if(x.id===id){x.del=true;x.m=now} }); pjPut(pr,p) }
 function pjUrl(u){u=String(u||"").trim().slice(0,1500); return /^https:\/\/[^\s]+$/i.test(u)?u:""}
 function pjGet(pr){return pjNorm(tkData(pr).pj)}
 function pjPut(pr,p){var d=tkData(pr); d.pj=p; tkWrite(pr,d)}
 function pjMerge(a,b){
   a=pjNorm(a); b=pjNorm(b);
   var st=tkMerge(a.stl.l,b.stl.l), pp=tkMerge(a.ppl.l,b.ppl.l);
-  return {stl:{l:st,m:Math.max(a.stl.m,b.stl.m)},ppl:{l:pp},chat:(b.chat.m>a.chat.m?b.chat:a.chat)};
+  var o={stl:{l:st,m:Math.max(a.stl.m,b.stl.m)},ppl:{l:pp},chat:(b.chat.m>a.chat.m?b.chat:a.chat)};
+  PJ_LISTS.forEach(function(k){ o[k]={l:tkMerge(a[k].l,b[k].l)} });
+  o.lf=(b.lf.m>a.lf.m?b.lf:a.lf);
+  return o;
 }
 function pjSig(p){
-  p=pjNorm(p); if(!p.stl.l.length&&!p.ppl.l.length&&!p.chat.u&&!p.chat.m) return "";
-  return plSig(p.stl.l)+"|"+plSig(p.ppl.l)+"|"+p.chat.u+"|"+p.chat.m;
+  p=pjNorm(p); var ex=PJ_LISTS.map(function(k){return plSig(p[k].l)}).join("|");
+  if(!p.stl.l.length&&!p.ppl.l.length&&!p.chat.u&&!p.chat.m&&!p.lf.m&&!/[^|\[\]]/.test(ex)) return "";
+  return plSig(p.stl.l)+"|"+plSig(p.ppl.l)+"|"+p.chat.u+"|"+p.chat.m+"|"+ex+"|"+p.lf.m;
 }
 /* aktive Status eines Projekts (ohne eigene Liste: die Standardliste) */
 function pjStatuses(pr){
@@ -57,6 +88,15 @@ function pjStOf(pr,t){
   if(x&&x.k!==t.status) x=null;            // wurde der Status anderswo geändert (z. B. im Protokoll), gilt die Art
   if(!x) x=l.filter(function(s){return s.k===t.status})[0];
   return x||{id:"",n:t.status,k:t.status,c:"#667085"};
+}
+/* Farbe einer Person: eigene Farbe, sonst die Farbe des gleichnamigen Gewerks, sonst eine feste Farbe aus dem Namen */
+function pjColorOf(pr,name){
+  name=String(name||"").trim(); if(!name) return "";
+  var x=pjGet(pr).ppl.l.filter(function(p){return !p.del&&p.n.toLowerCase()===name.toLowerCase()})[0];
+  if(x&&x.c) return x.c;
+  var s=typeof schGet==="function"?schGet(pr):null;
+  if(x){ var g=x.r||x.f; if(g&&s&&((s.tc&&s.tc[g])||schGwDef().some(function(d){return d.n===g}))) return schGColor(s,g) }
+  return x?schGColor(s,x.n):"";
 }
 function pjWho(pr){return pjGet(pr).ppl.l.filter(function(x){return !x.del&&x.n}).sort(function(a,b){return a.n.localeCompare(b.n,"de")})}
 function pjWhoRefresh(){
@@ -80,7 +120,7 @@ function pjOpen(tab){
 }
 function pjClose(){$("projSet").hidden=true; pjWhoRefresh()}
 function pjTabs(){
-  var T=[["chat","Chat"],["ppl","Beteiligte"],["st","Status"],["tpl","Vorlagen"]];
+  var T=[["chat","Chat"],["ppl","Beteiligte"],["st","Status"],["tpl","Vorlagen"]].concat(Object.keys(RM_TABS).map(function(k){return [k,RM_TABS[k]]}));
   return '<div class="pjtabs" role="tablist">'+T.map(function(t){return '<button type="button" role="tab" data-tab="'+t[0]+'" aria-selected="'+(pj.tab===t[0])+'">'+t[1]+'</button>'}).join("")+'</div>';
 }
 function pjRender(){
@@ -95,13 +135,15 @@ function pjRender(){
   } else if(pj.tab==="ppl"){
     var l=p.ppl.l.filter(function(x){return !x.del}).sort(function(a,b){return (a.r||"").localeCompare(b.r||"","de")||a.n.localeCompare(b.n,"de")});
     h+='<div class="help" style="margin:0 0 10px">Wer ist am Projekt beteiligt? Aus dieser Liste wählst du die Zuständigen bei Aufgaben und Terminen. Du kannst dort auch jederzeit einen anderen Namen frei eintippen.</div><div id="pjPpl">'+
-      (l.length?l.map(function(x){return '<div class="pjp" data-id="'+esc(x.id)+'"><div class="pjg"><input type="text" data-f="n" value="'+esc(x.n)+'" placeholder="Name" aria-label="Name" maxlength="80"><input type="text" data-f="r" list="pjRoles" value="'+esc(x.r)+'" placeholder="Rolle" aria-label="Rolle" maxlength="60"><input type="text" data-f="f" value="'+esc(x.f)+'" placeholder="Firma" aria-label="Firma" maxlength="80"><input type="tel" data-f="t" value="'+esc(x.t)+'" placeholder="Telefon" aria-label="Telefon" maxlength="40"><input type="email" data-f="e" value="'+esc(x.e)+'" placeholder="E-Mail" aria-label="E-Mail" maxlength="120"></div><button type="button" class="small danger" data-act="pDel" aria-label="Entfernen">✕</button></div>'}).join(""):'<div class="empty">Noch niemand eingetragen.</div>')+
+      (l.length?l.map(function(x){return '<div class="pjp" data-id="'+esc(x.id)+'"><input type="color" class="gcol" data-f="c" value="'+esc(pjColorOf(pr,x.n)||"#667085")+'" aria-label="Farbe"><div class="pjg"><input type="text" data-f="n" value="'+esc(x.n)+'" placeholder="Name" aria-label="Name" maxlength="80"><input type="text" data-f="r" list="pjRoles" value="'+esc(x.r)+'" placeholder="Rolle" aria-label="Rolle" maxlength="60"><input type="text" data-f="f" value="'+esc(x.f)+'" placeholder="Firma" aria-label="Firma" maxlength="80"><input type="tel" data-f="t" value="'+esc(x.t)+'" placeholder="Telefon" aria-label="Telefon" maxlength="40"><input type="email" data-f="e" value="'+esc(x.e)+'" placeholder="E-Mail" aria-label="E-Mail" maxlength="120"></div><button type="button" class="small danger" data-act="pDel" aria-label="Entfernen">✕</button></div>'}).join(""):'<div class="empty">Noch niemand eingetragen.</div>')+
       '</div><datalist id="pjRoles">'+PJ_ROLES.map(function(r){return '<option value="'+esc(r)+'">'}).join("")+'</datalist><div class="acts"><button type="button" class="primary" data-act="pAdd">+ Person</button></div>';
   } else if(pj.tab==="st"){
     var own=p.stl.l.filter(function(x){return !x.del}).length>0, sl=pjStatuses(pr);
     h+='<div class="help" style="margin:0 0 10px">Die Status gelten für die Aufgaben dieses Projekts. Jeder Status gehört zu einer Art: „offen“, „in Arbeit“, „erledigt“ oder „blockiert“. Die Art bestimmt, wie er in Statistik, Termin-Fortschritt und Protokoll zählt. '+(own?'Dieses Projekt hat eine eigene Liste.':'Dieses Projekt nutzt noch die Standardliste, jede Änderung legt eine eigene an.')+'</div><div id="pjSt">'+
       sl.map(function(x,i){return '<div class="pjs" data-id="'+esc(x.id)+'"><input type="color" data-f="c" value="'+esc(pjColor(x.c))+'" aria-label="Farbe"><input type="text" data-f="n" value="'+esc(x.n)+'" maxlength="30" aria-label="Name"><select data-f="k" aria-label="Art">'+PJ_KINDS.map(function(k){return '<option'+(k===x.k?' selected':'')+'>'+k+'</option>'}).join("")+'</select><button type="button" class="small" data-act="sUp"'+(i?'':' disabled')+' aria-label="nach oben">↑</button><button type="button" class="small danger" data-act="sDel" aria-label="Entfernen">✕</button></div>'}).join("")+
       '</div><div class="acts"><button type="button" data-act="sStd">Als Standard für neue Projekte speichern</button><button type="button" data-act="sReset">Auf Standard zurücksetzen</button><button type="button" class="primary" data-act="sAdd">+ Status</button></div><div class="help" id="pjMsg"></div>';
+  } else if(RM_TABS[pj.tab]){
+    h+=rmRenderTab(pr,p);
   } else {
     var tp=pjTpls();
     h+='<div class="help" style="margin:0 0 10px">Vorlagen füllen ein Projekt mit Status, Beteiligten, Terminen und Aufgaben. Es wird nur hinzugefügt, nichts gelöscht.</div>'+
@@ -122,14 +164,14 @@ function pjTpls(){var l=store.get("bf_tpls",[]); return Array.isArray(l)?l.filte
 var PJ_DENT={
   stl:[{n:"Offen",k:"offen",c:"#B3261E"},{n:"Rückfrage offen",k:"offen",c:"#1565C0"},{n:"In Arbeit",k:"in Arbeit",c:"#B4600A"},{n:"Wartet auf Freigabe",k:"in Arbeit",c:"#8D6E00"},{n:"Blockiert",k:"blockiert",c:"#6B2FA0"},{n:"Erledigt",k:"erledigt",c:"#1D7A3E"}],
   ppl:["Kunde","Praxisinhaber","Ansprechpartner Praxis","Montageleiter","Fachberater","Außendienst","Innendienst","Planung","Techniker","CAD/CAM-Techniker","IT-Techniker","Architekt","Bauleitung","Elektro","Sanitär","Trockenbau","Estrich","Netzwerkfirma","Schreiner","Maler"],
-  tr:{"Elektro":5,"Sanitär":5,"Trockenbau":5,"Estrich":5,"Maler":5,"Montage":5,"Netzwerk":5},
+  tr:{"Henry Schein":5,"Fa. Denk":5,"Mann Möbel":5,"Praxis":5,"Elektro":5,"Sanitär":5,"Trockenbau":5,"Estrich":5,"Maler":5,"Netzwerk / IT":5},
   /* Phase, dann Vorgänge: [Name, Arbeitstage, Gewerk, Vorgänger (Namen)]; Meilenstein: Tage 0 */
   sch:[
-    ["Grundlagen",[["Objektaufnahme",2,"Montageleitung"],["Erstbegehungsprotokoll",1,"Montageleitung",["Objektaufnahme"]],["Grundlagenbericht",2,"Innendienst",["Erstbegehungsprotokoll"]]]],
-    ["Planung",[["Planungsbesprechung",1,"Planung",["Grundlagenbericht"]],["Installationsplan erstellen",5,"Planung",["Planungsbesprechung"]],["Planfreigabe Kunde",5,"Kunde",["Installationsplan erstellen"]]]],
-    ["Vorbereitung",[["Auftrag und Pläne prüfen",2,"Montageleitung",["Planfreigabe Kunde"]],["Baustelle besichtigen",1,"Montageleitung",["Auftrag und Pläne prüfen"]],["Elektro Rohinstallation",5,"Elektro",["Baustelle besichtigen"]],["Sanitär Rohinstallation",5,"Sanitär",["Baustelle besichtigen"]],["Trockenbau",5,"Trockenbau",["Elektro Rohinstallation","Sanitär Rohinstallation"]],["Estrich",3,"Estrich",["Trockenbau"]],["Maler",3,"Maler",["Estrich"]],["Netzwerk und IT vorbereiten",2,"Netzwerk",["Maler"]],["Techniker einplanen",1,"Montageleitung",["Baustelle besichtigen"]]]],
-    ["Montage",[["Anlieferung",1,"Montage",["Netzwerk und IT vorbereiten","Techniker einplanen"]],["Montage Behandlungseinheiten",5,"Montage",["Anlieferung"]],["Funktionsprüfung",2,"Montage",["Montage Behandlungseinheiten"]],["Einweisung",1,"Montage",["Funktionsprüfung"]]]],
-    ["Abschluss",[["Restpunkte abarbeiten",3,"Montageleitung",["Einweisung"]],["Abnahme",0,"",["Restpunkte abarbeiten"]],["Dokumentation fertigstellen",2,"Montageleitung",["Abnahme"]]]]
+    ["Grundlagen",[["Objektaufnahme",2,"Henry Schein"],["Erstbegehungsprotokoll",1,"Henry Schein",["Objektaufnahme"]],["Grundlagenbericht",2,"Henry Schein",["Erstbegehungsprotokoll"]]]],
+    ["Planung",[["Planungsbesprechung",1,"Henry Schein",["Grundlagenbericht"]],["Installationsplan erstellen",5,"Henry Schein",["Planungsbesprechung"]],["Planfreigabe Kunde",5,"Praxis",["Installationsplan erstellen"]]]],
+    ["Vorbereitung",[["Auftrag und Pläne prüfen",2,"Henry Schein",["Planfreigabe Kunde"]],["Baustelle besichtigen",1,"Henry Schein",["Auftrag und Pläne prüfen"]],["Elektro Rohinstallation",5,"Elektro",["Baustelle besichtigen"]],["Sanitär Rohinstallation",5,"Sanitär",["Baustelle besichtigen"]],["Trockenbau",5,"Trockenbau",["Elektro Rohinstallation","Sanitär Rohinstallation"]],["Estrich",3,"Estrich",["Trockenbau"]],["Maler",3,"Maler",["Estrich"]],["Netzwerk und IT vorbereiten",2,"Netzwerk / IT",["Maler"]],["Techniker einplanen",1,"Henry Schein",["Baustelle besichtigen"]]]],
+    ["Montage",[["Anlieferung",1,"Henry Schein",["Netzwerk und IT vorbereiten","Techniker einplanen"]],["Montage Behandlungseinheiten",5,"Henry Schein",["Anlieferung"]],["Funktionsprüfung",2,"Henry Schein",["Montage Behandlungseinheiten"]],["Einweisung",1,"Henry Schein",["Funktionsprüfung"]]]],
+    ["Abschluss",[["Restpunkte abarbeiten",3,"Henry Schein",["Einweisung"]],["Abnahme",0,"",["Restpunkte abarbeiten"]],["Dokumentation fertigstellen",2,"Henry Schein",["Abnahme"]]]]
   ],
   tasks:["Vor Montage: Auftrag geprüft","Vor Montage: Pläne geprüft","Vor Montage: Baustelle besucht","Vor Montage: Elektro fertig","Vor Montage: Sanitär fertig","Vor Montage: Techniker eingeplant","Montage: Lieferung vollständig","Montage: Montage abgeschlossen","Montage: Funktionsprüfung abgeschlossen","Montage: Einweisung durchgeführt","Abschluss: Restpunkte dokumentiert","Abschluss: Übergabe erfolgt","Abschluss: Dokumentation fertig"]
 };
@@ -169,7 +211,7 @@ function pjApply(tplId){
     if(tpl){
       var idm={}; tpl.items.forEach(function(x){idm[x.id]=pjId("s")});
       items=tpl.items.map(function(x){ var c=JSON.parse(JSON.stringify(x)); c.id=idm[x.id]; c.p=x.p?(idm[x.p]||""):""; c.dp=(x.dp||[]).map(function(q){return idm[q]}).filter(Boolean); c.tk=[]; c.s=sdStr(sn+(x.so||0)); c.pr=0; delete c.so; delete c.as; delete c.ae; delete c.hi; c.m=Date.now(); return c });
-      Object.keys(tpl.tr||{}).forEach(function(g){ if(!Object.prototype.hasOwnProperty.call(s.tr,g)) s.tr[g]=tpl.tr[g]===7?7:5 });
+      Object.keys(tpl.tr||{}).forEach(function(g){ if(!Object.prototype.hasOwnProperty.call(s.tr,g)) s.tr[g]=sdWdN(tpl.tr[g]) });
     } else {
       items=pjDentAsTpl(sdStr(sn)); Object.keys(PJ_DENT.tr).forEach(function(g){ if(!Object.prototype.hasOwnProperty.call(s.tr,g)) s.tr[g]=PJ_DENT.tr[g] });
     }
@@ -207,7 +249,7 @@ $("pjBody").addEventListener("click",function(e){
     if(raw&&!u){pjMsg("Der Link muss mit https:// beginnen und darf keine Leerzeichen enthalten.",true);return}
     p.chat={u:u,m:now}; pjPut(pr,p); pjRender(); pjMsg(u?"Gespeichert.":"Link entfernt."); return;
   }
-  if(a==="pAdd"){ p.ppl.l.push({id:pjId("p"),n:"",r:"",f:"",t:"",e:"",m:now}); pjPut(pr,p); pjRender(); var ins=$("pjPpl").querySelectorAll(".pjp"); var last=ins[ins.length-1]; if(last){ var f=last.querySelector("input"); if(f) f.focus() } return }
+  if(a==="pAdd"){ p.ppl.l.push({id:pjId("p"),n:"",r:"",f:"",t:"",e:"",c:SC_PAL[p.ppl.l.length%SC_PAL.length],m:now}); pjPut(pr,p); pjRender(); var ins=$("pjPpl").querySelectorAll(".pjp"); var last=ins[ins.length-1]; if(last){ var f=last.querySelector("input"); if(f) f.focus() } return }
   if(a==="pDel"){
     if(t.getAttribute("data-sure")!=="1"){t.setAttribute("data-sure","1");t.textContent="Löschen?";setTimeout(function(){if(t.isConnected){t.removeAttribute("data-sure");t.textContent="✕"}},3500);return}
     p.ppl.l.forEach(function(x){ if(x.id===id){x.del=true;x.m=now} }); pjPut(pr,p); pjRender(); pjWhoRefresh(); return;

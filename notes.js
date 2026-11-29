@@ -184,7 +184,7 @@ function openNote(n){
   nt.n=n; nt.pg=0; nt.undo=[]; nt.redo=[]; nt.cur=null; nt.erase=null; nt.zoom=1;
   $("ntTitle").value=n.title||""; fillNtLoc(n); $("ntDel").textContent="Notiz löschen"; $("ntDel").removeAttribute("data-sure"); $("ntDelPg").textContent="Seite löschen"; $("ntDelPg").removeAttribute("data-sure");
   store.set("bf_openNote",n.id); ntRestoreBackup(n); $("ntTitle").value=n.title||""; $("ntText").value=n.text||""; $("ntCop").open=!!(n.text&&n.text.trim()!==(n.tplText||"").trim()); ntRecInit();
-  $("noteEd").hidden=false; sizeNote(); ntSync();
+  $("noteEd").hidden=false; ntFocusApply(); sizeNote(); ntSync();
 }
 function noteEmpty(n){return !(n.text&&n.text.trim()&&n.text.trim()!==(n.tplText||"").trim())&&n.pages.every(function(p){return !p.strokes.length&&!ntxSorted(p).length&&!(p.imgs&&p.imgs.length)})}
 function closeNote(){
@@ -794,3 +794,48 @@ function ntRestoreBackup(n){
   var b=store.get("bf_noteBackup",null); if(!b||b.id!==n.id) return;
   if((b.text||"")!==(n.text||"")||(b.title||"")!==(n.title||"")){ n.text=b.text||""; n.title=b.title||n.title; n.edited=true; n.ready=false; saveNote(n) }
 }
+
+
+/* ---------- Fokusmodus: Seite groß, Leisten weg ---------- */
+function ntFocusApply(){
+  var on=!!store.get("bf_ntfocus",false), ed=$("noteEd");
+  ed.classList.toggle("focus",on); if(!on) ed.classList.remove("notools");
+  $("ntFocus").setAttribute("aria-pressed",String(on)); $("ntFocusBar").hidden=!on;
+  $("ntFTools").setAttribute("aria-pressed",String(ed.classList.contains("notools")));
+}
+function ntFit(){
+  var avail=Math.min(nstage.clientWidth-12,980); if(avail<50) return;
+  nt.zoom=Math.max(.4,Math.min(3,(nstage.clientHeight-14)/(avail*PH))); sizeNote();
+}
+function ntFocusSet(on){
+  store.set("bf_ntfocus",!!on); ntFocusApply();
+  setTimeout(function(){ if(!$("noteEd").hidden&&nt.n){ if(on) ntFit(); else { nt.zoom=1; sizeNote() } } },40);
+}
+$("ntFocus").addEventListener("click",function(){ntFocusSet(!store.get("bf_ntfocus",false))});
+$("ntFOff").addEventListener("click",function(){ntFocusSet(false)});
+$("ntFFit").addEventListener("click",ntFit);
+$("ntFPrev").addEventListener("click",function(){$("ntPrev").click()});
+$("ntFNext").addEventListener("click",function(){$("ntNext").click()});
+$("ntFTools").addEventListener("click",function(){
+  var ed=$("noteEd"); ed.classList.toggle("notools"); ntFocusApply();
+  setTimeout(function(){ if(nt.n) ntFit() },40);
+});
+new MutationObserver(function(){ $("ntFPg").textContent=$("ntPg").textContent }).observe($("ntPg"),{childList:true,characterData:true,subtree:true});
+
+/* ---------- Bildschirmtastatur: Editor passt sich der sichtbaren Fläche an, unteres Feld schwebt als Glas ---------- */
+function ntKbUpdate(){
+  var ed=$("noteEd"), vv=window.visualViewport; if(!vv) return;
+  var ae=document.activeElement, typing=!ed.hidden&&ae&&/^(TEXTAREA|INPUT)$/.test(ae.tagName)&&ed.contains(ae);
+  var kb=Math.round(window.innerHeight-vv.height-vv.offsetTop);
+  if(typing&&kb>120){
+    ed.classList.add("kbopen"); ed.classList.toggle("kbtight",vv.height<560);
+    ed.style.top=Math.round(vv.offsetTop)+"px"; ed.style.bottom="auto"; ed.style.height=Math.round(vv.height)+"px";
+    try{ ae.scrollIntoView({block:"nearest"}) }catch(e){}
+  } else if(ed.classList.contains("kbopen")){
+    ed.classList.remove("kbopen","kbtight"); ed.style.top=""; ed.style.bottom=""; ed.style.height="";
+    setTimeout(function(){ if(!ed.hidden&&nt.n) sizeNote() },60);
+  }
+}
+if(window.visualViewport){ window.visualViewport.addEventListener("resize",ntKbUpdate); window.visualViewport.addEventListener("scroll",ntKbUpdate) }
+document.addEventListener("focusin",function(){setTimeout(ntKbUpdate,60)});
+document.addEventListener("focusout",function(){setTimeout(ntKbUpdate,120)});

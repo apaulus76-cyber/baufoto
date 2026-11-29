@@ -69,7 +69,7 @@ document.addEventListener("keydown",function(e){
 });
 
 /* ---------- Hauptmenü (Seitenleiste / Streifen) ---------- */
-var NAV_PANELS=[["notes","notesBtn"],["protModal","protBtn"],["plans","plansBtn"],["floors","floorBtn"],["tasks","tasksBtn"],["sched","schedBtn"],["stats","statBtn"],["projSet","projSetBtn"],["search","searchBtn"],["settings","settingsBtn"]];
+var NAV_PANELS=[["notes","notesBtn"],["protModal","protBtn"],["plans","plansBtn"],["floors","floorBtn"],["tasks","tasksBtn"],["sched","schedBtn"],["stats","statBtn"],["overview","ovBtn"],["projSet","projSetBtn"],["search","searchBtn"],["settings","settingsBtn"]];
 function navOpenCount(){return document.querySelectorAll(".editor:not([hidden]),.modal:not([hidden])").length}
 function navMark(){
   var cur="navHome"; NAV_PANELS.forEach(function(p){ if($(p[0])&&!$(p[0]).hidden) cur=p[1] });

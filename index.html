@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://*.powerplatform.com https://*.logic.azure.com https://*.api.flow.microsoft.com http://localhost:* http://127.0.0.1:*; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://api.open-meteo.com https://*.powerplatform.com https://*.logic.azure.com https://*.api.flow.microsoft.com http://localhost:* http://127.0.0.1:*; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#2b7bf0">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -36,6 +36,7 @@
     <button id="schedBtn" type="button" aria-label="Terminplan"><span>Termine</span></button>
     <button id="statBtn" type="button" aria-label="Statistik"><span>Statistik</span></button>
     <button id="projSetBtn" type="button" aria-label="Projekt: Beteiligte, Status, Vorlagen"><span>Projekt</span></button>
+    <button id="ovBtn" type="button" aria-label="Übersicht: Dashboard, Kalender, Mängel, Bericht, Sicherung"><span>Übersicht</span></button>
     <button id="chatBtn" type="button" aria-label="Teams-Chat des Projekts öffnen"><span>Chat</span></button>
     <button id="searchBtn" type="button" aria-label="Suche"><span>Suche</span></button>
     <button id="settingsBtn" type="button" aria-label="Einstellungen" class="railend"><span>Optionen</span></button>
@@ -123,6 +124,13 @@
     <div class="plist" id="projList" role="listbox"></div>
     <div id="projNewBox" hidden>
       <div class="result warn" id="projNewWarn"></div>
+      <div id="projNewTeams" hidden>
+        <div class="field"><label for="pnStd" class="sub">Standard</label><select id="pnStd" style="width:100%"><option value="dent">Dental/Montage (Praxis)</option><option value="leer">Leer (nur Grundordner)</option></select></div>
+        <div class="field"><label for="pnFolders" class="sub">Ordner im Teams-Kanal (eine Zeile je Ordner, mit „/“ für Unterordner)</label><textarea id="pnFolders" rows="9" style="width:100%"></textarea></div>
+        <label class="chk"><input type="checkbox" id="pnOutlook" checked><span>Outlook-Ordner mit anlegen</span></label>
+        <div class="help" id="pnTMsg"></div>
+        <div class="acts"><button type="button" id="pnGo" class="primary">In Teams anlegen lassen</button></div>
+      </div>
       <div class="acts"><button type="button" id="projNewNo">Zurück</button><button type="button" id="projNewYes" class="primary">Trotzdem anlegen</button></div>
     </div>
     <div class="acts">
@@ -322,6 +330,7 @@
   <div class="edtop">
     <button id="ntBack" type="button">Zurück</button>
     <input type="text" id="ntTitle" maxlength="60" placeholder="Titel der Notiz" aria-label="Titel der Notiz" autocomplete="off" style="flex:1;min-height:42px">
+    <button id="ntFocus" type="button" aria-pressed="false" title="Seite groß: Leisten ausblenden">Fokus</button>
     <button id="ntDone" type="button" class="primary">Fertig</button>
   </div>
   <div class="edtools" role="group" aria-label="Werkzeug">
@@ -337,7 +346,7 @@
     <span class="zoomlbl" id="ntZoomLbl">100 %</span>
     <button id="ntZoomIn" type="button" aria-label="Vergrößern">+</button>
   </div>
-  <div class="edtools" role="group" aria-label="Foto und Auswahl">
+  <div class="edtools ntrow2" role="group" aria-label="Foto und Auswahl">
     <button id="ntImgBtn" type="button">+ Foto</button>
     <button id="ntSel" class="tool" type="button" aria-pressed="false" title="Bereich oder Foto antippen/aufziehen, dann verschieben">Auswahl</button>
     <button id="ntGap" class="tool" type="button" aria-pressed="false" title="Ab der Stelle nach unten ziehen: alles darunter rutscht mit">Platz</button>
@@ -350,6 +359,10 @@
         <select id="ntTxSz" aria-label="Schriftgröße"><option value="0">Klein</option><option value="1" selected>Mittel</option><option value="2">Groß</option></select>
         <button type="button" id="ntTxDel" class="danger small">Löschen</button><button type="button" id="ntTxOk" class="small primary">OK</button></div>
     </div>
+  </div>
+  <div class="ntfbar" id="ntFocusBar" hidden>
+    <button id="ntFPrev" type="button" aria-label="Vorherige Seite">‹</button><span id="ntFPg"></span><button id="ntFNext" type="button" aria-label="Nächste Seite">›</button>
+    <button id="ntFFit" type="button">Ganze Seite</button><button id="ntFTools" type="button" aria-pressed="false">Werkzeuge</button><button id="ntFOff" type="button" class="primary">Fokus aus</button>
   </div>
   <div class="edbot">
     <div class="row">
@@ -437,6 +450,7 @@
     <button id="fvListB" class="tool" type="button" aria-pressed="false">Bauteile</button>
     <button id="fvPinB" class="tool" type="button" aria-pressed="false">Foto</button>
     <button id="fvAngB" class="tool" type="button" aria-pressed="false">Winkel zeigen</button>
+    <button id="fvCadB" class="tool" type="button" aria-pressed="true">CAD-Look: an</button>
     <button id="fvStyB" class="tool" type="button" aria-pressed="false">Symbole: einfach</button>
     <button id="fvBgB" type="button">Unterlage</button>
     <button id="fvCalB" class="tool" type="button" aria-pressed="false">Maßstab setzen</button>
@@ -498,6 +512,7 @@
   <div class="sheet" role="dialog" aria-modal="true" aria-label="Aufgabenliste">
     <h2 style="margin-top:0">Aufgaben · <span id="tkProj"></span></h2>
     <label class="snap" style="margin-bottom:8px"><input type="checkbox" id="tkDone"> <span id="tkDoneLbl">Erledigte anzeigen</span></label>
+    <label class="snap" style="margin-bottom:8px"><input type="checkbox" id="tkMine"> <span id="tkMineLbl">Nur meine</span></label>
     <div id="tkList"></div>
     <div class="field" style="margin-top:12px">
       <label for="tkWas">Was ist zu tun?</label>
@@ -545,6 +560,8 @@
     <div class="field">
       <label for="cfgListUrl">Adresse der Projektliste (zweiter Flow, optional)</label>
       <input type="url" id="cfgListUrl" placeholder="https://…powerplatform.com/…" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label for="cfgNewUrl">Adresse „Projekt in Teams anlegen“ (dritter Flow, optional)</label>
+      <input type="url" id="cfgNewUrl" placeholder="https://…powerplatform.com/…" autocomplete="off" autocapitalize="off" spellcheck="false">
     </div>
     <div class="field">
       <label for="cfgKey">Schlüssel (gilt für beide Flows)</label>
@@ -618,9 +635,14 @@
     <div class="field" id="schERowPar"><label for="schEPar">Gehört zu Phase</label><select id="schEPar" style="width:100%"></select></div>
     <div class="field" id="schERowG"><label for="schEG">Gewerk</label>
       <div class="row"><input type="text" id="schEG" list="schGList" maxlength="40" autocomplete="off" placeholder="z. B. Elektro, Trockenbau" style="flex:2">
-      <select id="schEWd" style="flex:1.2" aria-label="Arbeitswoche des Gewerks"><option value="5">5 Tage</option><option value="7">7 Tage</option></select></div>
+      <select id="schEWd" style="flex:1.2" aria-label="Arbeitswoche des Gewerks"><option value="5">Mo–Fr, ohne Feiertage</option><option value="6">Mo–Fr, Feiertage arbeiten</option><option value="7">7 Tage</option></select></div>
       <datalist id="schGList"></datalist>
+      <div class="gchips" id="schGChips"></div>
       <div class="help">5 Tage = Montag bis Freitag, 7 Tage = Montag bis Sonntag. Gilt für alle Vorgänge dieses Gewerks.</div></div>
+    <div class="field" id="schERowOrd"><label>Reihenfolge</label><div class="row" style="flex-wrap:wrap">
+      <button id="schEUp" type="button" class="small">↑ Nach oben</button><button id="schEDn" type="button" class="small">↓ Nach unten</button>
+      <button id="schEInsT" type="button" class="small">+ Vorgang darunter</button><button id="schEInsM" type="button" class="small">+ Meilenstein darunter</button></div>
+      <div class="help">„Darunter“ speichert diesen Eintrag und legt direkt dahinter einen neuen an, bei einer Phase als ersten Eintrag darin. Die Termine ändern sich durch das Verschieben nicht.</div></div>
     <div class="field" id="schERowWv"><label for="schEWv">Zuständig</label><input type="text" id="schEWv" list="pjWho" maxlength="80" autocomplete="off" placeholder="aus der Beteiligtenliste wählen oder frei eintippen"></div>
     <div class="field" id="schERowS"><div class="row">
       <div style="flex:1.3"><label for="schES">Start</label><input type="date" id="schES" style="width:100%;min-height:46px"></div>
@@ -648,8 +670,8 @@
     <h2 style="margin-top:0">Gewerke und Arbeitswoche</h2>
     <div class="help" style="margin:0 0 10px">Für jedes Gewerk legst du fest, ob es Montag bis Freitag oder an 7 Tagen pro Woche arbeitet. Die Dauer in Arbeitstagen und die automatische Verschiebung richten sich danach. Vorgänge ohne Gewerk zählen Montag bis Freitag.</div>
     <div id="schTrList"></div>
-    <div class="row" style="margin-top:10px"><input type="text" id="schTrName" maxlength="40" placeholder="Neues Gewerk" autocomplete="off" style="flex:2"><select id="schTrWd" style="flex:1.2"><option value="5">5 Tage</option><option value="7">7 Tage</option></select><button id="schTrAdd" type="button" class="primary">Hinzufügen</button></div>
-    <div class="acts"><button id="schTrClose" type="button" class="primary">Fertig</button></div>
+    <div class="row" style="margin-top:10px"><input type="text" id="schTrName" maxlength="40" placeholder="Neues Gewerk" autocomplete="off" style="flex:2"><select id="schTrWd" style="flex:1.2"><option value="5">Mo–Fr, ohne Feiertage</option><option value="6">Mo–Fr, Feiertage arbeiten</option><option value="7">7 Tage</option></select><button id="schTrAdd" type="button" class="primary">Hinzufügen</button></div>
+    <div class="acts" style="flex-wrap:wrap"><button id="schTrDef" type="button">Standard-Gewerke übernehmen</button><button id="schTrSave" type="button">Liste als Standard speichern</button><button id="schTrClose" type="button" class="primary">Fertig</button></div>
   </div>
 </div>
 
@@ -690,6 +712,13 @@
 </div>
 <datalist id="pjWho"></datalist>
 
+<!-- Übersicht -->
+<div class="editor" id="overview" hidden>
+  <div class="edtop"><button id="ovClose" type="button">Schließen</button><strong id="ovTitle" style="flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Übersicht</strong></div>
+  <div class="pjtabs" id="ovTabs" style="padding:8px 12px 0"></div>
+  <div class="nlist" id="ovBody"></div>
+</div>
+
 <!-- Statistik -->
 <div class="editor" id="stats" hidden>
   <div class="edtop">
@@ -713,7 +742,21 @@
 <script src="tasks.js"></script>
 <script src="schedule.js"></script>
 <script src="projekt.js"></script>
+<script src="raeume.js"></script>
 <script src="search.js"></script>
+<script src="uebersicht.js"></script>
+<script src="hilfe.js"></script>
+<script src="schutz.js"></script>
+<script src="teamsdateien.js"></script>
+<script src="messen.js"></script>
+<script src="zeit.js"></script>
+<script src="logbuch.js"></script>
+<script src="ausschnitt.js"></script>
+<script src="parallel.js"></script>
+<script src="speicher.js"></script>
+<script src="itcheck.js"></script>
+<script src="itform.js"></script>
+<script src="itnet.js"></script>
 <script src="vorlage.js"></script>
 <script src="protokoll.js"></script>
 <script src="main.js"></script>

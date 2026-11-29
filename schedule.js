@@ -13,7 +13,29 @@ var sc={zoom:store.get("bf_schzoom",26),view:store.get("bf_schview","both"),col:
 function sdNum(s){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||""); return m?Math.round(Date.UTC(+m[1],+m[2]-1,+m[3])/864e5):NaN}
 function sdStr(n){var d=new Date(n*864e5); return d.getUTCFullYear()+"-"+pad(d.getUTCMonth()+1)+"-"+pad(d.getUTCDate())}
 function sdDow(n){return (((n+4)%7)+7)%7}
-function sdWork(n,wd){var w=sdDow(n); return wd===7||(w>=1&&w<=5)}
+/* Arbeitswoche: 5 = Mo–Fr ohne bayerische Feiertage und Betriebsurlaub, 6 = Mo–Fr (Feiertage zählen als Arbeitstag), 7 = alle Tage */
+function sdWdN(x){x=parseInt(x,10); return x===7?7:(x===6?6:5)}
+var SD_HC={}, SD_BU={}, SD_BUK="";
+function sdEaster(y){var a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1; return Math.round(Date.UTC(y,mo-1,da)/864e5)}
+/* gesetzliche Feiertage in Bayern (ohne Mariä Himmelfahrt und Augsburger Friedensfest, die nur in Teilen gelten) */
+function sdHol(y){
+  if(SD_HC[y]) return SD_HC[y];
+  var e=sdEaster(y), D=function(m,d){return Math.round(Date.UTC(y,m-1,d)/864e5)}, h={};
+  h[D(1,1)]="Neujahr"; h[D(1,6)]="Heilige Drei Könige"; h[e-2]="Karfreitag"; h[e+1]="Ostermontag"; h[D(5,1)]="Tag der Arbeit"; h[e+39]="Christi Himmelfahrt"; h[e+50]="Pfingstmontag"; h[e+60]="Fronleichnam"; h[D(10,3)]="Tag der Deutschen Einheit"; h[D(11,1)]="Allerheiligen"; h[D(12,25)]="1. Weihnachtstag"; h[D(12,26)]="2. Weihnachtstag";
+  return (SD_HC[y]=h);
+}
+function sdHolName(n){return sdHol(new Date(n*864e5).getUTCFullYear())[n]||""}
+function sdWork(n,wd){
+  var w=sdDow(n); if(wd===7) return true; if(!(w>=1&&w<=5)) return false;
+  if(wd===6) return true;
+  return !sdHolName(n)&&!SD_BU[n];
+}
+/* Betriebsurlaub des Projekts (Zeiträume aus den Projekt-Einstellungen) für die Berechnung bereitstellen */
+function sdLoadBu(pr){
+  var l=[]; try{ l=pr&&typeof pjGet==="function"?(pjGet(pr).bu.l||[]).filter(function(x){return !x.del}):[] }catch(e){}
+  var k=JSON.stringify(l.map(function(x){return [x.a,x.b]})); if(k===SD_BUK) return; SD_BUK=k; SD_BU={};
+  l.forEach(function(x){ var a=sdNum(x.a), b=sdNum(x.b); if(isNaN(a)||isNaN(b)) return; for(var n=a;n<=b&&n-a<400;n++) SD_BU[n]=1 });
+}
 function sdNext(n,wd){var i=0; while(!sdWork(n,wd)&&i++<10) n++; return n}
 function sdAdd(n,k,wd){ n=sdNext(n,wd); while(k>0){ n++; if(sdWork(n,wd)) k-- } return n }
 function sdCount(a,b,wd){var c=0; for(var n=a;n<=b;n++) if(sdWork(n,wd)) c++; return c}
@@ -23,10 +45,27 @@ function sdLong(n){return SC_DOW[sdDow(n)]+" "+sdFmt(n)}
 function sdToday(){var d=new Date(); return sdNum(d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()))}
 function sdWeek(n){var d=new Date(n*864e5), t=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())), day=(t.getUTCDay()+6)%7; t.setUTCDate(t.getUTCDate()-day+3); var fy=new Date(Date.UTC(t.getUTCFullYear(),0,4)); return 1+Math.round(((t-fy)/864e5-3+((fy.getUTCDay()+6)%7))/7)}
 
+/* ---------- Gewerke: Standardliste und Farben ---------- */
+var SC_GW=[{n:"Henry Schein",c:"#1E5AA8",wd:5},{n:"Fa. Denk",c:"#E07B00",wd:5},{n:"Mann Möbel",c:"#7B5E3B",wd:5},{n:"Praxis",c:"#2E7D32",wd:5},{n:"Elektro",c:"#C62828",wd:5},{n:"Sanitär",c:"#00838F",wd:5},{n:"Trockenbau",c:"#8D6E63",wd:5},{n:"Estrich",c:"#9E9D24",wd:5},{n:"Maler",c:"#7B1FA2",wd:5},{n:"Netzwerk / IT",c:"#5E35B1",wd:5},{n:"Schreiner",c:"#A1887F",wd:5},{n:"Architekt / Bauleitung",c:"#546E7A",wd:5}];
+var SC_PAL=["#D81B60","#F4511E","#6D4C41","#039BE5","#00897B","#7CB342","#FDD835","#8E24AA","#3949AB","#455A64"];
+function schHex(c){return /^#[0-9a-fA-F]{6}$/.test(c||"")}
+function schGwDef(){
+  var l=store.get("bf_gwdef",null);
+  if(Array.isArray(l)&&l.length){ var o=l.filter(function(x){return x&&typeof x.n==="string"&&x.n}).map(function(x){return {n:x.n.slice(0,40),c:schHex(x.c)?x.c:"#667085",wd:sdWdN(x.wd)}}); if(o.length) return o }
+  return JSON.parse(JSON.stringify(SC_GW));
+}
+function schGColor(s,g){
+  g=String(g||"").trim(); if(!g) return "";
+  if(s&&s.tc&&schHex(s.tc[g])) return s.tc[g];
+  var d=schGwDef().filter(function(x){return x.n===g})[0]; if(d) return d.c;
+  var h=0; for(var i=0;i<g.length;i++) h=(h*31+g.charCodeAt(i))>>>0; return SC_PAL[h%SC_PAL.length];
+}
+
 /* ---------- Daten ---------- */
 function schGet(pr){
   var d=tkData(pr), s=d.sch; if(!s||!Array.isArray(s.items)) s={items:[],tr:{},trm:0}; if(!s.tr||typeof s.tr!=="object"||Array.isArray(s.tr)) s.tr={};
   if(!s.bl||typeof s.bl!=="object"||!s.bl.it||typeof s.bl.it!=="object") s.bl=null;
+  if(!s.tc||typeof s.tc!=="object"||Array.isArray(s.tc)) s.tc={};
   s.items=s.items.filter(function(x){return x&&typeof x==="object"&&typeof x.id==="string"&&x.id});
   s.items.forEach(function(x){ if(!Array.isArray(x.dp)) x.dp=[]; if(!Array.isArray(x.tk)) x.tk=[]; x.n=String(x.n==null?"":x.n); if(typeof x.p!=="string") x.p="" });
   return s;
@@ -34,14 +73,14 @@ function schGet(pr){
 function schPut(pr,s){var d=tkData(pr); d.sch=s; tkWrite(pr,d)}
 function schNewId(){return "s"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function schLive(s){return s.items.filter(function(i){return i&&i.id&&!i.del})}
-function schWd(s,it){var g=String(it.g||"").trim(); return g&&Object.prototype.hasOwnProperty.call(s.tr,g)&&s.tr[g]===7?7:5}
-function schSig(s){ if(!s||(!(s.items&&s.items.length)&&!Object.keys(s.tr||{}).length&&!(s.bl&&s.bl.m))) return ""; return plSig(s.items||[])+"|"+JSON.stringify(s.tr||{})+(s.bl&&s.bl.m?"|"+s.bl.m:"") }
+function schWd(s,it){var g=String(it.g||"").trim(); return g&&Object.prototype.hasOwnProperty.call(s.tr,g)&&sdWdN(s.tr[g])}
+function schSig(s){ if(!s||(!(s.items&&s.items.length)&&!Object.keys(s.tr||{}).length&&!(s.bl&&s.bl.m)&&!(s.tc&&Object.keys(s.tc).length))) return ""; return plSig(s.items||[])+"|"+JSON.stringify(s.tr||{})+(s.bl&&s.bl.m?"|"+s.bl.m:"")+(s.tc&&Object.keys(s.tc).length?"|"+JSON.stringify(s.tc):"") }
 /* Abgleich: je Vorgang gewinnt die neuere Änderung, die Gewerke-Tabelle als Ganzes die neuere */
 function schMerge(a,b){
   a=a&&Array.isArray(a.items)?a:{items:[],tr:{},trm:0}; b=b&&Array.isArray(b.items)?b:{items:[],tr:{},trm:0};
   var useB=(b.trm||0)>(a.trm||0);
   var bl=(b.bl&&b.bl.m||0)>(a.bl&&a.bl.m||0)?b.bl:(a.bl||null);
-  return {items:tkMerge(a.items,b.items),tr:useB?(b.tr||{}):(a.tr||{}),trm:Math.max(a.trm||0,b.trm||0),bl:bl};
+  return {items:tkMerge(a.items,b.items),tr:useB?(b.tr||{}):(a.tr||{}),trm:Math.max(a.trm||0,b.trm||0),bl:bl,tc:useB?(b.tc||{}):(a.tc||{})};
 }
 function schTaskMap(pr){var m={}; tkList(pr).forEach(function(t){m[t.id]=t}); return m}
 function schTaskProg(it,tmap){
@@ -51,7 +90,8 @@ function schTaskProg(it,tmap){
 }
 
 /* Berechnet Start, Ende, Fortschritt je Eintrag. Automatische Vorgänge starten am Tag nach dem spätesten Vorgänger (Ende→Start). */
-function schCompute(s,today,tmap){
+function schCompute(s,today,tmap,pr){
+  sdLoadBu(pr||S.project);
   var live=schLive(s), by={}, kids={}, out={}, vis={}, cycN=0, i;
   live.forEach(function(x){by[x.id]=x});
   live.forEach(function(x){var p=x.p&&by[x.p]&&by[x.p].ph&&x.p!==x.id?x.p:""; (kids[p]=kids[p]||[]).push(x)});
@@ -132,8 +172,8 @@ function schRender(){
     var meta=[(x.g||""),(x.wv||""),(x.ms?sdShort(r.s):sdShort(r.s)+"–"+sdShort(r.e)),(x.ms?"Meilenstein":r.dur+" T"),r.prog+" %"].filter(Boolean).join(" · ");
     L+='<div class="sc-r'+(sc.sel===x.id?" sel":"")+(par?" par":"")+(r.late||r.lateKid?" late":"")+(r.conflict||r.confKid?" conf":"")+(r.prog>=100?" done":"")+'" data-id="'+esc(x.id)+'" style="--d:'+w.depth+'">'+
       (hasK?'<button type="button" class="sc-tg" data-act="tog" aria-label="'+(sc.col[x.id]?"Aufklappen":"Zuklappen")+'">'+(sc.col[x.id]?"▸":"▾")+'</button>':'<span class="sc-tg"></span>')+
-      '<button type="button" class="sc-n" data-act="open"><b>'+(x.ms?"◆ ":"")+esc(x.n||"(ohne Namen)")+'</b><span class="sc-m">'+esc(meta)+(r.conflict?" · Konflikt":"")+'</span></button>'+
-      '<span class="sc-g">'+esc(x.g||"")+(x.g&&r.wd===7?" · 7 T":"")+'</span><span class="sc-s">'+sdShort(r.s)+'</span><span class="sc-e">'+(x.ms?"":sdShort(r.e))+'</span><span class="sc-d">'+(x.ms?"":r.dur)+'</span><span class="sc-p">'+r.prog+'</span></div>';
+      '<button type="button" class="sc-n" data-act="open"><b>'+(x.ms?"◆ ":"")+(x.g?'<i class="gdot" style="background:'+esc(schGColor(s,x.g))+'"></i>':'')+esc(x.n||"(ohne Namen)")+'</b><span class="sc-m">'+esc(meta)+(r.conflict?" · Konflikt":"")+'</span></button>'+
+      '<span class="sc-g">'+esc(x.g||"")+(x.g&&r.wd===7?" · 7 T":x.g&&r.wd===6?" · Feiertage":"")+'</span><span class="sc-s">'+sdShort(r.s)+'</span><span class="sc-e">'+(x.ms?"":sdShort(r.e))+'</span><span class="sc-d">'+(x.ms?"":r.dur)+'</span><span class="sc-p">'+r.prog+'</span>'+(sc.sel===x.id?'<span class="sc-mv"><button type="button" data-act="up" aria-label="Nach oben">↑</button><button type="button" data-act="dn" aria-label="Nach unten">↓</button></span>':'')+'</div>';
   });
   if(!rows.length) L+='<div class="empty" style="margin:16px">Noch keine Termine.</div>';
   /* Balken */
@@ -153,11 +193,11 @@ function schRender(){
   rows.forEach(function(w,k){
     var x=w.it, r=w.r, left=(r.s-lo)*z, wd=(r.e-r.s+1)*z, par=!!r.parent, cls="gb", label=esc(x.n||""), tip=esc((x.n||"")+" · "+sdFmt(r.s)+(x.ms?"":" bis "+sdFmt(r.e)+" · "+r.dur+" Arbeitstage")+" · "+r.prog+" %"+(r.conflict?" · Konflikt: beginnt vor dem Ende eines Vorgängers":""));
     var bar="";
-    if(x.ms) bar='<div class="gb ms'+(r.prog>=100?" done":"")+(r.late?" late":"")+'" data-id="'+esc(x.id)+'" style="left:'+(left+z/2-10)+'px" title="'+tip+'" role="button" aria-label="'+tip+'"></div><span class="gbo" style="left:'+(left+z/2+14)+'px">'+label+'</span>';
+    if(x.ms) bar='<div class="gb ms'+(r.prog>=100?" done":"")+(r.late?" late":"")+'" data-id="'+esc(x.id)+'" style="left:'+(left+z/2-10)+'px'+(x.g?';--gc:'+schGColor(s,x.g):'')+'" title="'+tip+'" role="button" aria-label="'+tip+'"></div><span class="gbo" style="left:'+(left+z/2+14)+'px">'+label+'</span>';
     else if(par) bar='<div class="gb par'+(r.late||r.lateKid?" late":"")+'" style="left:'+left+'px;width:'+wd+'px" title="'+tip+'"><i class="gbp" style="width:'+r.prog+'%"></i></div><span class="gbo" style="left:'+(left+wd+6)+'px">'+label+'</span>';
     else {
       cls+=" t"+(r.prog>=100?" done":"")+(r.late?" late":"")+(r.conflict?" conf":"")+(x.md==="f"||x.ph?" fix":"")+(x.ph?" par ph":"");
-      bar='<div class="'+cls+'" data-id="'+esc(x.id)+'" style="left:'+left+'px;width:'+wd+'px" title="'+tip+'" role="button" aria-label="'+tip+'"><i class="gbp" style="width:'+r.prog+'%"></i>'+(wd>=80?'<span class="gbt">'+label+'</span>':'')+'<b class="gbh"></b></div>'+(wd<80?'<span class="gbo" style="left:'+(left+wd+6)+'px">'+label+'</span>':'');
+      bar='<div class="'+cls+'" data-id="'+esc(x.id)+'" style="left:'+left+'px;width:'+wd+'px'+(x.g&&!x.ph?';--gc:'+schGColor(s,x.g):'')+'" title="'+tip+'" role="button" aria-label="'+tip+'"><i class="gbp" style="width:'+r.prog+'%"></i>'+(wd>=80?'<span class="gbt">'+label+'</span>':'')+'<b class="gbh"></b></div>'+(wd<80?'<span class="gbo" style="left:'+(left+wd+6)+'px">'+label+'</span>':'');
     }
     var bz=s.bl&&s.bl.it&&s.bl.it[x.id];
     if(bz){ var bl0=(sdNum(bz.s)-lo)*z, bw=(sdNum(bz.e)-sdNum(bz.s)+1)*z; bar+='<div class="gsl" style="left:'+bl0+'px;width:'+bw+'px" title="Soll: '+sdFmt(sdNum(bz.s))+(x.ms?"":" bis "+sdFmt(sdNum(bz.e)))+'"></div>' }
@@ -233,8 +273,18 @@ $("schBody").addEventListener("click",function(e){
   var row=e.target.closest(".sc-r"); if(!row){ return }
   var id=row.getAttribute("data-id"), act=e.target.closest("[data-act]");
   if(act&&act.getAttribute("data-act")==="tog"){ sc.col[id]=!sc.col[id]; if(!sc.col[id]) delete sc.col[id]; schRender(); return }
+  if(act&&(act.getAttribute("data-act")==="up"||act.getAttribute("data-act")==="dn")){ sc.sel=id; schMove(id,act.getAttribute("data-act")==="up"?-1:1); return }
   var it=schGet(S.project).items.filter(function(x){return x.id===id&&!x.del})[0]; if(it){ sc.sel=id; schOpenEdit(it,false) }
 });
+/* Reihenfolge: nur unter Geschwistern (gleiche Phase oder oberste Ebene). Termine ändern sich dadurch nicht, nur die Anzeige-Reihenfolge. */
+function schMove(id,dir){
+  var pr=S.project, s=schGet(pr), C=schCompute(s,sdToday(),schTaskMap(pr)), it=C.by[id]; if(!it) return false;
+  var par=(it.p&&C.by[it.p]&&C.by[it.p].ph)?it.p:"", sib=(C.kids[par]||[]).slice(), i=sib.indexOf(it), j=i+dir;
+  if(i<0||j<0||j>=sib.length){ toast(dir<0?"Das ist schon der erste Eintrag in dieser Ebene.":"Das ist schon der letzte Eintrag in dieser Ebene."); return false }
+  sib.splice(i,1); sib.splice(j,0,it); var now=Date.now();
+  sib.forEach(function(x,k){ if(x.o!==k+1){x.o=k+1;x.m=now} });
+  schPut(pr,s); if(sc.edit&&sc.edit.id===id) sc.edit.it.o=it.o; schRender(); return true;
+}
 $("schBody").addEventListener("pointerdown",function(e){
   var b=e.target.closest(".gb.t,.gb.ms"); if(!b||(e.pointerType==="mouse"&&e.button!==0)) return;
   var id=b.getAttribute("data-id"), rc=b.getBoundingClientRect(), ms=b.classList.contains("ms");
@@ -279,11 +329,13 @@ function schFreeze(){
   schLive(s).forEach(function(x){ var r=C.res[x.id]; if(r) it[x.id]={s:sdStr(r.s),e:sdStr(r.e)} });
   s.bl={t:Date.now(),m:Date.now(),it:it}; schPut(pr,s); schRender(); toast("Soll-Plan eingefroren. Der Balkenplan zeigt ihn als graue Linie.");
 }
-function schNewItem(kind){
+function schNewItem(kind,after){
   var pr=S.project, s=schGet(pr), C=schCompute(s,sdToday(),schTaskMap(pr)), par="";
   var sel=sc.sel&&C.by[sc.sel]; if(sel){ par=sel.ph?sel.id:(sel.p&&C.by[sel.p]?sel.p:"") }
   if(par&&schDepth(C,par)>=2) par=C.by[par].p||"";
   var sib=(C.kids[par]||[]), o=sib.reduce(function(m,x){return Math.max(m,x.o||0)},0)+1;
+  var an=after&&C.by[after];
+  if(an){ if(an.ph){ par=an.id; var ks=(C.kids[par]||[]); o=ks.length?Math.min.apply(null,ks.map(function(x){return x.o||0}))-0.5:1 } else { par=an.p&&C.by[an.p]&&C.by[an.p].ph?an.p:""; var ss=(C.kids[par]||[]), ix=ss.indexOf(an), nx=ix>=0?ss[ix+1]:null; o=nx?((an.o||0)+(nx.o||0))/2:(an.o||0)+1; if(nx&&o<=(an.o||0)) o=(an.o||0)+1e-6 } }
   var it={id:schNewId(),p:par,n:"",g:"",s:sdStr(sdNext(sdToday(),5)),d:kind==="m"?1:5,md:"a",dp:[],pr:0,tk:[],nt:"",o:o,m:Date.now()};
   if(kind==="p"){ it.ph=true } else if(kind==="m"){ it.ms=true }
   schOpenEdit(it,true);
@@ -303,7 +355,7 @@ function schOpenEdit(it,isNew){
   $("schEPar").innerHTML=po;
   $("schEG").value=e.g||""; $("schEWv").value=e.wv||""; $("schEAs").value=e.as||""; $("schEAe").value=e.ae||""; $("schEHp").value=e.hp||""; $("schEHi").value=e.hi||""; pjWhoRefresh(); var trades={}; Object.keys(s.tr).forEach(function(k){trades[k]=1}); schLive(s).forEach(function(x){if(x.g) trades[x.g]=1});
   $("schGList").innerHTML=Object.keys(trades).sort().map(function(k){return '<option value="'+esc(k)+'">'}).join("");
-  $("schEWd").value=schWd(s,e)===7?"7":"5";
+  $("schEWd").value=String(schWd(s,e));
   $("schES").value=r&&!hasK&&!isNew?sdStr(r.s):(e.s||""); $("schED").value=e.ms?1:(e.d||1); $("schEMode").value=e.md==="f"?"f":"a"; $("schEPr").value=e.pr||0; $("schENt").value=e.nt||"";
   /* Vorgänger */
   var pre="", rows=schRowsOfAll(C), succ={}, grow=true;
@@ -318,7 +370,7 @@ function schOpenEdit(it,isNew){
   $("schETk").innerHTML=th||'<div class="help">Noch keine Aufgaben im Projekt.</div>';
   var plain=!e.ph&&!e.ms, leafPhase=e.ph&&!hasK;
   function show(id,v){$(id).hidden=!v}
-  show("schERowPar",true); show("schERowG",!e.ph); show("schERowWv",true); show("schERowSI",!e.ph); show("schERowS",!(e.ph&&hasK)); show("schERowM",plain); show("schERowPre",plain); show("schERowPr",!e.ph); show("schERowTk",plain);
+  show("schERowPar",true); show("schERowOrd",!isNew); show("schERowG",!e.ph); show("schERowWv",true); show("schERowSI",!e.ph); show("schERowS",!(e.ph&&hasK)); show("schERowM",plain); show("schERowPre",plain); show("schERowPr",!e.ph); show("schERowTk",plain);
   $("schED").parentElement.hidden=!!e.ms; $("schEE").parentElement.hidden=!!e.ms;
   $("schEDl").textContent="Arbeitstage"; $("schEDel").hidden=!!isNew;
   $("schEDel").textContent="Löschen"; $("schEPr").disabled=false; $("schEPrH").textContent="";
@@ -331,7 +383,7 @@ function schReadForm(){
   var pr=S.project, s=schGet(pr), e=JSON.parse(JSON.stringify(sc.edit.it)), err="";
   e.n=$("schEName").value.trim().slice(0,120); if(!e.n) err="Bitte eine Bezeichnung eintragen.";
   e.p=$("schEPar").value||""; e.nt=$("schENt").value.slice(0,500);
-  var wd=parseInt($("schEWd").value,10)===7?7:5;
+  var wd=sdWdN($("schEWd").value);
   e.wv=$("schEWv").value.trim().slice(0,80);
   var as=sdNum($("schEAs").value), ae=sdNum($("schEAe").value);
   e.as=isNaN(as)?"":sdStr(as); e.ae=isNaN(ae)?"":sdStr(ae); if(e.as&&e.ae&&ae<as) err=err||"Das Ist-Ende liegt vor dem Ist-Start.";
@@ -349,16 +401,35 @@ function schReadForm(){
   return {it:e,wd:wd,err:err};
 }
 /* Vorschau: rechnet mit den Eingaben, ohne zu speichern */
+function schGChips(){
+  var pr=S.project, s=schGet(pr), cur=$("schEG").value.trim(), seen={}, list=[];
+  schGwDef().forEach(function(x){ if(!seen[x.n]){seen[x.n]=1;list.push(x.n)} });
+  Object.keys(s.tr).concat(schLive(s).map(function(x){return x.g}).filter(Boolean)).sort().forEach(function(g){ if(!seen[g]){seen[g]=1;list.push(g)} });
+  var sig=list.map(function(g){return g+"|"+schGColor(s,g)}).join(";"), box=$("schGChips");
+  /* nur neu aufbauen, wenn sich die Auswahl ändert: sonst geht ein Fingertipp verloren, wenn das Namensfeld gerade den Fokus abgibt */
+  if(box.getAttribute("data-sig")!==sig){
+    box.setAttribute("data-sig",sig);
+    box.innerHTML=list.map(function(g){return '<button type="button" class="gchip" data-g="'+esc(g)+'"><i style="background:'+esc(schGColor(s,g))+'"></i>'+esc(g)+'</button>'}).join("");
+  }
+  [].forEach.call(box.querySelectorAll(".gchip"),function(b){ b.classList.toggle("on",b.getAttribute("data-g")===cur) });
+}
+$("schGChips").addEventListener("click",function(e){
+  var b=e.target.closest(".gchip"); if(!b) return; var g=b.getAttribute("data-g"), s=schGet(S.project);
+  $("schEG").value=g;
+  var wd=Object.prototype.hasOwnProperty.call(s.tr,g)?(sdWdN(s.tr[g])):(schGwDef().filter(function(x){return x.n===g})[0]||{wd:5}).wd;
+  $("schEWd").value=String(wd); schGChips(); schPreview();
+});
 function schPreview(){
   if(!sc.edit||$("schEdit").hidden) return;
   var pr=S.project, f=schReadForm(), s=JSON.parse(JSON.stringify(schGet(pr))), e=f.it;
   var k=-1; s.items.forEach(function(x,i){if(x.id===e.id)k=i}); if(k>=0) s.items[k]=e; else s.items.push(e);
   if(e.g) s.tr[e.g]=f.wd;
+  schGChips();
   var C=schCompute(s,sdToday(),schTaskMap(pr)), r=C.res[e.id], info="";
   if(r){
     if(!e.ph&&!e.ms||(e.ph&&!(C.kids[e.id]||[]).length)){
       if(e.ms) info="Meilenstein am "+sdLong(r.s);
-      else info="Start "+sdLong(r.s)+", Ende "+sdLong(r.e)+" · "+r.dur+" Arbeitstage"+(f.wd===7?" (7-Tage-Woche)":" (Mo–Fr)");
+      else info="Start "+sdLong(r.s)+", Ende "+sdLong(r.e)+" · "+r.dur+" Arbeitstage"+(f.wd===7?" (7-Tage-Woche)":f.wd===6?" (Mo–Fr, Feiertage arbeiten)":" (Mo–Fr ohne Feiertage)");
       if(r.auto) info+=". Der Start folgt dem spätesten Vorgänger.";
       if(r.conflict) info+=" Achtung: Der Termin beginnt vor dem Ende eines Vorgängers. Mit „Automatisch“ rückt er nach.";
     }
@@ -376,7 +447,7 @@ $("schEWd").addEventListener("change",schPreview);
 $("schEPre").addEventListener("change",schPreview);
 $("schETk").addEventListener("change",schPreview);
 $("schEG").addEventListener("change",function(){
-  var g=$("schEG").value.trim(), s=schGet(S.project); if(g&&Object.prototype.hasOwnProperty.call(s.tr,g)) $("schEWd").value=s.tr[g]===7?"7":"5"; schPreview();
+  var g=$("schEG").value.trim(), s=schGet(S.project); if(g&&Object.prototype.hasOwnProperty.call(s.tr,g)) $("schEWd").value=String(sdWdN(s.tr[g])); schPreview();
 });
 $("schEE").addEventListener("change",function(){
   var f=schReadForm(), en=sdNum($("schEE").value), sn=sdNum($("schES").value); if(isNaN(en)||isNaN(sn)) return;
@@ -386,15 +457,20 @@ $("schEE").addEventListener("change",function(){
 function schCloseEdit(){ $("schEdit").hidden=true; sc.edit=null }
 $("schECancel").addEventListener("click",schCloseEdit);
 $("schEdit").addEventListener("click",function(e){ if(e.target===$("schEdit")) schCloseEdit() });
-$("schESave").addEventListener("click",function(){
-  if(!sc.edit) return; var pr=S.project, f=schReadForm(); if(f.err){schEMsg(f.err);return}
+function schSave(){
+  if(!sc.edit) return false; var pr=S.project, f=schReadForm(); if(f.err){schEMsg(f.err);return false}
   var s=schGet(pr), e=f.it, k=-1; s.items.forEach(function(x,i){if(x.id===e.id)k=i});
   if(e.p&&e.p===e.id) e.p="";
   e.m=Date.now(); if(k>=0) s.items[k]=e; else s.items.push(e);
   if(e.g&&s.tr[e.g]!==f.wd){ s.tr[e.g]=f.wd; s.trm=Date.now() }
-  var C=schCompute(s,sdToday(),schTaskMap(pr)); if(C.cycN){ schEMsg("Die gewählten Vorgänger bilden einen Kreis (A folgt auf B und B auf A). Bitte einen Vorgänger abwählen."); return }
-  schPut(pr,s); sc.sel=e.id; schCloseEdit(); schRender();
-});
+  var C=schCompute(s,sdToday(),schTaskMap(pr)); if(C.cycN){ schEMsg("Die gewählten Vorgänger bilden einen Kreis (A folgt auf B und B auf A). Bitte einen Vorgänger abwählen."); return false }
+  schPut(pr,s); sc.sel=e.id; schCloseEdit(); schRender(); return true;
+}
+$("schESave").addEventListener("click",schSave);
+$("schEUp").addEventListener("click",function(){ if(sc.edit&&!sc.edit.isNew) schMove(sc.edit.id,-1) });
+$("schEDn").addEventListener("click",function(){ if(sc.edit&&!sc.edit.isNew) schMove(sc.edit.id,1) });
+$("schEInsT").addEventListener("click",function(){ var id=sc.edit&&sc.edit.id; if(id&&schSave()) schNewItem("t",id) });
+$("schEInsM").addEventListener("click",function(){ var id=sc.edit&&sc.edit.id; if(id&&schSave()) schNewItem("m",id) });
 $("schEDel").addEventListener("click",function(){
   if(!sc.edit||sc.edit.isNew) return;
   if(!sc.edit.delArm){ sc.edit.delArm=1; $("schEDel").textContent="Wirklich löschen?"; var C0=sc.C, n=Object.keys(schDescend(C0,sc.edit.id)).length; if(n) schEMsg("Die Phase und ihre "+n+" Untereinträge werden gelöscht. Nochmal tippen zum Bestätigen."); setTimeout(function(){ if(sc.edit&&sc.edit.delArm){sc.edit.delArm=0;$("schEDel").textContent="Löschen"} },4000); return }
@@ -409,23 +485,33 @@ function schTrRender(){
   var names={}; Object.keys(s.tr).forEach(function(k){names[k]=1}); Object.keys(use).forEach(function(k){names[k]=1});
   var keys=Object.keys(names).sort();
   $("schTrList").innerHTML=keys.length?keys.map(function(k){
-    var wd=s.tr[k]===7?7:5;
-    return '<div class="trow" data-g="'+esc(k)+'"><span class="ttxt" style="padding:4px 8px"><b>'+esc(k)+'</b><span>'+(use[k]||0)+((use[k]||0)===1?" Vorgang":" Vorgänge")+'</span></span><select class="tst" aria-label="Arbeitswoche '+esc(k)+'"><option value="5"'+(wd===5?" selected":"")+'>5 Tage (Mo–Fr)</option><option value="7"'+(wd===7?" selected":"")+'>7 Tage (Mo–So)</option></select>'+(use[k]?'':'<button type="button" class="small danger" data-act="del" aria-label="Gewerk entfernen">✕</button>')+'</div>';
+    var wd=sdWdN(s.tr[k]);
+    return '<div class="trow" data-g="'+esc(k)+'"><input type="color" class="gcol" value="'+esc(schGColor(s,k))+'" aria-label="Farbe '+esc(k)+'"><span class="ttxt" style="padding:4px 8px"><b>'+esc(k)+'</b><span>'+(use[k]||0)+((use[k]||0)===1?" Vorgang":" Vorgänge")+'</span></span><select class="tst" aria-label="Arbeitswoche '+esc(k)+'"><option value="5"'+(wd===5?" selected":"")+'>Mo–Fr, ohne Feiertage</option><option value="6"'+(wd===6?" selected":"")+'>Mo–Fr, Feiertage arbeiten</option><option value="7"'+(wd===7?" selected":"")+'>7 Tage (Mo–So)</option></select>'+(use[k]?'':'<button type="button" class="small danger" data-act="del" aria-label="Gewerk entfernen">✕</button>')+'</div>';
   }).join(""):'<div class="empty">Noch keine Gewerke. Unten eins anlegen oder beim Vorgang eintragen.</div>';
 }
 $("schTr").addEventListener("click",function(){ schTrRender(); $("schTrM").hidden=false });
 $("schTrClose").addEventListener("click",function(){ $("schTrM").hidden=true; schRender() });
 $("schTrList").addEventListener("change",function(e){
+  var colEl=e.target.closest("input.gcol");
+  if(colEl){ var g0=colEl.closest(".trow").getAttribute("data-g"), s0=schGet(S.project); if(!s0.tc) s0.tc={}; s0.tc[g0]=colEl.value; s0.trm=Date.now(); schPut(S.project,s0); schTrRender(); return }
   var sel=e.target.closest("select"); if(!sel) return; var g=sel.closest(".trow").getAttribute("data-g"), s=schGet(S.project);
-  s.tr[g]=parseInt(sel.value,10)===7?7:5; s.trm=Date.now(); schPut(S.project,s); schTrRender();
+  s.tr[g]=sdWdN(sel.value); s.trm=Date.now(); schPut(S.project,s); schTrRender();
 });
 $("schTrList").addEventListener("click",function(e){
   var b=e.target.closest("[data-act=del]"); if(!b) return; var g=b.closest(".trow").getAttribute("data-g"), s=schGet(S.project);
   delete s.tr[g]; s.trm=Date.now(); schPut(S.project,s); schTrRender();
 });
+$("schTrDef").addEventListener("click",function(){
+  var s=schGet(S.project), n=0; schGwDef().forEach(function(x){ if(!Object.prototype.hasOwnProperty.call(s.tr,x.n)){ s.tr[x.n]=x.wd; n++ } if(!schHex(s.tc[x.n])) s.tc[x.n]=x.c });
+  s.trm=Date.now(); schPut(S.project,s); schTrRender(); toast(n+" Standard-Gewerke übernommen.");
+});
+$("schTrSave").addEventListener("click",function(){
+  var s=schGet(S.project), keys=Object.keys(s.tr).sort(); if(!keys.length){toast("Es gibt noch keine Gewerke im Projekt.");return}
+  store.set("bf_gwdef",keys.map(function(k){return {n:k,c:schGColor(s,k),wd:sdWdN(s.tr[k])}})); toast("Gespeichert: Diese Gewerke sind jetzt die Standardliste.");
+});
 $("schTrAdd").addEventListener("click",function(){
   var g=$("schTrName").value.trim().slice(0,40); if(!g) return; var s=schGet(S.project);
-  s.tr[g]=parseInt($("schTrWd").value,10)===7?7:5; s.trm=Date.now(); schPut(S.project,s); $("schTrName").value=""; schTrRender();
+  s.tr[g]=sdWdN($("schTrWd").value); s.trm=Date.now(); schPut(S.project,s); $("schTrName").value=""; schTrRender();
 });
 
 /* ---------- Export: CSV und PDF ---------- */
@@ -436,7 +522,7 @@ function schCsv(){
   var rows=[["Ebene","Bezeichnung","Art","Gewerk","Arbeitswoche","Start","Ende","Arbeitstage","Fortschritt %","Termin","Vorgänger","Aufgaben","Notiz","Zuständig","Soll-Start","Soll-Ende","Ist-Start","Ist-Ende","Abweichung Ende (Tage)","Stunden geplant","Stunden Ist"]];
   schRowsOfAll(C).forEach(function(w){
     var x=w.it, r=C.res[x.id], bz0=s.bl&&s.bl.it&&s.bl.it[x.id], dv=schDev(x,r,s.bl);
-    rows.push([w.depth+1,x.n,x.ph?"Phase":x.ms?"Meilenstein":"Vorgang",x.g||"",x.ph?"":(r.wd===7?"7 Tage":"5 Tage"),sdFmt(r.s),x.ms?"":sdFmt(r.e),x.ms?"":r.dur,r.prog,x.ph||x.ms?"":(x.md==="f"?"fest":"automatisch"),(x.dp||[]).map(function(d){return C.by[d]?C.by[d].n:""}).filter(Boolean).join(", "),(x.tk||[]).map(function(t){return tm[t]?tm[t].was:""}).filter(Boolean).join(", "),x.nt||"",x.wv||"",bz0?sdFmt(sdNum(bz0.s)):"",bz0&&!x.ms?sdFmt(sdNum(bz0.e)):"",x.as?sdFmt(sdNum(x.as)):"",x.ae?sdFmt(sdNum(x.ae)):"",dv.d==null?"":dv.d,x.hp||"",x.hi||""]);
+    rows.push([w.depth+1,x.n,x.ph?"Phase":x.ms?"Meilenstein":"Vorgang",x.g||"",x.ph?"":(r.wd===7?"7 Tage":r.wd===6?"5 Tage (Feiertage arbeiten)":"5 Tage"),sdFmt(r.s),x.ms?"":sdFmt(r.e),x.ms?"":r.dur,r.prog,x.ph||x.ms?"":(x.md==="f"?"fest":"automatisch"),(x.dp||[]).map(function(d){return C.by[d]?C.by[d].n:""}).filter(Boolean).join(", "),(x.tk||[]).map(function(t){return tm[t]?tm[t].was:""}).filter(Boolean).join(", "),x.nt||"",x.wv||"",bz0?sdFmt(sdNum(bz0.s)):"",bz0&&!x.ms?sdFmt(sdNum(bz0.e)):"",x.as?sdFmt(sdNum(x.as)):"",x.ae?sdFmt(sdNum(x.ae)):"",dv.d==null?"":dv.d,x.hp||"",x.hi||""]);
   });
   deliver(csvBlob(rows),safeName("Termine_"+pr)+".csv","text/csv"); schMsg("CSV erstellt. Excel öffnet sie mit Semikolon als Trenner.");
 }

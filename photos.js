@@ -33,6 +33,7 @@ function addBlob(blob,note,opts){
       if(opts&&opts.pin) p.pin=opts.pin;
       S.photos.push(p);
       if(p.pin) pnAttach(p);
+      if(typeof ztOffer==="function") try{ ztOffer(p.project,"Foto") }catch(e){}
       renderAll();
       return savePhoto(p).then(function(){pump()});
     });

@@ -503,3 +503,11 @@ $("edDone").addEventListener("click",function(){
   });
 });
 
+
+/* Bedienung am PC: Mausrad zoomt (1 bis 4 fach, in kleinen Schritten) */
+stage.addEventListener("wheel",function(e){
+  if(!ed.img||$("editor").hidden) return; e.preventDefault();
+  var z=Math.max(1,Math.min(6,Math.round(ed.zoom*(e.deltaY<0?1.2:1/1.2)*100)/100)); if(z===ed.zoom) return;
+  var r=stage.getBoundingClientRect(), fx=(stage.scrollLeft+(e.clientX-r.left))/(stage.scrollWidth||1), fy=(stage.scrollTop+(e.clientY-r.top))/(stage.scrollHeight||1);
+  ed.zoom=z; applyZoom(); stage.scrollLeft=fx*stage.scrollWidth-(e.clientX-r.left); stage.scrollTop=fy*stage.scrollHeight-(e.clientY-r.top);
+},{passive:false});
