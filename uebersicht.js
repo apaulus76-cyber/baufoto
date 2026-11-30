@@ -290,3 +290,14 @@ function ovNotInTeam(){
 }
 var ovRefreshBase=refreshList;
 refreshList=function(m){ var r=ovRefreshBase(m); if(r&&r.then) r.then(function(){ setTimeout(ovNotInTeam,400) }); return r };
+
+/* Kalender: nach links/rechts wischen blättert (Tag, Woche oder Monat, je nach Ansicht) */
+(function(){
+  var sx=0, sy=0, t0=0, on=false, b=$("ovBody"); if(!b) return;
+  b.addEventListener("touchstart",function(e){ if(ov.tab!=="cal"||e.touches.length!==1||e.target.closest("input,select,textarea")){on=false;return} on=true; sx=e.touches[0].clientX; sy=e.touches[0].clientY; t0=Date.now() },{passive:true});
+  b.addEventListener("touchend",function(e){
+    if(!on) return; on=false; var t=e.changedTouches[0], dx=t.clientX-sx, dy=t.clientY-sy;
+    if(Date.now()-t0>800||Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*2) return;
+    var btn=b.querySelector('[data-ov="'+(dx<0?"next":"prev")+'"]'); if(btn) btn.click();
+  },{passive:true});
+})();

@@ -342,7 +342,7 @@ function v6lpRender(){
     add='<input type="text" id="v6lpTk" placeholder="Neue Aufgabe" aria-label="Neue Aufgabe" maxlength="300"><button type="button" class="small" data-lp="addk">+ Aufgabe</button>';
   } else if(T==="foto"){
     var ph=S.photos.filter(function(p){return p.project===pr}).sort(function(a,b){return b.time-a.time}).slice(0,18);
-    h=ph.length?'<div class="ph3">'+ph.map(function(p){ return '<img alt="'+esc(p.note||p.loc)+'" src="'+(p.thumbAnn||p.thumb)+'">' }).join("")+'</div>':'<div class="v6-empty">Noch keine Fotos im Projekt.</div>';
+    h=ph.length?'<div class="ph3">'+ph.map(function(p){ return '<img alt="'+esc(p.note||p.loc)+'" data-pid="'+p.id+'" draggable="true" title="Auf die Seite ziehen oder antippen" src="'+(p.thumbAnn||p.thumb)+'">' }).join("")+'</div>':'<div class="v6-empty">Noch keine Fotos im Projekt.</div>';
   } else {
     var n=nt&&nt.n; h='<div class="li"><b>Notiz: '+esc(n&&n.title||"")+'</b><span class="v6-sub">'+(n?n.pages.length+" Seite"+(n.pages.length===1?"":"n"):"")+'</span></div>'+(n&&n.photoName?'<div class="li"><b>Foto: '+esc(n.photoName)+'</b></div>':"");
   }
@@ -350,6 +350,8 @@ function v6lpRender(){
   if(A._s!==add){ A._s=add; A.innerHTML=add }
 }
 function v6lpClick(e){
+  var im=e.target.closest("img[data-pid]");
+  if(im){ var ph=photoById(im.getAttribute("data-pid")); if(ph&&typeof ntInsertImg==="function"){ ntInsertImg(ph.annBlob||ph.blob).catch(function(){}); toast("Foto auf die Seite gelegt.") } return }
   var b=e.target.closest("[data-lp]"); if(!b) return; var k=b.getAttribute("data-lp");
   if(k==="tab"){ v6.lp.tab=b.getAttribute("data-t"); v6lpRender(); return }
   if(k==="addt"){
@@ -392,3 +394,16 @@ function v6Render(){ v6Mode(); v6Pills(); v6Place(); v6Start(); v6Mark() }
   v6Labels();
 })();
 window.addEventListener("online",v6Pills); window.addEventListener("offline",v6Pills);
+
+/* Fotos aus der rechten Spalte auf die Notizseite ziehen */
+(function(){
+  var st=$("ntStage"); if(!st) return;
+  document.addEventListener("dragstart",function(e){ var im=e.target&&e.target.closest&&e.target.closest("img[data-pid]"); if(im&&e.dataTransfer){ e.dataTransfer.setData("text/x-baulog-photo",im.getAttribute("data-pid")); e.dataTransfer.effectAllowed="copy" } });
+  st.addEventListener("dragover",function(e){ if(e.dataTransfer&&Array.prototype.indexOf.call(e.dataTransfer.types||[],"text/x-baulog-photo")>=0){ e.preventDefault(); e.dataTransfer.dropEffect="copy" } });
+  st.addEventListener("drop",function(e){
+    var id=e.dataTransfer&&e.dataTransfer.getData("text/x-baulog-photo"); if(!id) return; e.preventDefault();
+    var ph=photoById(id); if(ph&&typeof ntInsertImg==="function") ntInsertImg(ph.annBlob||ph.blob).catch(function(){});
+  });
+})();
+
+$("itBtn")&&$("itBtn").addEventListener("click",function(){ if(typeof pjOpen==="function") pjOpen("it") });

@@ -101,7 +101,9 @@ function pjColorOf(pr,name){
 function pjWho(pr){return pjGet(pr).ppl.l.filter(function(x){return !x.del&&x.n}).sort(function(a,b){return a.n.localeCompare(b.n,"de")})}
 function pjWhoRefresh(){
   var el=$("pjWho"); if(!el) return;
-  el.innerHTML=S.project?pjWho(S.project).map(function(x){return '<option value="'+esc(x.n)+'" label="'+esc(x.r||x.f||"")+'">'}).join(""):"";
+  var G=["Elektriker","Sanitär","Heizung/Lüftung","Schreiner","Trockenbauer","Maler","Fliesenleger","Bodenleger","Schlosser/Metallbau","Montageleiter","IT-Techniker","Bauleitung","Kunde"], seen={};
+  var ppl=S.project?pjWho(S.project):[]; ppl.forEach(function(x){seen[x.n.toLowerCase()]=1});
+  el.innerHTML=(S.project?ppl.map(function(x){return '<option value="'+esc(x.n)+'" label="'+esc(x.r||x.f||"")+'">'}).join(""):"")+G.filter(function(g){return !seen[g.toLowerCase()]}).map(function(g){return '<option value="'+esc(g)+'" label="Gewerk">'}).join("");
 }
 
 /* ---------- Teams-Chat ---------- */

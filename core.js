@@ -1,7 +1,7 @@
 "use strict";
 /* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
 /* BauLog: Grundlagen: Hilfen, Zustand, Datenbank, Konfiguration (klassisches Skript, gemeinsamer Scope mit den anderen Dateien) */
-var VERSION = "3.7";
+var VERSION = "3.8";
 var DEFAULT_LOCS = ["Behandlung 1","Behandlung 2","Behandlung 3","Behandlung 4","Behandlung 5","Aufzug","Parksituation","Hygiene","Technik","Labor","Flur","Treppenhaus"];
 var NOTE_AREA = "03 Notizen";
 var MAX_SIDE = 2400;                 // längste Bildkante gespeichert und hochgeladen
@@ -112,10 +112,12 @@ function urlAllowed(u){
 
 /* ---------- Diktat (Browser-Spracherkennung) in ein Textfeld ---------- */
 var dictState=null;
-function dictClass(){return window.SpeechRecognition||window.webkitSpeechRecognition}
+function isIOS(){ return /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1) }
+/* Auf iPad/iPhone hängt die Browser-Spracherkennung in der Web-App (stop() friert ein). Dort bewusst aus: das Mikrofon der Tastatur ist zuverlässiger. */
+function dictClass(){ return isIOS()?null:(window.SpeechRecognition||window.webkitSpeechRecognition) }
 function dictStop(){
   if(!dictState) return;
-  var d=dictState; dictState=null; try{d.r.stop()}catch(e){}
+  var d=dictState; dictState=null; try{d.r.abort()}catch(e){ try{d.r.stop()}catch(e2){} }
   d.btn.textContent=d.label; d.btn.classList.remove("on");
 }
 function dictToggle(btn,ta,info){

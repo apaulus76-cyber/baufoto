@@ -202,12 +202,13 @@ function finishNote(){
   var n=nt.n; if(!n) return; ntxClose();
   n.title=$("ntTitle").value.trim()||("Besprechung "+new Date(n.time).toLocaleDateString("de-DE"));
   if(noteEmpty(n)){toast("Die Notiz ist leer. Schreibe etwas oder lösche sie.");return}
+  var itvTxt=""; try{ itvTxt=ntTextForCopy() }catch(e){}
   var uploaded=Object.keys(n.up).length>0;
   if(!n.folder||!uploaded) n.folder=safeName(stamp(new Date(n.time)).slice(0,10)+" "+n.title,80);
   if(uploaded&&n.edited){ n.rev=(n.rev||1)+1; n.up={}; }
   n.ready=true; n.edited=false; n.fail=null;
   clearTimeout(nt.saveT); ntDictStop(); store.set("bf_openNote",""); $("noteEd").hidden=true; nt.n=null;
-  saveNote(n).then(function(){renderNoteList();renderStatus();refreshModalNotes();pump();toast(online()&&getCfg()?"Notiz wird hochgeladen.":"Notiz gespeichert. Sie wird hochgeladen, sobald eine Verbindung besteht.")});
+  saveNote(n).then(function(){renderNoteList();renderStatus();refreshModalNotes();pump();setTimeout(function(){ if(typeof itvRun==="function"&&itvTxt) itvRun(itvTxt) },400);toast(online()&&getCfg()?"Notiz wird hochgeladen.":"Notiz gespeichert. Sie wird hochgeladen, sobald eine Verbindung besteht.")});
 }
 function renderNoteList(){
   if(!$("notes")||$("notes").hidden) return;
@@ -698,8 +699,8 @@ $("ntCopyPrompt").addEventListener("click",function(){
 /* ---------- Text zur Notiz, Erkennung, ganze Notiz kopieren ---------- */
 $("ntText").addEventListener("input",function(){ if(!nt.n) return; nt.n.text=$("ntText").value; ntBackup(); ntSaveSoon(); });
 var ntSR=null;
-function ntSRClass(){return window.SpeechRecognition||window.webkitSpeechRecognition}
-function ntDictStop(){ if(ntSR){ try{ntSR.stop()}catch(e){} ntSR=null } $("ntDict").textContent="Diktieren"; $("ntDict").classList.remove("on") }
+function ntSRClass(){return dictClass()}
+function ntDictStop(){ if(ntSR){ try{ntSR.abort()}catch(e){ try{ntSR.stop()}catch(e2){} } ntSR=null } $("ntDict").textContent="Diktieren"; $("ntDict").classList.remove("on") }
 $("ntDict").addEventListener("click",function(){
   if(ntSR){ ntDictStop(); ntInfoMsg("Diktat beendet."); return }
   var SR=ntSRClass(); if(!SR) return;
@@ -717,7 +718,7 @@ function ntRecInit(){
   ntDictStop(); $("ntDict").hidden=!ntSRClass();
   var ok=typeof navigator.createHandwritingRecognizer==="function"&&typeof HandwritingStroke!=="undefined";
   $("ntRec").hidden=!ok;
-  $("ntRecHelp").textContent=ok?"„Handschrift erkennen“ nutzt die Erkennung deines Browsers (Versuchsfunktion, Ergebnis bitte prüfen).":"Automatische Erkennung gibt es im Browser nur auf manchen Geräten (Chrome auf Android und ChromeOS). Auf dem iPad schreibst du mit dem Pencil direkt ins Textfeld (Scribble). Oder kopiere die Notiz als Bild: Copilot kann Handschrift lesen.";
+  $("ntRecHelp").textContent=ok?"„Handschrift erkennen“ nutzt die Erkennung deines Browsers (Versuchsfunktion, Ergebnis bitte prüfen).":"Automatische Erkennung gibt es im Browser nur auf manchen Geräten (Chrome auf Android und ChromeOS). Auf dem iPad schreibst du mit dem Pencil direkt ins Textfeld (Scribble) oder sprichst über das Mikrofon der Tastatur. Oder kopiere die Notiz als Bild: Copilot kann Handschrift lesen.";
 }
 $("ntRec").addEventListener("click",function(){
   if(!nt.n) return; var n=nt.n; ntInfoMsg("Erkenne Handschrift …");
@@ -848,3 +849,10 @@ $("viewReset").addEventListener("click",function(){
 window.addEventListener("keydown",function(e){ if(e.key==="Escape"&&!$("noteEd").hidden&&$("noteEd").classList.contains("focus")&&!/^(INPUT|TEXTAREA|SELECT)$/.test((e.target&&e.target.tagName)||"")) ntFocusSet(false) });
 
 $("quitBtn").addEventListener("click",function(){ quitDialog() });
+
+/* Ein Knopf für den Normalfall: Text + Anweisung, sonst die ganze Notiz als Bild */
+$("ntCopCopy").addEventListener("click",function(){
+  if(!nt.n) return; ntxClose();
+  if(ntTextForCopy()){ $("ntCopyTxt").click(); ntInfoMsg("Text + Anweisung kopiert. Handschrift zusätzlich? Dann „Ganze Notiz als Bild kopieren“ und in Copilot mit anhängen.") }
+  else $("ntCopyAll").click();
+});

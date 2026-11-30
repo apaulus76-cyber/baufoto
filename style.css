@@ -505,3 +505,35 @@ label.sub{font-size:13px;color:var(--muted);font-weight:600}
  #pinModal .sheet{max-width:none;height:100%;max-height:none;border-radius:0;border-left:1px solid var(--line)}
  #planView.side{right:min(460px,42vw)}
 }
+
+/* Foto messen im Querformat: Werkzeuge links, Bild rechts mit eigenem Scrollbereich */
+@media (orientation:landscape) and (min-width:760px){
+  #mzModal>.sheet{max-width:none!important;margin:0!important;height:100vh;box-sizing:border-box;display:grid!important;grid-template-columns:minmax(280px,340px) minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr);gap:8px 14px;padding:10px 14px!important}
+  #mzModal>.sheet>div:nth-child(1),#mzModal>.sheet>#mzHelp,#mzModal>.sheet>div:nth-child(3){grid-column:1}
+  #mzModal>.sheet>#mzStage{grid-column:2;grid-row:1 / 5;max-height:none!important;height:100%;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  #mzModal>.sheet>#mzTools{grid-column:1;grid-row:4;overflow:auto;margin-top:0!important;min-height:0}
+  #mzCv[style*="max-width: 100%"]{max-height:calc(100vh - 28px)!important}
+}
+
+/* Live-Kamera: Raster, Wasserwaage, Weitwinkel */
+.livetools{position:absolute;left:0;right:0;bottom:calc(96px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 12px}
+.livetools button.small{background:#000a;color:#fff;border:1px solid #fff5;min-height:36px;border-radius:999px}
+.livetools button[aria-pressed=true]{background:#fff;color:#000;border-color:#fff}
+.liveov{position:absolute;inset:0;pointer-events:none}
+.kgrid{position:absolute;inset:0;background:linear-gradient(#fff6,#fff6) 33.33% 0/1px 100% no-repeat,linear-gradient(#fff6,#fff6) 66.66% 0/1px 100% no-repeat,linear-gradient(#fff6,#fff6) 0 33.33%/100% 1px no-repeat,linear-gradient(#fff6,#fff6) 0 66.66%/100% 1px no-repeat}
+.klvl{position:absolute;left:50%;top:50%;width:0;height:0}
+.klvl .kref{position:absolute;left:-90px;top:0;width:180px;height:0;border-top:2px dashed #fff9;transform:translateY(-1px)}
+.klvl .kln{position:absolute;left:0;top:0;width:260px;height:3px;margin:-1.5px 0 0 0;background:#ffd24a;box-shadow:0 0 0 1px #0006;transform:translate(-50%,-50%)}
+.klvl.ok .kln{background:#3ddc84}
+.klvl span{position:absolute;left:50%;top:26px;transform:translateX(-50%);white-space:nowrap;background:#000a;color:#fff;font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px}
+
+.kpitch{position:absolute;right:14px;top:30%;height:40%;width:6px;border-radius:3px;background:#fff5}
+.kpitch::before{content:"";position:absolute;left:-6px;right:-6px;top:50%;height:2px;background:#fff9}
+.kpitch i{position:absolute;left:-5px;width:16px;height:16px;border-radius:50%;margin-top:-8px;background:#ffd24a;box-shadow:0 0 0 1px #0006}
+.kpitch i.ok{background:#3ddc84}
+.shutter.lvl{box-shadow:0 0 0 4px #3ddc84}
+@media (orientation:landscape) and (min-width:760px){
+  #mzModal>.sheet>div:nth-child(3){flex-wrap:wrap}
+  #mzModal>.sheet>div:nth-child(3)>.help{display:none}
+  #mzModal>.sheet>#mzHelp{max-height:22vh;overflow:auto}
+}

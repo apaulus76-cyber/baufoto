@@ -131,7 +131,7 @@ function fetchList(url,key){
   },function(){clearTimeout(to);throw new Error("Keine Antwort. Prüfe Netz, Adresse und die CORS-Kopfzeile.")}).then(function(j){
     if(!j||!Array.isArray(j.projects)) throw new Error("Unerwartete Antwort des Flows.");
     var out=[];
-    j.projects.forEach(function(n){ if(typeof n==="string"){n=n.trim(); if(n&&n.length<=120&&out.indexOf(n)<0&&n.toLowerCase()!=="forms") out.push(n)} });
+    j.projects.forEach(function(n){ if(typeof n==="string"){n=n.trim(); if(n&&n.length<=120&&out.indexOf(n)<0&&n.toLowerCase()!=="forms"&&!/^test[\s_-]*flow\s*\d*$/i.test(n)) out.push(n)} });
     if(out.length>3000) out=out.slice(0,3000);
     out.sort(function(a,b){return a.localeCompare(b,"de",{numeric:true,sensitivity:"base"})});
     return out;

@@ -31,6 +31,7 @@ function addBlob(blob,note,opts){
         up:{jpg:false,ann:false,json:false}, fail:null
       };
       if(opts&&opts.pin) p.pin=opts.pin;
+      if(opts&&opts.tilt) p.tilt=opts.tilt;
       S.photos.push(p);
       if(p.pin) pnAttach(p);
       if(typeof ztOffer==="function") try{ ztOffer(p.project,"Foto") }catch(e){}
@@ -150,7 +151,7 @@ function renderList(){
     return '<div><div class="gh">'+esc(l)+'<span>'+items.length+' Fotos</span></div><div class="photos">'+items.map(phTile).join("")+'</div></div>';
   }).join("");
 }
-function renderAll(){renderProjects();renderChips();renderStatus();renderList();tkBar()}
+function renderAll(){if(typeof pjWhoRefresh==="function") pjWhoRefresh();renderProjects();renderChips();renderStatus();renderList();tkBar()}
 
 /* ---------- Live-Kamera ---------- */
 var live={stream:null,count:0};
@@ -175,9 +176,11 @@ function shoot(){
   var v=$("liveVideo"); if(!v.videoWidth) return;
   var c=document.createElement("canvas"); c.width=v.videoWidth; c.height=v.videoHeight;
   c.getContext("2d").drawImage(v,0,0);
+  if(typeof kamEnhance==="function") kamEnhance(c);
   var f=$("flash"); f.classList.add("on"); setTimeout(function(){f.classList.remove("on")},120);
   var note=$("note").value.trim(); if(note) $("note").value="";
-  canvasBlob(c,0.92).then(function(b){live.count++;renderLive();return addBlob(b,note)});
+  var tl=(window.kamTilt&&Date.now()-window.kamTilt.t<1500)?{r:Math.round(window.kamTilt.r*10)/10,p:Math.round(window.kamTilt.p*10)/10}:null;
+  canvasBlob(c,0.92).then(function(b){live.count++;renderLive();return addBlob(b,note,tl?{tilt:tl}:undefined)});
 }
 
 /* ---------- Foto-Detail ---------- */

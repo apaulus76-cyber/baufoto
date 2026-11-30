@@ -263,7 +263,7 @@ function rmDocSel(p,mode,roomId){
 }
 
 /* ---------- Dialog-Anbindung ---------- */
-var RM_TABS={pi:"Plan lesen",rm:"Räume",dc:"Dokumente",lf:"Lieferung",cr:"Kollegen",bs:"Besprechung",eb:"Erstbegehung",rl:"Planrückläufer",bu:"Feiertage"};
+var RM_TABS={pi:"Plan lesen",rm:"Räume & Einsatzbrief",dc:"Dokumente",lf:"Lieferung",cr:"Kollegen",bs:"Besprechung",eb:"Erstbegehung",rl:"Planrückläufer",bu:"Feiertage"};
 function rmRenderTab(pr,p){
   if(RM_EXT[pj.tab]) return RM_EXT[pj.tab](pr,p);
   if(pj.tab==="pi") return rmPlanTab(pr,p);

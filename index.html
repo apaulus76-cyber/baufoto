@@ -39,6 +39,7 @@
     <button id="schedBtn" type="button" aria-label="Terminplan"><span>Termine</span></button>
     <button id="statBtn" type="button" aria-label="Statistik"><span>Statistik</span></button>
     <button id="projSetBtn" type="button" aria-label="Projekt: Beteiligte, Status, Vorlagen"><span>Projekt</span></button>
+    <button id="itBtn" type="button" aria-label="IT und Technik"><span>IT</span></button>
     <button id="ovBtn" type="button" aria-label="Übersicht: Dashboard, Kalender, Mängel, Bericht, Sicherung"><span>Übersicht</span></button>
     <button id="chatBtn" type="button" aria-label="Teams-Chat des Projekts öffnen"><span>Chat</span></button>
     <button id="searchBtn" type="button" aria-label="Suche"><span>Suche</span></button>
@@ -338,6 +339,7 @@
     <button id="ntBack" type="button">Zurück</button>
     <input type="text" id="ntTitle" maxlength="60" placeholder="Titel der Notiz" aria-label="Titel der Notiz" autocomplete="off" style="flex:1;min-height:42px">
     <button id="ntFocus" type="button" aria-pressed="false" title="Seite groß: Leisten ausblenden">Fokus</button>
+    <button id="ntCopCopy" type="button" class="small" title="Text und Anweisung für Copilot kopieren; ohne Text die ganze Notiz als Bild">Für Copilot kopieren</button>
     <button id="ntDone" type="button" class="primary">Fertig</button>
   </div>
   <div class="edtools" role="group" aria-label="Werkzeug">
@@ -391,7 +393,7 @@
       <button id="ntDel" type="button" class="danger small">Notiz löschen</button>
     </div>
     <div class="row" style="font-size:13px;color:var(--muted)"><span id="ntPhotoLbl"></span><button id="ntUnlink" type="button" class="small" hidden>Foto lösen</button></div>
-    <details id="ntCop" class="ntcop"><summary>Text tippen, diktieren, Copilot</summary>
+    <details id="ntCop" class="ntcop"><summary>Text zur Seite (kommt zusammen mit der Handschrift zu Copilot)</summary>
       <textarea id="ntText" rows="6" style="width:100%" lang="de" spellcheck="true" autocapitalize="sentences" enterkeyhint="enter" placeholder="Text zur Notiz: mit der Tastatur tippen, mit dem Mikrofon der Tastatur oder dem Knopf „Diktieren“ sprechen, oder mit dem Apple Pencil hineinschreiben (Scribble)." aria-label="Text zur Notiz"></textarea>
       <div class="row" style="margin-top:6px;flex-wrap:wrap">
         <button id="ntDict" type="button" class="small" hidden>Diktieren</button>
@@ -551,6 +553,7 @@
 <div class="modal" id="settings" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-label="Einstellungen">
     <h2 style="margin-top:0">Darstellung</h2>
+    <div class="field"><label class="chk"><input type="checkbox" id="itvAutoChk"><span>Sichere IT-Angaben aus Notizen automatisch in die IT-Checkliste übernehmen (sonst frage ich bei jeder nach)</span></label></div>
     <div class="field design-field">
       <label for="designSel">Design der App</label>
       <select id="designSel" style="width:100%">
@@ -774,6 +777,9 @@
 <script src="vorlage.js"></script>
 <script src="protokoll.js"></script>
 <script src="v06.js"></script>
+<script src="kamera.js"></script>
+<script src="itvorschlag.js"></script>
+<script src="tagesblick.js"></script>
 <script src="main.js"></script>
 </body>
 </html>
