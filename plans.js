@@ -111,6 +111,18 @@ $("plFile").addEventListener("change",function(e){
   var fs=Array.prototype.slice.call(e.target.files||[]); e.target.value="";
   fs.reduce(function(ch,f){return ch.then(function(){return plImport(f)})},Promise.resolve());
 });
+/* PDF oder Bild per Drag & Drop in die Pläne ziehen (Fenster „Pläne“ muss offen sein) */
+(function(){
+  var box=$("plans"); function hasFiles(e){return e.dataTransfer&&Array.prototype.indexOf.call(e.dataTransfer.types||[],"Files")>=0}
+  box.addEventListener("dragover",function(e){ if(!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect="copy"; box.style.outline="3px dashed #2b7bf0"; box.style.outlineOffset="-6px" });
+  box.addEventListener("dragleave",function(e){ if(e.target===box||!box.contains(e.relatedTarget)) box.style.outline="" });
+  box.addEventListener("drop",function(e){
+    if(!hasFiles(e)) return; e.preventDefault(); box.style.outline="";
+    var fs=Array.prototype.slice.call(e.dataTransfer.files||[]).filter(function(f){return /^image\//i.test(f.type||"")||/pdf/i.test(f.type||"")||/\.(pdf|png|jpe?g|webp|heic)$/i.test(f.name||"")});
+    if(!fs.length){plMsg("Diese Datei ist kein Bild und kein PDF.","bad");return}
+    fs.reduce(function(ch,f){return ch.then(function(){return plImport(f)})},Promise.resolve());
+  });
+})();
 $("plSync").addEventListener("click",function(){plSync(true)});
 $("plList").addEventListener("click",function(e){var b=e.target.closest(".nitem"); if(!b) return; var p=plById(b.getAttribute("data-id")); if(p) plView(p)});
 

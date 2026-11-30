@@ -270,7 +270,7 @@ $("pnGo").addEventListener("click",function(){
   if(!ovNameOk(name)){ $("pnTMsg").textContent="Der Name enthält unerlaubte Zeichen (\\ / : * ? \" < > | # % ~ & { }) oder beginnt/endet mit Punkt oder Leerzeichen."; return }
   if(!cfg||!url){ $("pnTMsg").textContent="Adresse oder Schlüssel fehlen in den Optionen."; return }
   var folders=$("pnFolders").value.split(/\n/).map(function(s){return s.trim()}).filter(Boolean).slice(0,60);
-  var body={key:cfg.key,action:"createProject",project:name,standard:$("pnStd").value,folders:folders,outlook:$("pnOutlook").checked?OV_OUTLOOK:[]};
+  var body={key:cfg.key,action:"createProject",name:name,project:name,standard:$("pnStd").value,folders:folders,outlook:$("pnOutlook").checked?OV_OUTLOOK:[]};
   $("pnGo").disabled=true; $("pnTMsg").textContent="Wird in Teams angelegt …";
   var ctrl=new AbortController(), to=setTimeout(function(){ctrl.abort()},120000);
   fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(body),mode:"cors",credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",signal:ctrl.signal}).then(function(r){

@@ -320,13 +320,13 @@ html[data-design="d"] .v6-ic{display:inline-flex;align-items:center;justify-cont
 @media (min-width:700px){
   html[data-design="d"] #pjBody{display:grid;grid-template-columns:210px minmax(0,1fr);gap:0 20px;align-items:start}
   html[data-design="d"] #pjBody>*{grid-column:2}
-  html[data-design="d"] #pjBody>.pjtabs:not(.pjsub){grid-column:1;grid-row:1 / span 60;flex-direction:column;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;max-height:calc(100vh - 150px);max-height:calc(100dvh - 150px);position:sticky;top:8px;margin:0;padding-bottom:8px}
-  html[data-design="d"] #pjBody>.pjtabs.pjsub{grid-column:2;grid-row:auto;position:static;flex-wrap:wrap;overflow:visible;margin:0 0 12px}
+  html[data-design="d"] #pjBody>.pjtabs:first-child{grid-column:1;grid-row:1 / span 60;flex-direction:column;overflow:visible;position:static;margin:0;padding-bottom:8px}
+  html[data-design="d"] #pjBody>.pjtabs:not(:first-child){grid-column:2;grid-row:auto;position:static;flex-wrap:wrap;overflow:visible;margin:0 0 12px}
   html[data-design="d"] #overview{display:grid;grid-template-columns:210px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);align-content:start}
   html[data-design="d"] #overview>.edtop{grid-column:1 / -1}
   html[data-design="d"] #overview>#ovTabs{grid-column:1;grid-row:2;flex-direction:column;overflow:visible;align-self:start;padding:12px 0 0 12px!important}
   html[data-design="d"] #overview>.nlist{grid-column:2;grid-row:2;min-height:0;overflow:auto}
-  html[data-design="d"] #pjBody>.pjtabs:not(.pjsub) button,html[data-design="d"] #ovTabs button{flex:none;width:100%;justify-content:flex-start;text-align:left;border-radius:12px;padding:0 14px;min-height:44px}
+  html[data-design="d"] #pjBody>.pjtabs:first-child button,html[data-design="d"] #ovTabs button{flex:none;width:100%;justify-content:flex-start;text-align:left;border-radius:12px;padding:0 14px;min-height:44px}
 }
 
 html[data-design="d"] #rail #itBtn{display:flex}

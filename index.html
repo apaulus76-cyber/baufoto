@@ -468,6 +468,11 @@
     <button id="fvMeasB" class="tool" type="button" aria-pressed="false">Messen</button>
     <button id="fvCheckB" type="button">Kontrolle</button>
     <button id="fvLeg" class="tool" type="button" aria-pressed="true">Legende</button>
+    <button id="fvTxB" class="tool" type="button" aria-pressed="false">Text</button>
+    <button id="fvGdB" class="tool" type="button" aria-pressed="false">Hilfslinien</button>
+    <button id="fvMkB" class="tool" type="button" aria-pressed="false">Maßkette</button>
+    <button id="fvSheetB" class="tool" type="button" aria-pressed="false">Blatt</button>
+    <button id="fvDupB" type="button">Variante kopieren</button>
     <button id="fvDelB" type="button" class="danger">Löschen</button>
     <input type="file" id="fvBgFile" accept="image/*,application/pdf,.pdf">
   </div>
@@ -575,7 +580,7 @@
     <div class="field">
       <label for="cfgListUrl">Adresse der Projektliste (zweiter Flow, optional)</label>
       <input type="url" id="cfgListUrl" placeholder="https://…powerplatform.com/…" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <label for="cfgNewUrl">Adresse „Projekt in Teams anlegen“ (dritter Flow, optional)</label>
+      <label for="cfgNewUrl">Adresse „Projekt in Teams anlegen“ (Flow „BauLog-Kanal-anlegen“, optional)</label>
       <input type="url" id="cfgNewUrl" placeholder="https://…powerplatform.com/…" autocomplete="off" autocapitalize="off" spellcheck="false">
     </div>
     <div class="field">
@@ -756,6 +761,9 @@
 <script src="remote.js"></script>
 <script src="plans.js"></script>
 <script src="grund.js"></script>
+<script src="wandkennung.js"></script>
+<script src="blatt.js"></script>
+<script src="zeichnen2.js"></script>
 <script src="tasks.js"></script>
 <script src="schedule.js"></script>
 <script src="projekt.js"></script>
