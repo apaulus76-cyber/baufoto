@@ -15,6 +15,7 @@
 <link rel="apple-touch-icon" href="icon-baulog-180.png">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="themes.css">
+<link rel="stylesheet" href="v06.css">
 <script src="theme.js"></script>
 <title>BauLog</title>
 </head>
@@ -27,6 +28,8 @@
     </div>
   </div>
   <nav id="rail" aria-label="Hauptmenü">
+    <div class="v6logo" aria-hidden="true"><img src="icon-baulog-192.png" alt="" width="40" height="40"></div>
+    <button id="navStart" type="button" aria-label="Start"><span>Start</span></button>
     <button id="navHome" type="button" aria-label="Fotos (Startseite)"><span>Fotos</span></button>
     <button id="notesBtn" type="button" aria-label="Besprechungsnotizen"><span>Notizen</span></button>
     <button id="protBtn" type="button" aria-label="Baustellenprotokoll"><span>Protokoll</span></button>
@@ -40,11 +43,13 @@
     <button id="chatBtn" type="button" aria-label="Teams-Chat des Projekts öffnen"><span>Chat</span></button>
     <button id="searchBtn" type="button" aria-label="Suche"><span>Suche</span></button>
     <button id="settingsBtn" type="button" aria-label="Einstellungen" class="railend"><span>Optionen</span></button>
+    <button id="navMore" type="button" aria-label="Mehr" aria-haspopup="true" aria-expanded="false"><span>Mehr</span></button>
   </nav>
   </div>
 </header>
 
 <main class="wrap">
+  <section id="startView" aria-label="Start"></section>
   <div class="status" aria-live="polite">
     <div class="top">
       <span class="pill on" id="netPill"><span class="dot"></span><span id="netText">Online</span></span>
@@ -549,6 +554,7 @@
     <div class="field design-field">
       <label for="designSel">Design der App</label>
       <select id="designSel" style="width:100%">
+        <option value="d">BauLog 06: Navigationsleiste, Start, Raumauswahl</option>
         <option value="a">Klar: Himmelblau mit Kacheln</option>
         <option value="b">Fokus: weiß, Menü zum Wischen</option>
         <option value="c">Ruhig: Glas, große Aufnahmetaste</option>
@@ -767,6 +773,7 @@
 <script src="berichte.js"></script>
 <script src="vorlage.js"></script>
 <script src="protokoll.js"></script>
+<script src="v06.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

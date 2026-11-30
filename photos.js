@@ -123,23 +123,31 @@ function fltBar(mine){
 }
 document.addEventListener("input",function(ev){ if(ev.target.id==="flQ"){ flt.q=ev.target.value.trim(); renderList() } });
 document.addEventListener("change",function(ev){ var i=ev.target.id; if(i==="flLoc"){ flt.loc=ev.target.value; $("listFilter").removeAttribute("data-sig"); renderList() } else if(i==="flT"){ flt.t=ev.target.value; renderList() } else if(i==="flS"){ flt.s=ev.target.value; renderList() } });
+function phTile(p){
+  var st=photoState(p), b=st==="u"?'<span class="badge u">im Team</span>':st==="p"?'<span class="badge p">lädt…</span>':st==="f"?'<span class="badge f">Fehler</span>':'<span class="badge w">wartet</span>';
+  var parts=[]; if(p.note) parts.push("Notiz"); var dc=dimCount(p); if(dc) parts.push(dc+" Maß"+(dc>1?"e":"")); var lcn=(p.loupes||[]).length; if(lcn) parts.push(lcn+" Lupe"+(lcn>1?"n":"")); if((p.strokes||[]).length) parts.push("Zeichnung");
+  var nb=parts.length?'<span class="nb">'+parts.join(" · ")+'</span>':'';
+  return '<button type="button" class="ph" data-id="'+p.id+'" title="'+esc(p.note||p.base)+'"><img alt="'+esc(p.base)+'" src="'+(p.thumbAnn||p.thumb)+'">'+nb+b+'<span class="v6cap">'+esc(p.note||p.loc)+'</span></button>';
+}
 function renderList(){
   var all=S.photos.filter(function(p){return p.project===S.project}), mine=all;
+  var rm=(typeof v6Room==="function")?v6Room():"";   /* Design 06, Ansicht „Dieser Raum“: nur die gewählte Verortung */
   fltBar(all);
+  if(rm){
+    mine=all.filter(function(p){return p.loc===rm}).slice().sort(function(a,b){return seq(b)-seq(a)});
+    $("list").innerHTML=v6Head(rm,mine.length)+'<div class="photos">'+mine.map(phTile).join("")+'<label class="v6addtile" for="cam">Foto hinzufügen</label></div>'+(mine.length?"":'<div class="empty">Noch kein Foto in „'+esc(rm)+'“. Tippe auf „Foto hinzufügen“ oder „Foto aufnehmen“.</div>');
+    return;
+  }
   if(all.length>=2){ mine=all.filter(fltPass); var fi=$("flInfo"); if(fi) fi.textContent=(mine.length===all.length?"":mine.length+" von "+all.length+" Fotos angezeigt.") }
   else if(all.length) { /* kein Filter bei 1 Foto */ }
-  if(!all.length){$("list").innerHTML='<div class="empty">Noch keine Fotos in diesem Projekt. Wähle eine Verortung und tippe auf „Foto“ oder „Live-Kamera“.</div>';return}
-  if(!mine.length){$("list").innerHTML='<div class="empty">Kein Foto passt zu diesem Filter.</div>';return}
+  var hd=(typeof v6Head==="function"&&typeof v6on==="function"&&v6on())?v6Head("",mine.length):"";
+  if(!all.length){$("list").innerHTML=hd+'<div class="empty">Noch keine Fotos in diesem Projekt. Wähle eine Verortung und tippe auf „Foto“ oder „Live-Kamera“.</div>';return}
+  if(!mine.length){$("list").innerHTML=hd+'<div class="empty">Kein Foto passt zu diesem Filter.</div>';return}
   var order=allLocs().filter(function(l){return mine.some(function(p){return p.loc===l})});
   order.sort(function(a,b){return (b===S.loc)-(a===S.loc)});
-  $("list").innerHTML=order.map(function(l){
+  $("list").innerHTML=hd+order.map(function(l){
     var items=mine.filter(function(p){return p.loc===l}).slice().sort(function(a,b){return seq(b)-seq(a)});
-    return '<div><div class="gh">'+esc(l)+'<span>'+items.length+' Fotos</span></div><div class="photos">'+items.map(function(p){
-      var st=photoState(p), b=st==="u"?'<span class="badge u">im Team</span>':st==="p"?'<span class="badge p">lädt…</span>':st==="f"?'<span class="badge f">Fehler</span>':'<span class="badge w">wartet</span>';
-      var parts=[]; if(p.note) parts.push("Notiz"); var dc=dimCount(p); if(dc) parts.push(dc+" Maß"+(dc>1?"e":"")); var lcn=(p.loupes||[]).length; if(lcn) parts.push(lcn+" Lupe"+(lcn>1?"n":"")); if((p.strokes||[]).length) parts.push("Zeichnung");
-      var nb=parts.length?'<span class="nb">'+parts.join(" · ")+'</span>':'';
-      return '<button type="button" class="ph" data-id="'+p.id+'" title="'+esc(p.note||p.base)+'"><img alt="'+esc(p.base)+'" src="'+(p.thumbAnn||p.thumb)+'">'+nb+b+'</button>';
-    }).join("")+'</div></div>';
+    return '<div><div class="gh">'+esc(l)+'<span>'+items.length+' Fotos</span></div><div class="photos">'+items.map(phTile).join("")+'</div></div>';
   }).join("");
 }
 function renderAll(){renderProjects();renderChips();renderStatus();renderList();tkBar()}
