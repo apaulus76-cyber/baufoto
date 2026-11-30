@@ -943,7 +943,8 @@ function fvPanelHtml(){
     return '<div class="edhelp"><b>Bauteile und Maße:</b> „Maß“ = Bemaßung anzeigen, „Obj.“ = Objekt selbst anzeigen. Namen antippen wählt das Bauteil. Gruppen ein-/ausblenden unter „Maße“.</div><div class="row"><button type="button" data-a="lAll1">Alle einblenden</button><button type="button" data-a="lAll0">Alle ausblenden</button><button type="button" class="primary" data-a="panelOff">Schließen</button></div><div class="row" style="max-height:28vh;overflow:auto">'+(rows.join("")||'<span class="help">Noch keine Bauteile.</span>')+'</div>';
   }
   if(fv.panel==="export"){
-    return '<div class="edhelp">Jedes Bild enthält Titel, Datum, Legende und einen Maßstabsbalken (1 m).</div><div class="row"><button type="button" class="primary" data-a="expTeam">Als Plan ins Projekt speichern</button><button type="button" data-a="expPng">Bild laden (PNG)</button><button type="button" data-a="expPdf4">PDF A4 (mit Maßstab)</button><button type="button" data-a="expPdf3">PDF A3 (mit Maßstab)</button><button type="button" data-a="expDxf">DXF laden (CAD)</button><button type="button" data-a="expTeamF">PDF + DXF ins Team</button><button type="button" data-a="panelOff">Schließen</button></div><div class="help" id="fvMsg"></div>';
+    var phl=fvPdfPhotoList(),phh=phl.length?'<div class="edhelp"><b>Fotos im PDF mitdrucken</b> (je Foto eine Folgeseite, mit Maßlinien falls eingetragen):</div><div class="row" style="max-height:24vh;overflow:auto">'+phl.map(function(x){ return '<label class="snap" style="min-width:230px"><input type="checkbox" data-pdfph="'+x.pn.id+'"'+((fv.pdfOff||[]).indexOf(x.pn.id)<0?' checked':'')+'> F'+x.n+' · '+esc(x.ph.base||"Foto")+'</label>' }).join("")+'</div>':'';
+    return '<div class="edhelp">Jedes Bild enthält Titel, Datum, Legende und einen Maßstabsbalken (1 m).</div>'+phh+'<div class="row"><button type="button" class="primary" data-a="expTeam">Als Plan ins Projekt speichern</button><button type="button" data-a="expPng">Bild laden (PNG)</button><button type="button" data-a="expPdf4">PDF A4 (mit Maßstab)</button><button type="button" data-a="expPdf3">PDF A3 (mit Maßstab)</button><button type="button" data-a="expDxf">DXF laden (CAD)</button><button type="button" data-a="expTeamF">PDF + DXF ins Team</button><button type="button" data-a="panelOff">Schließen</button></div><div class="help" id="fvMsg"></div>';
   }
   if(fv.panel==="check"){
     var rows=f.walls.map(function(w,i){return '<tr><td>'+(i+1)+'</td><td style="text-align:right">'+fvFmt(fvLen(w))+' mm</td><td>'+fvNum(fvAng(w),1)+'°</td><td>'+(w.lock?'gesperrt':'offen')+(fvIsSlope(w)?' · 2-m-Linie':'')+'</td></tr>'}).join("");
@@ -990,8 +991,9 @@ function fvPanelHtml(){
   }
   if(fv.mode==="pin"){
     var ph=(S.photos||[]).filter(function(p){return p.project===S.project}).sort(function(a,b){return b.time-a.time}).slice(0,60);
-    if(!ph.length) return '<div class="edhelp">In diesem Projekt gibt es noch keine Fotos. Erst Fotos aufnehmen, dann hier einem Standort zuordnen.</div><div class="row"><button type="button" data-a="calOff">Abbrechen</button></div>';
-    return '<div class="edhelp"><b>Foto im Grundriss:</b> '+(fv.pinPh?'Jetzt an die Stelle im Plan tippen, von der aus das Foto aufgenommen wurde.':'Foto antippen, dann in den Plan tippen.')+'</div><div class="row" style="flex-wrap:nowrap;overflow-x:auto">'+ph.map(function(p){return '<button type="button" class="ph" data-a="pinPh" data-id="'+p.id+'" style="flex:0 0 auto;width:74px;height:74px;padding:0;'+(fv.pinPh===p.id?'outline:3px solid #7a3fb0':'')+'" title="'+esc(p.note||p.base)+'"><img alt="'+esc(p.base)+'" src="'+(p.thumbAnn||p.thumb)+'" style="width:100%;height:100%;object-fit:cover"></button>'}).join("")+'</div><div class="row"><button type="button" data-a="calOff">Fertig</button></div><div class="help" id="fvMsg"></div>';
+    var camRow='<div class="row"><label class="btnlbl primary" for="fvCam" style="flex:1">Foto aufnehmen</label><label class="btnlbl" for="fvLib" style="flex:1">Foto aus Mediathek</label></div>';
+    if(!ph.length) return '<div class="edhelp"><b>Foto im Grundriss:</b> Noch keine Fotos im Projekt. Jetzt ein Foto aufnehmen, danach in den Plan tippen, von wo aus es entstanden ist.</div>'+camRow+'<div class="row"><button type="button" data-a="calOff">Abbrechen</button></div><div class="help" id="fvMsg"></div>';
+    return '<div class="edhelp"><b>Foto im Grundriss:</b> '+(fv.pinPh?'Jetzt an die Stelle im Plan tippen, von der aus das Foto aufgenommen wurde.':'Neues Foto aufnehmen oder ein vorhandenes antippen, dann in den Plan tippen.')+'</div>'+camRow+'<div class="row" style="flex-wrap:nowrap;overflow-x:auto">'+ph.map(function(p){return '<button type="button" class="ph" data-a="pinPh" data-id="'+p.id+'" style="flex:0 0 auto;width:74px;height:74px;padding:0;'+(fv.pinPh===p.id?'outline:3px solid #7a3fb0':'')+'" title="'+esc(p.note||p.base)+'"><img alt="'+esc(p.base)+'" src="'+(p.thumbAnn||p.thumb)+'" style="width:100%;height:100%;object-fit:cover"></button>'}).join("")+'</div><div class="row"><button type="button" data-a="calOff">Fertig</button></div><div class="help" id="fvMsg"></div>';
   }
   if(fv.selPin!=null){
     var pn=(f.pins||[]).filter(function(q){return q.id===fv.selPin})[0];
@@ -1387,13 +1389,26 @@ function fvExportTeam(){
   fvMsg("Speichere …");
   plAdd(fv.f.name+" (Grundriss)",cv).then(function(){fvMsg("Als Plan im Projekt gespeichert und wird in den Team-Ordner „Plaene“ hochgeladen. Pins und Fotos setzt du dort in „Pläne“.","ok")},function(e){fvMsg("Speichern fehlgeschlagen: "+(e&&e.message||e),"bad")});
 }
+/* Fotos zum Grundriss (Aufnahmestandorte F1, F2 …), die im PDF als Folgeseiten mitgedruckt werden können; Auswahl im Export-Fenster */
+function fvPdfPhotoList(){ var f=fv.f; return (f&&f.pins||[]).map(function(pn,i){ return {pn:pn,n:i+1,ph:fvPhotoOf(pn)} }).filter(function(x){return x.ph}) }
+function fvPdfPhotos(){
+  var off=fv.pdfOff||[], sel=fvPdfPhotoList().filter(function(x){return off.indexOf(x.pn.id)<0});
+  return Promise.all(sel.map(function(x){
+    var bl=x.ph.annBlob||x.ph.blob; if(!bl) return null;
+    return createImageBitmap(bl).then(function(bm){
+      var k=Math.min(1,1800/Math.max(bm.width,bm.height)),c=document.createElement("canvas"); c.width=Math.max(1,Math.round(bm.width*k)); c.height=Math.max(1,Math.round(bm.height*k));
+      var g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,c.width,c.height); g.drawImage(bm,0,0,c.width,c.height); if(bm.close) bm.close();
+      return new Promise(function(res){ c.toBlob(function(jb){ jb.arrayBuffer().then(function(buf){ res({w:c.width,h:c.height,jp:new Uint8Array(buf),cap:"Foto F"+x.n+" · "+(x.ph.base||"")}) }) },"image/jpeg",0.85) });
+    }).catch(function(){return null});
+  })).then(function(a){return a.filter(Boolean)});
+}
 function fvExportPdf(paper,cb){
   var cv=fvRenderExport(); if(!cv){fvMsg("Es ist noch nichts gezeichnet.","bad");return}
   var A=paper==="A3"?[842,1191]:[595,842],land=cv.width>cv.height,pw=land?A[1]:A[0],ph=land?A[0]:A[1],mg=28,head=44,aw=pw-2*mg,ah=ph-mg-head-mg;
   // Maßstab: kleinster Normmaßstab, bei dem das Bild auf die Seite passt (1 mm Plan = 1/N mm Papier)
   var ptPerMm=72/25.4,need=Math.max(cv.width/cv.sExp/(aw/ptPerMm),cv.height/cv.sExp/(ah/ptPerMm)),std=[10,20,25,30,40,50,75,100,125,150,200,250,300,400,500,750,1000,1500,2000],N=std.filter(function(n){return n>=need})[0]||Math.ceil(need/100)*100;
   var iw=cv.width/cv.sExp/N*ptPerMm,ih=cv.height/cv.sExp/N*ptPerMm;
-  cv.toBlob(function(b){ b.arrayBuffer().then(function(buf){
+  fvPdfPhotos().then(function(PP){ cv.toBlob(function(b){ b.arrayBuffer().then(function(buf){
     var jp=new Uint8Array(buf),objs=[],pos;
     function add(by){objs.push(by);return objs.length}
     function stream(d,data){return cat([u8(d.replace("LEN",String(data.length))+"\nstream\n"),data,u8("\nendstream")])}
@@ -1404,15 +1419,23 @@ function fvExportPdf(paper,cb){
     var im=add(stream("<< /Type /XObject /Subtype /Image /Width "+cv.width+" /Height "+cv.height+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length LEN >>",jp));
     var c=add(stream("<< /Length LEN >>",u8(cs)));
     var p=add(u8("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+pw+" "+ph+"] /Contents "+c+" 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Im1 "+im+" 0 R >> >> >>"));
-    objs[0]=u8("<< /Type /Catalog /Pages 2 0 R >>"); objs[1]=u8("<< /Type /Pages /Kids ["+p+" 0 R] /Count 1 >>");
+    var kids=[p];
+    PP.forEach(function(q){
+      var l2=q.w>q.h,pw2=l2?A[1]:A[0],ph2=l2?A[0]:A[1],bw=pw2-2*mg,bh=ph2-mg-head-mg,k=Math.min(bw/q.w,bh/q.h),w2=q.w*k,h2=q.h*k;
+      var i2=add(stream("<< /Type /XObject /Subtype /Image /Width "+q.w+" /Height "+q.h+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length LEN >>",q.jp));
+      var cs2="BT /F2 13 Tf "+mg+" "+(ph2-mg-12)+" Td ("+pdfText(q.cap)+") Tj ET\nBT /F1 9 Tf "+mg+" "+(ph2-mg-28)+" Td ("+pdfText((fv.f.name||"Grundriss")+" · "+(S.project||""))+") Tj ET\nq "+w2.toFixed(1)+" 0 0 "+h2.toFixed(1)+" "+((pw2-w2)/2).toFixed(1)+" "+(ph2-mg-head-h2).toFixed(1)+" cm /Im1 Do Q\n";
+      var c2=add(stream("<< /Length LEN >>",u8(cs2)));
+      kids.push(add(u8("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+pw2+" "+ph2+"] /Contents "+c2+" 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Im1 "+i2+" 0 R >> >> >>")));
+    });
+    objs[0]=u8("<< /Type /Catalog /Pages 2 0 R >>"); objs[1]=u8("<< /Type /Pages /Kids ["+kids.map(function(k){return k+" 0 R"}).join(" ")+"] /Count "+kids.length+" >>");
     objs[2]=u8("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"); objs[3]=u8("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
     var out=[u8("%PDF-1.4\n")],xr="xref\n0 "+(objs.length+1)+"\n0000000000 65535 f \n"; pos=9;
     objs.forEach(function(o,i){ var h=u8((i+1)+" 0 obj\n"),t=u8("\nendobj\n"); xr+=("0000000000"+pos).slice(-10)+" 00000 n \n"; out.push(h,o,t); pos+=h.length+o.length+t.length });
     out.push(u8(xr+"trailer\n<< /Size "+(objs.length+1)+" /Root 1 0 R >>\nstartxref\n"+pos+"\n%%EOF"));
     var blob=new Blob([cat(out)],{type:"application/pdf"}); fv.lastPdf=blob;
     if(cb){cb(blob,N);return}
-    deliver(blob,safeName("Grundriss_"+fv.f.name)+".pdf","application/pdf"); fvMsg("PDF "+(paper==="A3"?"A3":"A4")+" erstellt, Maßstab 1:"+N+".","ok");
-  }) },"image/jpeg",0.92);
+    deliver(blob,safeName("Grundriss_"+fv.f.name)+".pdf","application/pdf"); fvMsg("PDF "+(paper==="A3"?"A3":"A4")+" erstellt, Maßstab 1:"+N+(PP.length?" mit "+PP.length+" Foto"+(PP.length>1?"s":""):"")+".","ok");
+  }) },"image/jpeg",0.92); });
 }
 function fvExportTeamFiles(){
   var f=fv.f,cfg=getCfg(); if(!f||!f.walls.length){fvMsg("Es ist noch nichts gezeichnet.","bad");return}
@@ -1645,6 +1668,18 @@ $("fvListB").addEventListener("click",function(){fvMode("sel"); fv.panel="list";
 $("fvRoomB").addEventListener("click",function(){fvMode("sel"); fv.panel="rect"; fvRenderPanel()});
 $("fvDimB").addEventListener("click",function(){fvMode("sel"); fv.panel="dims"; fvRenderPanel()});
 $("fvPinB").addEventListener("click",function(){fv.pinPh=null;fvMode("pin")});
+function fvPinTake(files){
+  if(!files||!files.length) return; var before={}; (S.photos||[]).forEach(function(p){before[p.id]=1});
+  fvMsg("Foto wird gespeichert …");
+  var r=addFiles(files,"",{loc:S.loc});
+  Promise.resolve(r).then(function(){
+    var nw=(S.photos||[]).filter(function(p){return !before[p.id]&&p.project===S.project}).sort(function(a,b){return b.time-a.time})[0];
+    if(nw){ fv.pinPh=nw.id; fv.mode="pin"; fvRenderPanel(); fvDraw(); fvMsg("Foto gespeichert. Jetzt in den Plan tippen, von wo aus es aufgenommen wurde.","ok") }
+    else fvMsg("Das Foto konnte nicht gelesen werden.","bad");
+  });
+}
+$("fvCam").addEventListener("change",function(e){var f=e.target.files; fvPinTake(f); e.target.value=""});
+$("fvLib").addEventListener("change",function(e){var f=e.target.files; fvPinTake(f); e.target.value=""});
 $("fvAngB").addEventListener("click",function(){fv.showAng=!fv.showAng;fvRenderPanel();fvDraw()});
 $("fvCadB").addEventListener("click",function(){ if(!fv.f) return; fv.f.cad=fv.f.cad===false; fvTouch(); fvRenderPanel(); fvDraw() });
 $("fvStyB").addEventListener("click",function(){ if(!fv.f) return; fv.f.symStyle=fv.f.symStyle==="norm"?"simple":"norm"; fvTouch(); fvRenderPanel(); fvDraw() });
@@ -1720,6 +1755,7 @@ $("fvPanel").addEventListener("click",function(e){
   else if(a==="expDxf") fvExportDxf(); else if(a==="expTeamF") fvExportTeamFiles(); else if(a==="expPdf4") fvExportPdf("A4"); else if(a==="expPdf3") fvExportPdf("A3"); else if(a==="expTeam") fvExportTeam(); else if(a==="expPng") fvExportPng();
 });
 $("fvPanel").addEventListener("change",function(e){
+  var pq=e.target&&e.target.getAttribute&&e.target.getAttribute("data-pdfph"); if(pq!==null&&pq!==undefined){ fv.pdfOff=fv.pdfOff||[]; var id=+pq,ix=fv.pdfOff.indexOf(id); if(e.target.checked){ if(ix>=0) fv.pdfOff.splice(ix,1) } else if(ix<0) fv.pdfOff.push(id); return }
   if(e.target.id==="fvSnap") fv.snap=e.target.checked;
   if(e.target.id==="fvKind"){fv.drawKind=e.target.value;fvRenderPanel()}
   if(e.target.id==="fvEnd") fv.moveEnd=e.target.value;

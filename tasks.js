@@ -31,12 +31,13 @@ function tkUpdate(pr,id,f){
   Object.keys(f).forEach(function(k){t[k]=f[k]}); t.m=Date.now(); tkWrite(pr,d);
 }
 /* Aufgaben aus einem Protokoll-JSON übernehmen: vorhandene aktualisieren (z. B. auf erledigt), neue anlegen */
-function tkFromProtocol(pr,arr,src){
+function tkFromProtocol(pr,arr,src,addOnly){
   var d=tkData(pr), changed=0;
   (arr||[]).forEach(function(a){
     var was=String(a.was||"").trim(); if(!was) return;
     var st=tkStatus(a.status), ex=tkFind(d.list,was,a.wer);
     if(ex){
+      if(addOnly) return;
       var wer=String(a.wer||"").trim()||ex.wer, bis=String(a.bis||"").trim()||ex.bis;
       if(ex.status!==st||ex.wer!==wer||ex.bis!==bis){ex.status=st;ex.wer=wer;ex.bis=bis;ex.m=Date.now();changed++}
     } else { d.list.push({id:tkNewId(),was:was.slice(0,300),wer:String(a.wer||"").trim().slice(0,80),bis:String(a.bis||"").trim().slice(0,40),status:st,m:Date.now(),src:src||"protokoll"}); changed++; }

@@ -45,7 +45,7 @@ function addFiles(files,noteText,opts){
   if(!arr.length) return;
   var note=(noteText!==undefined?noteText:$("note").value.trim());
   if(noteText===undefined && note) $("note").value="";
-  arr.reduce(function(ch,f){
+  return arr.reduce(function(ch,f){
     return ch.then(function(){return addBlob(f,note,opts)}).catch(function(){toast("Ein Foto konnte nicht gelesen werden.")});
   },Promise.resolve());
 }

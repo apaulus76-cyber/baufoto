@@ -91,6 +91,8 @@
     <label class="lib" for="lib">Mediathek</label>
     <input type="file" id="cam" accept="image/*" capture="environment">
     <input type="file" id="lib" accept="image/*" multiple>
+    <input type="file" id="fvCam" accept="image/*" capture="environment">
+    <input type="file" id="fvLib" accept="image/*">
   </div>
 </div>
 
@@ -553,6 +555,7 @@
 <div class="modal" id="settings" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-label="Einstellungen">
     <h2 style="margin-top:0">Darstellung</h2>
+    <div class="field"><label class="chk"><input type="checkbox" id="dgChk"><span>Übersicht „Was ist offen?“ für die Morgen-Mail im Team ablegen (nur Aufgaben und nächster Termin, keine Arbeitszeiten)</span></label></div>
     <div class="field"><label class="chk"><input type="checkbox" id="itvAutoChk"><span>Sichere IT-Angaben aus Notizen automatisch in die IT-Checkliste übernehmen (sonst frage ich bei jeder nach)</span></label></div>
     <div class="field design-field">
       <label for="designSel">Design der App</label>
@@ -780,6 +783,7 @@
 <script src="kamera.js"></script>
 <script src="itvorschlag.js"></script>
 <script src="tagesblick.js"></script>
+<script src="tagesmail.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

@@ -41,7 +41,7 @@ function nextJob(){
     var n=ns[j]; if(n.fail||n.deleted||!n.ready) continue;
     var nms=noteNames(n); for(var pg=0;pg<nms.length;pg++){ if(!n.up[nms[pg]]) return {n:n,i:pg,name:nms[pg]}; }
   }
-  return plNextJob()||tkNextJob();
+  return plNextJob()||tkNextJob()||(typeof dgNextJob==="function"?dgNextJob():null);
 }
 // Ergebnis: ok | dup | auth | bad | nofolder | retry | net
 function sendFile(cfg,payload){
@@ -78,6 +78,7 @@ function pump(){
     if(!job){S.current=null;return Promise.resolve("idle")}
     if(job.pl) return plStep(job,cfg,step);
     if(job.tk) return tkStep(job,cfg,step);
+    if(job.dg) return dgStep(job,cfg,step);
     var o=job.p||job.n;
     S.current=o.id; renderStatus(); renderList(); renderNoteList();
     var prep;
@@ -131,7 +132,7 @@ function fetchList(url,key){
   },function(){clearTimeout(to);throw new Error("Keine Antwort. Prüfe Netz, Adresse und die CORS-Kopfzeile.")}).then(function(j){
     if(!j||!Array.isArray(j.projects)) throw new Error("Unerwartete Antwort des Flows.");
     var out=[];
-    j.projects.forEach(function(n){ if(typeof n==="string"){n=n.trim(); if(n&&n.length<=120&&out.indexOf(n)<0&&n.toLowerCase()!=="forms"&&!/^test[\s_-]*flow\s*\d*$/i.test(n)) out.push(n)} });
+    j.projects.forEach(function(n){ if(typeof n==="string"){n=n.trim(); if(n&&n.length<=120&&out.indexOf(n)<0&&n.toLowerCase()!=="forms"&&n.charAt(0)!=="_"&&!/^test[\s_-]*flow\s*\d*$/i.test(n)) out.push(n)} });
     if(out.length>3000) out=out.slice(0,3000);
     out.sort(function(a,b){return a.localeCompare(b,"de",{numeric:true,sensitivity:"base"})});
     return out;

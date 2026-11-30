@@ -253,9 +253,35 @@ function ntPenBusy(){return nt.pid!=null&&nt.penDown||Date.now()-nt.lastPen<700}
 /* Merken, dass an diesem Gerät ein Stift benutzt wird (bleibt nach Neustart erhalten): ab dann zeichnet der Finger nicht mehr, sondern schiebt die Seite */
 function ntPenFlag(e){ if(e.pointerType==="pen"&&!nt.penSeen){ nt.penSeen=true; store.set("bf_penseen",true) } }
 window.addEventListener("pointerdown",ntPenFlag,true); window.addEventListener("pointermove",ntPenFlag,true);
+nt.tp={}; nt.pz=null;
+function ntPinchApply(){
+  var pz=nt.pz; if(!pz) return;
+  var ids=Object.keys(nt.tp); if(ids.length<2) return;
+  var p=nt.tp[ids[0]], q=nt.tp[ids[1]], d=Math.hypot(p.x-q.x,p.y-q.y)||1, cx=(p.x+q.x)/2, cy=(p.y+q.y)/2;
+  var z=Math.max(.5,Math.min(4,pz.z0*d/pz.d0));
+  if(Math.abs(z-nt.zoom)<0.005&&Math.abs(cx-pz.lx)<2&&Math.abs(cy-pz.ly)<2) return;
+  var r=ncv.getBoundingClientRect(), fx=(pz.lx-r.left)/(r.width||1), fy=(pz.ly-r.top)/(r.height||1);
+  nt.zoom=z; sizeNote();
+  var r2=ncv.getBoundingClientRect();
+  nstage.scrollLeft+=(r2.left+fx*r2.width)-cx; nstage.scrollTop+=(r2.top+fy*r2.height)-cy;   // Punkt unter den Fingern bleibt stehen, Mitte wandert = Verschieben
+  pz.lx=cx; pz.ly=cy;
+}
 ncv.addEventListener("pointerdown",function(e){
   if(!nt.n) return;
   e.preventDefault();
+  if(e.pointerType==="touch"){
+    nt.tp[e.pointerId]={x:e.clientX,y:e.clientY};
+    var tids=Object.keys(nt.tp);
+    if(tids.length===2){                                  // zwei Finger: Zoomen statt Zeichnen
+      if(nt.cur||nt.erase||nt.op){ nt.cur=null; nt.erase=null; if(nt.op){ try{ntOpEnd()}catch(x){} } redrawNote() }
+      nt.pid=null; nt.pan=null; nt.panPid=null; nt.txDown=null; clearTimeout(nt.snapT);
+      var p0=nt.tp[tids[0]], q0=nt.tp[tids[1]];
+      nt.pz={d0:Math.hypot(p0.x-q0.x,p0.y-q0.y)||1,z0:nt.zoom,lx:(p0.x+q0.x)/2,ly:(p0.y+q0.y)/2};
+      try{ncv.setPointerCapture(e.pointerId)}catch(x){}
+      return;
+    }
+    if(tids.length>2||nt.pz) return;
+  }
   if(e.pointerType==="pen"){ nt.penSeen=true; nt.lastPen=Date.now();
     if(nt.pid!=null&&nt.pid!==e.pointerId&&nt.cur){ ntEnd({pointerId:nt.pid}) }   // neuer Stift-Kontakt beendet einen haengenden Strich
   }
@@ -275,6 +301,8 @@ ncv.addEventListener("pointerdown",function(e){
   if(nt.cur.t==="pen"&&nt.cur.pts.length===1) drawStroke(nx,ncv.width,nt.cur); else redrawNote(nt.cur);
 });
 ncv.addEventListener("pointermove",function(e){
+  if(e.pointerType==="touch"&&nt.tp[e.pointerId]){ nt.tp[e.pointerId].x=e.clientX; nt.tp[e.pointerId].y=e.clientY;
+    if(nt.pz){ if(!nt.pzRaf){ nt.pzRaf=requestAnimationFrame(function(){ nt.pzRaf=0; ntPinchApply() }) } return } }
   if(e.pointerType==="pen") nt.lastPen=Date.now();
   if(nt.pan&&e.pointerId===nt.panPid){ nstage.scrollTop-=e.clientY-nt.pan.y; nstage.scrollLeft-=e.clientX-nt.pan.x; nt.pan.x=e.clientX; nt.pan.y=e.clientY; return }
   if(e.pointerId!==nt.pid) return;
@@ -289,6 +317,7 @@ ncv.addEventListener("pointermove",function(e){
 function ntEnd(e){
   clearTimeout(nt.snapT);
   var id=e&&e.pointerId;
+  if(id!=null&&nt.tp[id]){ delete nt.tp[id]; if(nt.pz){ if(Object.keys(nt.tp).length<2){ nt.pz=null; nt.pzEnd=Date.now() } return } }
   if(nt.pan&&id===nt.panPid){nt.pan=null;nt.panPid=null;return}
   if(id!==nt.pid) return;                       // fremder Zeiger (Handballen) beendet nichts
   nt.pid=null; nt.penDown=false; if(e&&e.pointerType==="pen") nt.lastPen=Date.now();
@@ -346,7 +375,9 @@ $("ntDelPg").addEventListener("click",function(){
 });
 $("ntPaper").addEventListener("change",function(e){ntPage().paper=e.target.value;ntSaveSoon();redrawNote()});
 $("ntTitle").addEventListener("input",function(){ if(nt.n){ nt.n.title=$("ntTitle").value; ntSaveSoon(); } });
-function ntZoom(d){var z=[1,1.5,2,3],i=z.indexOf(nt.zoom)+d;if(i<0||i>=z.length)return;nt.zoom=z[i];sizeNote()}
+function ntZoom(d){var z=[.5,.75,1,1.5,2,3,4],i=-1,k; for(k=0;k<z.length;k++){ if(z[k]<=nt.zoom+.001) i=k }
+  if(d>0) i=Math.min(z.length-1,(Math.abs(z[i]-nt.zoom)<.001?i:i)+1); else i=(Math.abs(z[i]-nt.zoom)<.001?i-1:i);
+  if(i<0||i>=z.length) return; nt.zoom=z[i]; sizeNote()}
 $("ntZoomIn").addEventListener("click",function(){ntZoom(1)}); $("ntZoomOut").addEventListener("click",function(){ntZoom(-1)});
 $("ntBack").addEventListener("click",closeNote);
 $("ntDone").addEventListener("click",finishNote);

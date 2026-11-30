@@ -365,6 +365,8 @@ function protPreview(){
       var u=URL.createObjectURL(bl); prot.urls.push(u); var cap=(prot.data.bilder[i]&&prot.data.bilder[i].text)||(p?(p.loc+(p.note?", "+p.note:"")):("Grundriss "+it.fl.name)); return {url:u,text:cap};
     });
   })).then(function(imgs){
+    var nTk=tkFromProtocol(S.project,prot.data.aufgaben,prot.name||"protokoll",true);   // neue Aufgaben aus dem Protokoll sofort in die Aufgabenliste (vorhandene bleiben unverändert)
+    if(nTk){ try{ protTkInfo(); tkBar(); if(typeof tkRender==="function") tkRender() }catch(e){} protMsg(nTk+" neue Aufgabe"+(nTk>1?"n":"")+" aus dem Protokoll in die Aufgabenliste übernommen.","ok") }
     var d=protDataOut();
     $("protPrevBody").innerHTML=protPreviewHtml(d,prot.nr,S.project,imgs);
     $("protPrevName").textContent=protFileName()+" · "+d.punkte.length+" Punkte, "+d.aufgaben.length+" Aufgaben, "+imgs.length+" Abbildungen";
