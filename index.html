@@ -77,6 +77,7 @@
   <div class="row" style="margin-bottom:8px"><button class="small" id="remBtn" type="button">Frühere Fotos aus Teams</button></div>
   <div id="listFilter"></div>
   <div id="list"></div>
+  <div id="teamPh"></div>
   <p class="hint">Fotos werden zuerst auf diesem Gerät gespeichert und automatisch in den Projektordner im Team hochgeladen, sobald eine Verbindung besteht. Gelöschte Fotos verschwinden nur auf diesem Gerät, nicht im Team. Zum Verschieben ein Foto gedrückt halten und auf die neue Stelle ziehen.</p>
 </main>
 
@@ -118,6 +119,7 @@
     <textarea id="mNote" placeholder="z. B. Riss in der Wand, Steckdose fehlt" maxlength="500"></textarea>
     <div class="acts">
       <button id="mDel" type="button" class="danger">Löschen</button>
+      <button id="mDelTeam" type="button" class="danger" hidden>Auch aus Teams löschen</button>
       <button id="mCancel" type="button">Abbrechen</button>
       <button id="mSave" class="primary" type="button">Speichern</button>
     </div>
@@ -759,6 +761,7 @@
 <script src="export.js"></script>
 <script src="notes.js"></script>
 <script src="remote.js"></script>
+<script src="teamfoto.js"></script>
 <script src="plans.js"></script>
 <script src="grund.js"></script>
 <script src="wandkennung.js"></script>

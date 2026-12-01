@@ -32,6 +32,7 @@ $("list").addEventListener("click",function(e){
 $("mSave").addEventListener("click",saveModal);
 $("mCancel").addEventListener("click",closeModal);
 $("mDel").addEventListener("click",deleteCur);
+$("mDelTeam").addEventListener("click",deleteTeam);
 $("mDims").addEventListener("click",openEditor);
 $("modal").addEventListener("click",function(e){if(e.target===$("modal"))closeModal()});
 $("netToggle").addEventListener("click",function(){S.simOffline=!S.simOffline;renderStatus();if(online())pump()});

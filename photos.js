@@ -194,6 +194,7 @@ function openModal(p){
   $("mNote").value=p.note||"";
   $("mLoc").innerHTML=allLocs().map(function(l){return '<option'+(l===p.loc?' selected':'')+'>'+esc(l)+'</option>'}).join("");
   $("mDel").textContent="Löschen"; $("mDel").setAttribute("data-sure","");
+  $("mDelTeam").textContent="Auch aus Teams löschen"; $("mDelTeam").setAttribute("data-sure",""); $("mDelTeam").hidden=!(p.vk&&p.vk.jpg&&S.plist.indexOf(p.project)>=0);
   updateMoveBtns(p); renderModalNotes(p);
   showDimList(p); $("modal").hidden=false;
 }
@@ -223,6 +224,30 @@ function deleteCur(){
   p.deleted=true;   // verhindert, dass ein laufender Upload das Foto wieder speichert
   S.photos=S.photos.filter(function(x){return x.id!==id});
   removePhoto(id).then(function(){closeModal();renderAll()});
+}
+function deleteTeam(){
+  if(!cur) return;
+  var b=$("mDelTeam"), p=cur;
+  if(b.getAttribute("data-sure")!=="1"){ b.setAttribute("data-sure","1"); b.textContent="Ja, aus Teams und von allen Geräten löschen"; toast("Das Foto geht in den SharePoint-Papierkorb und verschwindet auf allen Geräten. Tippe noch einmal zum Bestätigen."); return; }
+  if(!online()){ toast("Zum Löschen in Teams brauchst du Netz."); return; }
+  b.disabled=true; b.textContent="Lösche in Teams …";
+  var pr=p.project, loc=p.loc, base=p.base;
+  vrList(pr,loc,"").then(function(files){
+    if(files===null) files=[];
+    var names=files.map(function(f){return f.name}).filter(function(n){ return n.indexOf(base)===0&&/^(_bemasst(_r\d+)?)?\.(jpg|json)$/i.test(n.slice(base.length)) });
+    var i=0, bad="";
+    function next(){
+      if(i>=names.length||bad) return Promise.resolve();
+      var n=names[i++];
+      return remCall({action:"delete",project:projForFlow(pr),location:safeName(loc),filename:n}).then(function(){},function(e){ if(!(e&&e.code===404)) bad=(e&&e.message)||"Fehler" }).then(next);
+    }
+    return next().then(function(){ return bad });
+  }).then(function(bad){
+    b.disabled=false;
+    if(bad){ b.textContent="Auch aus Teams löschen"; b.setAttribute("data-sure",""); toast("Löschen in Teams nicht möglich: "+bad+" Prüfe, ob der Flow „Baufoto-Projektliste“ die Aktion „delete“ kann."); return; }
+    p.deleted=true; S.photos=S.photos.filter(function(x){return x.id!==p.id});
+    removePhoto(p.id).then(function(){ closeModal(); renderAll(); toast("Foto in Teams gelöscht (Papierkorb). Andere Geräte entfernen es beim nächsten Abgleich."); if(typeof tpSync==="function") tpSync(true) });
+  });
 }
 function locItems(p){return S.photos.filter(function(x){return x.project===p.project&&x.loc===p.loc}).sort(function(a,b){return seq(b)-seq(a)})}
 function updateMoveBtns(p){
