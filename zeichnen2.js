@@ -101,18 +101,22 @@
 
   /* =====================  TEXTFELDER  ===================== */
   function defSize(){ var s=F().sheet; return s&&s.on?Math.round(2.5*s.N):150 }
-  function tSize(q){ MC.font="500 100px system-ui,Arial,sans-serif"; var ls=String(q.t||"").split("\n"),w=0; ls.forEach(function(l){w=Math.max(w,MC.measureText(l).width)}); return {w:w/100*q.sz,h:ls.length*q.sz*1.25} }
+  function tSize(q){ MC.font=(q.b?"700":"500")+" 100px system-ui,Arial,sans-serif"; var ls=String(q.t||"").split("\n"),w=0; ls.forEach(function(l){w=Math.max(w,MC.measureText(l).width)}); return {w:w/100*q.sz,h:ls.length*q.sz*1.25} }
   function paintText(x,q,P,s,o,sel){
-    var p=P(q),px=Math.max(2,q.sz*s),ls=String(q.t||"").split("\n"),sz=tSize(q),pad=q.sz*0.3*s;
+    var p=P(q),px=Math.max(2,q.sz*s),ls=String(q.t||"").split("\n"),pad=q.sz*0.35*s;
+    var tc=q.tc||"#14202b",bc=q.bc||tc,fc=q.fc||"#ffffff",ac=q.ac||tc;
     x.save(); x.translate(p.x,p.y); x.rotate((q.rot||0)*Math.PI/180);
     x.font=(q.b?"700 ":"500 ")+px+"px system-ui,Arial,sans-serif"; x.textAlign="left"; x.textBaseline="top";
-    var w=sz.w*s,h=sz.h*s;
-    if(q.ar){ x.save(); x.setTransform(1,0,0,1,0,0); var c=P(q),cr=Math.cos((q.rot||0)*Math.PI/180),sr=Math.sin((q.rot||0)*Math.PI/180),cx=c.x+(w/2)*cr-(h/2)*sr,cy=c.y+(w/2)*sr+(h/2)*cr,t=P(q.ar);
-      x.strokeStyle="#14202b"; x.fillStyle="#14202b"; x.lineWidth=Math.max(1,px*0.07); x.beginPath(); x.moveTo(cx,cy); x.lineTo(t.x,t.y); x.stroke();
-      var an=Math.atan2(t.y-cy,t.x-cx),hl=Math.max(6,px*0.6); x.beginPath(); x.moveTo(t.x,t.y); x.lineTo(t.x-hl*Math.cos(an-0.4),t.y-hl*Math.sin(an-0.4)); x.lineTo(t.x-hl*Math.cos(an+0.4),t.y-hl*Math.sin(an+0.4)); x.closePath(); x.fill(); x.restore() }
-    if(q.ar||q.box){ x.fillStyle="#fff"; x.fillRect(-pad,-pad,w+2*pad,h+2*pad); if(q.box){ x.strokeStyle="#14202b"; x.lineWidth=Math.max(1,px*0.06); x.strokeRect(-pad,-pad,w+2*pad,h+2*pad) } }
-    x.fillStyle="#14202b"; ls.forEach(function(l,i){ x.fillText(l,0,i*px*1.25) });
-    if(sel&&o.grid){ x.setLineDash([5,4]); x.strokeStyle="#ff8a00"; x.lineWidth=2; x.strokeRect(-pad-2,-pad-2,w+2*pad+4,h+2*pad+4); x.setLineDash([]) }
+    var w=0; ls.forEach(function(l){ w=Math.max(w,x.measureText(l).width) }); var h=ls.length*px*1.25;  /* gemessen mit der echten Schrift: Rahmen passt immer */
+    var cr=Math.cos((q.rot||0)*Math.PI/180),sr=Math.sin((q.rot||0)*Math.PI/180);
+    var st=q.as?P(q.as):{x:p.x+(w/2)*cr-(h/2)*sr,y:p.y+(w/2)*sr+(h/2)*cr},tp=q.ar?P(q.ar):null;
+    if(tp){ x.save(); x.setTransform(1,0,0,1,0,0);
+      x.strokeStyle=ac; x.fillStyle=ac; x.lineWidth=Math.max(1,px*0.07); x.beginPath(); x.moveTo(st.x,st.y); x.lineTo(tp.x,tp.y); x.stroke();
+      var an=Math.atan2(tp.y-st.y,tp.x-st.x),hl=Math.max(6,px*0.6); x.beginPath(); x.moveTo(tp.x,tp.y); x.lineTo(tp.x-hl*Math.cos(an-0.4),tp.y-hl*Math.sin(an-0.4)); x.lineTo(tp.x-hl*Math.cos(an+0.4),tp.y-hl*Math.sin(an+0.4)); x.closePath(); x.fill(); x.restore() }
+    if(q.ar||q.box){ x.fillStyle=fc; x.fillRect(-pad,-pad,w+2*pad,h+2*pad-px*0.25+pad*0.4); if(q.box){ x.strokeStyle=bc; x.lineWidth=Math.max(1,px*0.06); x.strokeRect(-pad,-pad,w+2*pad,h+2*pad-px*0.25+pad*0.4) } }
+    x.fillStyle=tc; ls.forEach(function(l,i){ x.fillText(l,0,i*px*1.25) });
+    if(sel&&o.grid){ x.setLineDash([5,4]); x.strokeStyle="#ff8a00"; x.lineWidth=2; x.strokeRect(-pad-2,-pad-2,w+2*pad+4,h+2*pad+4-px*0.25+pad*0.4); x.setLineDash([]);
+      x.setTransform(1,0,0,1,0,0); x.fillStyle="#ff8a00"; if(tp){ x.beginPath(); x.arc(tp.x,tp.y,7,0,7); x.fill() } x.fillStyle="#2e8b57"; x.beginPath(); x.arc(st.x,st.y,6,0,7); x.fill() }
     x.restore();
   }
   function textAt(wx,wy){
@@ -185,7 +189,7 @@
   /* =====================  REFERENZPUNKTE  ===================== */
   function isFree(o){ return o&&o.x!=null&&!fvT(o.type).wall }
   function refWorld(o,r){ var a=(o.rot||0)*Math.PI/180,c=Math.cos(a),s=Math.sin(a); return {x:o.x+r.lx*c-r.ly*s,y:o.y+r.lx*s+r.ly*c} }
-  function defRef(o){ if(!o.refs&&o.dev&&isFree(o)){ o.refs=[{id:nid(),n:"Messpunkt",lx:0,ly:(o.d||0)/2,to:null,mode:"show"}] } }
+  function defRef(o){ if(!o.refs&&o.dev&&isFree(o)){ var mp=(fvT(o.type)||{}).mp; o.refs=[{id:nid(),n:"Messpunkt",lx:mp?mp.x:0,ly:mp?mp.y:(o.d||0)/2,to:null,mode:"show"}] } }
   function wallFace(w,P){
     var a=fvN(w.a),b=fvN(w.b),L=Math.hypot(b.x-a.x,b.y-a.y)||1,ux=(b.x-a.x)/L,uy=(b.y-a.y)/L,nx=-uy,ny=ux,t=w.t||0,ins=fvWallInner(w)||1,rf=w.ref||"i",off=t?(rf==="i"?-ins*t/2:rf==="o"?ins*t/2:0):0;
     var dn=(P.x-a.x)*nx+(P.y-a.y)*ny,hi=off+t/2,lo=off-t/2,face,dist;
@@ -226,44 +230,88 @@
 
   /* =====================  MALEN (alle Zusätze) ===================== */
   var _pp=window.fvPaintPlan;
+
+  /* =====================  ABSTÄNDE VON FORMEN  ===================== */
+  function shOf(id){ return (F().shapes||[]).filter(function(q){return q.id===id})[0] }
+  function shDimHtml(sh){
+    var dm=sh.dm||{},objs=(F().objs||[]).filter(function(o){return o.type!=="door"&&o.type!=="win"&&!(fvT(o.type)||{}).wall});
+    var h='<div class="edhelp"><b>Abstände der Form</b> · wählbar, erscheinen im Plan (grau-blau):</div><div class="row"><label class="snap"><input type="checkbox" id="zxDc"'+(dm.c?' checked':'')+'> Mitte zur Wand</label><label class="snap"><input type="checkbox" id="zxDe"'+(dm.e?' checked':'')+'> Kante zur Wand</label><label class="snap">Mitte zu Objekt <select id="zxDo"><option value="0">–</option>'+objs.map(function(o){ return '<option value="'+o.id+'"'+(dm.o===o.id?' selected':'')+'>'+esc(fvObjLabel?fvObjLabel(o):fvT(o.type).n)+'</option>' }).join("")+'</select></label></div>';
+    return h;
+  }
+  function dimLabel(x,a,b,t,fs,fr){ fr=fr||0.5;
+    x.save(); x.strokeStyle="#5b6f8f"; x.fillStyle="#5b6f8f"; x.lineWidth=Math.max(1,fs*0.08); x.setLineDash([5,3]); x.beginPath(); x.moveTo(a.x,a.y); x.lineTo(b.x,b.y); x.stroke(); x.setLineDash([]);
+    [a,b].forEach(function(p){ x.beginPath(); x.arc(p.x,p.y,Math.max(2,fs*0.16),0,7); x.fill() });
+    var mx=a.x+(b.x-a.x)*fr,my=a.y+(b.y-a.y)*fr; x.font="600 "+fs*0.9+"px system-ui,Arial,sans-serif"; x.textAlign="center"; x.textBaseline="middle"; var tw=x.measureText(t).width+fs*0.8;
+    x.fillStyle="rgba(255,255,255,.95)"; x.fillRect(mx-tw/2,my-fs*0.7,tw,fs*1.4); x.strokeRect(mx-tw/2,my-fs*0.7,tw,fs*1.4); x.fillStyle="#2f3f5c"; x.fillText(t,mx,my); x.restore();
+  }
+  function paintShDims(x,P,o){
+    var fs=o.fs||13;
+    (F().shapes||[]).forEach(function(sh){
+      var dm=sh.dm; if(!dm||(!dm.c&&!dm.e&&!dm.o)||sh.hd||!sh.pts||sh.pts.length<2) return;
+      var bb=fvShapeBox(sh),C={x:bb.cx,y:bb.cy};
+      [[1,0],[-1,0],[0,-1],[0,1]].forEach(function(d){
+        if(dm.c){ var t=fvRay(C.x,C.y,d[0],d[1]); if(t!==null) dimLabel(x,P(C),P({x:C.x+d[0]*t,y:C.y+d[1]*t}),fvFmt(t),fs,dm.e?0.3:0.5) }
+        if(dm.e){ var E={x:d[0]>0?bb.x1:d[0]<0?bb.x0:C.x,y:d[1]>0?bb.y1:d[1]<0?bb.y0:C.y},t2=fvRay(E.x,E.y,d[0],d[1]); if(t2!==null) dimLabel(x,P(E),P({x:E.x+d[0]*t2,y:E.y+d[1]*t2}),fvFmt(t2),fs,0.65) }
+      });
+      if(dm.o){ var ob=fvO(dm.o); if(ob&&fvObjShown(ob,F())) dimLabel(x,P(C),P({x:ob.x,y:ob.y}),fvFmt(Math.hypot(ob.x-C.x,ob.y-C.y)),fs) }
+    });
+  }
+
+  /* Hilfslinie: Abstand zur Wand beidseitig (nur am Bildschirm, nicht im Export) */
+  function guideDims(x,P,o,W,H){
+    var f=F(),xs=[],ys=[]; f.nodes.forEach(function(n){ xs.push(n.x); ys.push(n.y) }); if(!xs.length) return;
+    var bx0=Math.min.apply(null,xs),bx1=Math.max.apply(null,xs),by0=Math.min.apply(null,ys),by1=Math.max.apply(null,ys),sw=fvWorld(W/2,H/2),fs=o.fs||13;
+    (f.guides||[]).forEach(function(gd){
+      if(gd.nd) return; var p,dirs;
+      if(gd.k==="h"){ p={x:Math.max(bx0,Math.min(bx1,sw.x)),y:gd.pos}; dirs=[[0,-1],[0,1]] }
+      else if(gd.k==="v"){ p={x:gd.pos,y:Math.max(by0,Math.min(by1,sw.y))}; dirs=[[-1,0],[1,0]] }
+      else { var dx=gd.b.x-gd.a.x,dy=gd.b.y-gd.a.y,L=Math.hypot(dx,dy)||1; p={x:(gd.a.x+gd.b.x)/2,y:(gd.a.y+gd.b.y)/2}; dirs=[[-dy/L,dx/L],[dy/L,-dx/L]] }
+      dirs.forEach(function(d){ var t=fvRay(p.x,p.y,d[0],d[1]); if(t!==null&&t>1) dimLabel(x,P(p),P({x:p.x+d[0]*t,y:p.y+d[1]*t}),fvFmt(t),fs) });
+    });
+  }
   window.fvPaintPlan=function(x,view,W,H,o){
     _pp(x,view,W,H,o);
     var f=fv.f,s=view.s,tx=view.tx,ty=view.ty; function P(p){return {x:p.x*s+tx,y:p.y*s+ty}}
     if(o.grid&&f.guidesOn!==false&&(f.guides||[]).length){
       x.save(); (f.guides||[]).forEach(function(gd){ var l=guideScr(gd,W,H),sel=zx.sel&&zx.sel.k==="g"&&zx.sel.id===gd.id;
         x.strokeStyle=sel?"#ff8a00":"#00a3a3"; x.lineWidth=sel?2.2:1.2; x.setLineDash([9,5]); x.beginPath(); x.moveTo(l[0].x,l[0].y); x.lineTo(l[1].x,l[1].y); x.stroke() }); x.setLineDash([]); x.restore();
+      guideDims(x,P,o,W,H);
     }
     (f.mk||[]).forEach(function(m){ paintMk(x,m,P,s,o,zx.sel&&zx.sel.k==="m"&&zx.sel.id===m.id) });
     if(o.grid&&fv.mode==="zx"&&zx.mode==="mk"&&zx.pts.length){ x.save(); x.fillStyle="#c2185b"; zx.pts.forEach(function(p){ var q=P(p.n!=null?fvN(p.n):p); x.beginPath(); x.arc(q.x,q.y,6,0,7); x.fill() }); x.restore() }
     if(o.grid&&fv.mode==="zx"&&zx.mode==="gl"&&zx.pts.length){ x.save(); var q=P(zx.pts[0]); x.fillStyle="#00a3a3"; x.beginPath(); x.arc(q.x,q.y,6,0,7); x.fill(); x.restore() }
     paintRefs(x,P,s,o);
+    paintShDims(x,P,o);
     (f.texts||[]).forEach(function(q){ paintText(x,q,P,s,o,zx.sel&&zx.sel.k==="t"&&zx.sel.id===q.id) });
   };
 
   /* =====================  TREFFER, ZIEHEN, VERSCHIEBEN, DREHEN  ===================== */
+  function arStart(q){ if(q.as) return fvScr(q.as); var p=fvScr(q),sz=tSize(q),k=fv.s,w=sz.w*k,h=sz.h*k,r=(q.rot||0)*Math.PI/180; return {x:p.x+(w/2)*Math.cos(r)-(h/2)*Math.sin(r),y:p.y+(w/2)*Math.sin(r)+(h/2)*Math.cos(r)} }
   window.zxHit=function(px,py,kind){
     var w=fvWorld(px,py),f=F();
-    if(kind==="top"){ var t=textAt(w.x,w.y); if(t) return {k:"t",id:t.id}; var m=mkAt(px,py); if(m) return {k:"m",id:m.id}; return null }
+    if(kind==="top"){ var sq=zx.sel&&zx.sel.k==="t"?item():null; if(sq&&sq.ar){ var tpp=fvScr(sq.ar); if(Math.hypot(px-tpp.x,py-tpp.y)<22) return {k:"ta",id:sq.id}; var stt=arStart(sq); if(Math.hypot(px-stt.x,py-stt.y)<20) return {k:"ts",id:sq.id} } var t=textAt(w.x,w.y); if(t) return {k:"t",id:t.id}; var m=mkAt(px,py); if(m) return {k:"m",id:m.id}; return null }
     if(kind==="low"&&f.guidesOn!==false){ var gd=guideAt(px,py); if(gd) return {k:"g",id:gd.id} }
     return null;
   };
-  function item(){ var s=zx.sel,f=F(); if(!s||!f) return null; var a=s.k==="t"?f.texts:s.k==="g"?f.guides:f.mk; return (a||[]).filter(function(q){return q.id===s.id})[0]||null }
-  window.zxSelect=function(h){ zx.sel=h; fvRenderPanel(); fvDraw() };
+  function item(){ var s=zx.sel,f=F(); if(!s||!f) return null; var a=(s.k==="t"||s.k==="ta"||s.k==="ts")?f.texts:s.k==="g"?f.guides:f.mk; return (a||[]).filter(function(q){return q.id===s.id})[0]||null }
+  window.zxSelect=function(h){ zx.sel=(h&&(h.k==="ta"||h.k==="ts"))?{k:"t",id:h.id}:h; fvRenderPanel(); fvDraw() };
   window.zxDrag=function(h,dx,dy){
-    zx.sel=h; var q=item(); if(!q) return;
-    if(h.k==="t"){ q.x+=dx; q.y+=dy; if(q.ar){ } }
+    zx.sel=(h.k==="ta"||h.k==="ts")?{k:"t",id:h.id}:h; var q=item(); if(!q) return;
+    if(h.k==="ta"){ q.ar.x+=dx; q.ar.y+=dy }
+    else if(h.k==="ts"){ if(!q.as){ var st=arStart(q),wp=fvWorld(st.x,st.y); q.as={x:wp.x,y:wp.y} } q.as.x+=dx; q.as.y+=dy }
+    else if(h.k==="t"){ q.x+=dx; q.y+=dy; if(q.as&&!q.arFix){ q.as.x+=dx; q.as.y+=dy } }
     else if(h.k==="g"){ if(q.k==="h") q.pos+=dy; else if(q.k==="v") q.pos+=dx; else { q.a.x+=dx;q.a.y+=dy;q.b.x+=dx;q.b.y+=dy } }
     else if(h.k==="m"){ var n={x:-q.u.y,y:q.u.x}; q.lc+=dot({x:dx,y:dy},n) }
   };
   window.zxMove=function(dx,dy,what){
     if(what==="bg") return; var f=F();
-    (f.texts||[]).forEach(function(q){q.x+=dx;q.y+=dy; if(q.ar){q.ar.x+=dx;q.ar.y+=dy}});
+    (f.texts||[]).forEach(function(q){q.x+=dx;q.y+=dy; if(q.ar){q.ar.x+=dx;q.ar.y+=dy} if(q.as){q.as.x+=dx;q.as.y+=dy}});
     (f.guides||[]).forEach(function(q){ if(q.k==="h") q.pos+=dy; else if(q.k==="v") q.pos+=dx; else { q.a.x+=dx;q.a.y+=dy;q.b.x+=dx;q.b.y+=dy } });
     (f.mk||[]).forEach(function(m){ (m.pts||[]).forEach(function(p){ if(p.n==null){p.x+=dx;p.y+=dy} }); m.lc+=dot({x:dx,y:dy},{x:-m.u.y,y:m.u.x}) });
   };
   window.zxRot=function(rot,deg){
     var f=F(),a=deg*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
-    (f.texts||[]).forEach(function(q){rot(q); q.rot=(((q.rot||0)+deg)%360+360)%360; if(q.ar) rot(q.ar)});
+    (f.texts||[]).forEach(function(q){rot(q); q.rot=(((q.rot||0)+deg)%360+360)%360; if(q.ar) rot(q.ar); if(q.as) rot(q.as)});
     (f.guides||[]).forEach(function(q){ if(q.k==="l"){rot(q.a);rot(q.b)} });
     (f.mk||[]).forEach(function(m){ var gm=mkGeo(m),ref=gm?lineAt(gm,gm.pts[0].s,m.lc):null; (m.pts||[]).forEach(function(p){ if(p.n==null) rot(p) });
       m.u={x:m.u.x*c-m.u.y*s,y:m.u.x*s+m.u.y*c}; if(ref){ var r2={x:ref.x,y:ref.y}; rot(r2); m.lc=dot(r2,{x:-m.u.y,y:m.u.x}) } });
@@ -275,6 +323,7 @@
   function inp(id,lab,val,w){ return fvInp(id,lab,val,false,w||76) }
   function toolPanel(){
     var f=F(),m=zx.mode,h="";
+    if(m==="szbd"&&window.szTool) return szTool.panel();
     if(m==="txt") return '<div class="edhelp"><b>Text:</b> Tippe auf den Plan, wohin der Text soll. Die Schrift wächst und schrumpft mit dem Plan (Größe in mm am Bauwerk).</div><div class="row"><button type="button" data-a="zxEnd">Abbrechen</button></div><div class="help" id="fvMsg"></div>';
     if(m==="txar") return '<div class="edhelp"><b>Hinweispfeil:</b> Tippe auf die Stelle im Plan, auf die der Pfeil zeigen soll.</div><div class="row"><button type="button" data-a="zxEnd">Abbrechen</button></div><div class="help" id="fvMsg"></div>';
     if(m==="gh"||m==="gv"||m==="gl"){
@@ -286,13 +335,14 @@
     if(m==="rpto") return '<div class="edhelp"><b>Bezug wählen:</b> Tippe auf eine Wand oder ein anderes Objekt, zu dem der Abstand gelten soll.</div><div class="row"><button type="button" data-a="zxEnd">Abbrechen</button></div><div class="help" id="fvMsg"></div>';
     return "";
   }
+  function colI(id,l,v){ return '<label class="snap">'+l+' <input type="color" id="'+id+'" value="'+v+'" style="width:46px;height:36px;padding:2px"></label>' }
   function itemPanel(){
     var q=item(),s=zx.sel,f=F(); if(!q) return "";
     if(s.k==="t"){
       var sheet=f.sheet&&f.sheet.on?' = '+fvNum(q.sz/f.sheet.N,1)+' mm auf dem Papier (1:'+f.sheet.N+')':'';
-      return '<div class="edhelp"><b>Text</b> · Ziehen verschiebt ihn. Die Schrift skaliert mit dem Plan.</div><div class="row"><textarea id="zxT" rows="2" maxlength="400" style="flex:1;min-width:220px;font-size:16px">'+esc(q.t||"")+'</textarea></div><div class="row">'+inp("zxSz","Schrifthöhe (mm am Bau)",fvFmt(q.sz),84)+'<span class="help" style="margin:0">'+sheet+'</span>'+inp("zxRot","Drehung (°)",fvNum(q.rot||0,0),64)+'<label class="snap"><input type="checkbox" id="zxBox"'+(q.box?' checked':'')+'> Rahmen</label><label class="snap"><input type="checkbox" id="zxBold"'+(q.b?' checked':'')+'> Fett</label></div><div class="row"><button type="button" data-a="zxTAr">'+(q.ar?'Pfeilziel ändern':'Hinweispfeil setzen')+'</button>'+(q.ar?'<button type="button" data-a="zxTArDel">Pfeil entfernen</button>':'')+'<button type="button" class="primary" data-a="zxItOk">Übernehmen</button><button type="button" class="danger" data-a="zxItDel">Löschen</button></div><div class="help" id="fvMsg"></div>';
+      return '<div class="edhelp"><b>Text</b> · Ziehen verschiebt ihn. Die Schrift skaliert mit dem Plan.</div><div class="row"><textarea id="zxT" rows="2" maxlength="400" style="flex:1;min-width:220px;font-size:16px">'+esc(q.t||"")+'</textarea></div><div class="row">'+inp("zxSz","Schrifthöhe (mm am Bau)",fvFmt(q.sz),84)+'<span class="help" style="margin:0">'+sheet+'</span>'+inp("zxRot","Drehung (°)",fvNum(q.rot||0,0),64)+'<label class="snap"><input type="checkbox" id="zxBox"'+(q.box?' checked':'')+'> Rahmen</label><label class="snap"><input type="checkbox" id="zxBold"'+(q.b?' checked':'')+'> Fett</label></div><div class="row">'+colI('zxCt','Schrift',q.tc||'#14202b')+colI('zxCb','Rahmen',q.bc||q.tc||'#14202b')+colI('zxCf','Hintergrund',q.fc||'#ffffff')+(q.ar?colI('zxCa','Pfeil',q.ac||q.tc||'#14202b')+'<span class="help" style="margin:0">Pfeil: orange Punkt = Spitze, grüner Punkt = Anfang (frei ziehbar).</span>':'')+'</div><div class="row"><button type="button" data-a="zxTAr">'+(q.ar?'Pfeilziel ändern':'Hinweispfeil setzen')+'</button>'+(q.ar?'<button type="button" data-a="zxTArDel">Pfeil entfernen</button>':'')+'<button type="button" class="primary" data-a="zxItOk">Übernehmen</button><button type="button" class="danger" data-a="zxItDel">Löschen</button></div><div class="help" id="fvMsg"></div>';
     }
-    if(s.k==="g") return '<div class="edhelp"><b>Hilfslinie</b> ('+(q.k==="h"?"waagerecht":q.k==="v"?"senkrecht":"frei")+') · Ziehen verschiebt sie. Sie erscheint nicht im PDF.</div><div class="row"><button type="button" class="danger" data-a="zxItDel">Löschen</button><button type="button" data-a="zxGvis">'+(f.guidesOn!==false?'Alle ausblenden':'Alle einblenden')+'</button></div><div class="help" id="fvMsg"></div>';
+    if(s.k==="g") return '<div class="edhelp"><b>Hilfslinie</b> ('+(q.k==="h"?"waagerecht":q.k==="v"?"senkrecht":"frei")+') · Ziehen verschiebt sie. Sie erscheint nicht im PDF. Der Abstand zur Wand steht dabei.</div><div class="row"><label class="snap"><input type="checkbox" id="zxGd"'+(q.nd?'':' checked')+'> Abstand zur Wand zeigen</label><button type="button" class="danger" data-a="zxItDel">Löschen</button><button type="button" data-a="zxGvis">'+(f.guidesOn!==false?'Alle ausblenden':'Alle einblenden')+'</button></div><div class="help" id="fvMsg"></div>';
     if(s.k==="m"){
       var gm=mkGeo(q),off=gm?(q.lc>=(gm.qmin+gm.qmax)/2?q.lc-gm.qmax:gm.qmin-q.lc):0;
       return '<div class="edhelp"><b>Maßkette</b> · '+(q.pts.length)+' Punkte'+(q.auto?' (automatisch)':'')+' · Ziehen verschiebt die Maßlinie. Maße hängen an den Wandpunkten und rechnen sich bei Änderungen neu.</div><div class="row">'+inp("zxOff","Abstand der Maßlinie (mm)",fvFmt(off),84)+'<label class="snap"><input type="checkbox" id="zxTot"'+(q.tot?' checked':'')+'> Gesamtmaß zeigen</label><button type="button" data-a="zxMkSide">Seite wechseln</button><button type="button" class="primary" data-a="zxItOk">Übernehmen</button><button type="button" class="danger" data-a="zxItDel">Löschen</button></div><div class="help" id="fvMsg"></div>';
@@ -310,7 +360,7 @@
   }
   function refsHtml(o){
     if(!isFree(o)) return ""; defRef(o);
-    var rs=o.refs||[],h='<div class="edhelp"><b>Referenzpunkte</b> · Punkt auf dem Gerät setzen, Bezug zu Wand oder Objekt wählen und den Abstand anzeigen oder festlegen.'+(o.dev&&rs.length?' Der Messpunkt ist vorn in der Mitte vorgegeben, bitte bei Bedarf neu setzen.':'')+'</div>';
+    var rs=o.refs||[],h='<div class="edhelp"><b>Referenzpunkte</b> · Punkt auf dem Gerät setzen, Bezug zu Wand oder Objekt wählen und den Abstand anzeigen oder festlegen.'+(o.dev&&rs.length?' Der Messpunkt ist vorgegeben (bei Axano aus der Herstellerzeichnung, sonst vorn in der Mitte), bitte bei Bedarf neu setzen.':'')+'</div>';
     rs.forEach(function(r){
       var tg=refTarget(o,r),tl=r.to?(r.to.k==="w"?"Wand":"Objekt"):"";
       h+='<div class="row"><label class="snap"><input type="text" id="zxRn'+r.id+'" maxlength="30" value="'+esc(r.n||"")+'" style="width:140px;min-height:36px;font-size:16px" aria-label="Name"></label><span class="help" style="margin:0">'+(tg?'Abstand zu '+tl+': <b>'+fvFmt(tg.d)+' mm</b>':'kein Bezug gewählt')+'</span></div>';
@@ -330,6 +380,7 @@
     if(fv.mode==="sel"&&!fv.panel){
       var ex="";
       if(fv.selO!=null&&fvO(fv.selO)) ex=refsHtml(fvO(fv.selO));
+      else if(fv.selS!=null&&shOf(fv.selS)) ex=shDimHtml(shOf(fv.selS));
       else if(fv.sel!=null&&fvW(fv.sel)) ex=arcHtml(fvW(fv.sel));
       else if(fv.selN!=null&&fvN(fv.selN)) ex=cornerHtml(fvN(fv.selN));
       if(ex){ if(h.indexOf('id="fvMsg"')>=0) h=h.replace('<div class="help" id="fvMsg"',ex+'<div class="help" id="fvMsg"'); else h+=ex+'<div class="help" id="fvMsg"></div>' }
@@ -338,6 +389,8 @@
   };
 
   /* =====================  AKTIONEN  ===================== */
+  window.zxTool=function(m,o){ zx.tmp={o:o}; fvMode("zx"); zx.mode=m; zx.pts=[]; fvRenderPanel(); fvDraw() };
+  window.zxEndTool=function(o){ zx.mode=null; zx.tmp=null; zx.pts=[]; fvMode("sel"); if(o!=null) fvSelect(null,null,o) };
   function endTool(selObj){ zx.mode=null; zx.tmp=null; zx.pts=[]; fvMode("sel"); if(selObj!=null) fvSelect(null,null,selObj) }
   function startTool(m,btn){ fvMode("zx"); zx.mode=m; zx.pts=[]; zx.tmp=null; fvRenderPanel(); fvDraw() }
   function readItem(){
@@ -385,6 +438,9 @@
   document.addEventListener("change",function(e){
     var t=e.target; if(!t||!t.id||!t.closest||!t.closest("#fvPanel")||!fv.f) return;
     if(t.id==="zxBox"||t.id==="zxBold"){ readItem(); fvTouch(); fvDraw() }
+    else if(t.id==="zxGd"){ var qg=item(); if(qg){ fvPush(); qg.nd=t.checked?0:1; fvTouch(); fvDraw() } }
+    else if(t.id==="zxDc"||t.id==="zxDe"||t.id==="zxDo"){ var sq=shOf(fv.selS); if(sq){ fvPush(); sq.dm=sq.dm||{}; if(t.id==="zxDc") sq.dm.c=t.checked?1:0; else if(t.id==="zxDe") sq.dm.e=t.checked?1:0; else sq.dm.o=+t.value||0; fvTouch(); fvDraw() } }
+    else if(/^zxC[tbfa]$/.test(t.id)){ var qc=item(); if(qc){ fvPush(); qc[{zxCt:"tc",zxCb:"bc",zxCf:"fc",zxCa:"ac"}[t.id]]=t.value; if(t.id==="zxCb"&&!qc.box){ qc.box=1 } fvTouch(); fvDraw() } }
     else if(/^zxRn\d+$/.test(t.id)){ var r=refOf(t.id.slice(4)); if(r){ r.n=t.value.trim().slice(0,30); fvTouch(); fvDraw() } }
     else if(/^zxRm\d+$/.test(t.id)){ var r2=refOf(t.id.slice(4)); if(r2){ r2.mode=t.value; fvTouch() } }
   });
@@ -398,6 +454,7 @@
   function snapNode(sx,sy){ var n=fvNodeAt(sx,sy); return n }
   function tap(px,py){
     var w=fvWorld(px,py),f=F(),m=zx.mode;
+    if(m==="szbd"&&window.szTool){ szTool.tap(w); return }
     if(m==="txt"){ fvPush(); f.texts=f.texts||[]; var q={id:nid(),x:Math.round(w.x),y:Math.round(w.y),t:"Text",sz:defSize(),rot:0}; f.texts.push(q); fvTouch(); zx.mode=null; fvMode("sel"); zx.sel={k:"t",id:q.id}; fvRenderPanel(); fvDraw(); setTimeout(function(){ var el=g("zxT"); if(el){ el.focus(); el.select() } },60); return }
     if(m==="txar"){ var t=(f.texts||[]).filter(function(q){return q.id===(zx.tmp&&zx.tmp.tid)})[0]; if(t){ fvPush(); t.ar={x:Math.round(w.x),y:Math.round(w.y)}; fvTouch() } zx.mode=null; fvMode("sel"); if(t) zx.sel={k:"t",id:t.id}; fvRenderPanel(); fvDraw(); return }
     if(m==="gh"||m==="gv"){ var nd=snapNode(px,py),p=nd?{x:nd.x,y:nd.y}:{x:Math.round(w.x/10)*10,y:Math.round(w.y/10)*10}; fvPush(); f.guides=f.guides||[]; f.guides.push({id:nid(),k:m==="gh"?"h":"v",pos:m==="gh"?p.y:p.x}); f.guidesOn=true; fvTouch(); fvRenderPanel(); fvDraw(); return }

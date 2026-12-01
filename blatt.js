@@ -34,6 +34,8 @@
     var f=fv.f,pk=s.pk,c=[
       {l:"Projekt",v:(window.S&&S.project)||"",span:2},
       {l:"Plan",v:f.name||"Grundriss",span:2},
+      {l:"Planart",v:pk.art||"",span:1},
+      {l:"Plannummer",v:pk.nr||"",span:1},
       {l:"Maßstab",v:"1:"+s.N,span:1},
       {l:"Blattformat",v:s.fmt+(s.land?" quer":" hoch"),span:1},
       {l:"Datum",v:pk.datum||today(),span:1},
@@ -108,7 +110,7 @@
     var s=sh(),d=dims(s),N=s.N,u=upm(d),W=Math.round(d.w*u),H=Math.round(d.h*u),k=u/N;
     var cv=document.createElement("canvas"); cv.width=W; cv.height=H; var x=cv.getContext("2d");
     var nocal=fv.f.bg&&!fv.f.bg.cal;
-    fvPaintPlan(x,{s:k,tx:-s.x*k,ty:-s.y*k},W,H,{grid:false,nodes:true,fs:Math.round(2.6*u),lw:Math.max(2,Math.round(0.5*u)),bgAlpha:nocal?0:0.55,angles:fv.showAng,symStyle:fv.f.symStyle,hideLock:true});
+    fvPaintPlan(x,{s:k,tx:-s.x*k,ty:-s.y*k},W,H,{grid:false,nodes:true,fs:Math.round(2.6*u),lw:Math.max(2,Math.round(0.5*u)),bgAlpha:nocal?0:0.55,angles:fv.showAng,symStyle:fv.f.symStyle,hideLock:true,hideWl:!fv.f.exWl});
     decor(x,0,0,u,s,false);
     cv.sExp=k; cv.sheet={wmm:d.w,hmm:d.h,N:N,fmt:s.fmt,land:s.land}; return cv;
   };
@@ -121,13 +123,13 @@
     var h='<div class="edhelp"><b>Zeichenblatt</b> · Rahmen in echter Papiergröße. Legende und Plankopf liegen auf dem Blatt: mit dem Finger verschieben, sie bleiben beim Zoomen und Verschieben des Blattes an ihrem Platz. PDF und Bild zeigen genau dieses Blatt (A4, A3 oder A2, voll lesbar) (Maßstab stimmt bei Druck mit 100 %).</div>';
     h+='<div class="row"><label class="snap"><input type="checkbox" id="blOnC"'+(s.on?' checked':'')+'> Blatt anzeigen</label><label class="snap">Format <select id="blFmt">'+opt("A4","A4",s.fmt)+opt("A3","A3",s.fmt)+opt("A2","A2",s.fmt)+'</select></label><label class="snap">Ausrichtung <select id="blLand">'+opt("1","quer",s.land?1:0)+opt("0","hoch",s.land?1:0)+'</select></label><label class="snap">Maßstab 1: <select id="blN">'+NS.map(function(n){return opt(n,n,s.N)}).join("")+'</select></label></div>';
     h+='<div class="row"><button type="button" data-a="blAuto">Passenden Maßstab wählen</button><button type="button" data-a="blFit">Blatt auf Grundriss setzen</button><button type="button" data-a="blView">Blatt einpassen</button><label class="snap"><input type="checkbox" id="blLegC"'+(fv.legend?' checked':'')+'> Legende</label><label class="snap"><input type="checkbox" id="blPkC"'+(pk.on?' checked':'')+'> Plankopf</label><button type="button" data-a="blReset">Legende und Plankopf zurücksetzen</button></div>'+warn;
-    h+='<div class="row"><label class="snap">Datum <input type="text" id="blDat" maxlength="20" value="'+esc(pk.datum||"")+'" placeholder="'+today()+'" style="width:110px;min-height:36px;font-size:16px"></label><label class="snap">Bearbeiter <input type="text" id="blBe" maxlength="40" value="'+esc(pk.bearb||"")+'" style="width:150px;min-height:36px;font-size:16px"></label></div>';
+    h+='<div class="row"><label class="snap">Datum <input type="text" id="blDat" maxlength="20" value="'+esc(pk.datum||"")+'" placeholder="'+today()+'" style="width:110px;min-height:36px;font-size:16px"></label><label class="snap">Planart <input type="text" id="blArt" list="blArtL" maxlength="30" value="'+esc(pk.art||"")+'" placeholder="z. B. Grundriss" style="width:150px;min-height:36px;font-size:16px"></label><datalist id="blArtL"><option value="Grundriss Bestand"><option value="Grundriss Planung"><option value="Installationsplan"><option value="Röntgenplan"><option value="Möblierungsplan"></datalist><label class="snap">Plannummer <input type="text" id="blNr" maxlength="20" value="'+esc(pk.nr||"")+'" placeholder="z. B. 01" style="width:100px;min-height:36px;font-size:16px"></label><label class="snap">Bearbeiter <input type="text" id="blBe" maxlength="40" value="'+esc(pk.bearb||"")+'" style="width:150px;min-height:36px;font-size:16px"></label></div>';
     h+='<div class="row">'+(pk.fr||[]).map(function(q,i){return '<label class="snap"><input type="text" id="blFl'+i+'" maxlength="24" value="'+esc(q.l||"")+'" style="width:100px;min-height:36px;font-size:16px" aria-label="Feldname"> <input type="text" id="blFv'+i+'" maxlength="60" value="'+esc(q.v||"")+'" style="width:140px;min-height:36px;font-size:16px" aria-label="Eintrag"></label>'}).join("")+((pk.fr||[]).length<4?'<button type="button" data-a="blFrAdd">+ Freifeld</button>':'')+((pk.fr||[]).length?'<button type="button" data-a="blFrDel">− Freifeld</button>':'')+'<button type="button" class="primary" data-a="blOk">Plankopf übernehmen</button></div>';
     h+='<div class="row"><button type="button" class="primary" data-a="blPdf">PDF (Blatt, Maßstab genau)</button><button type="button" data-a="blPng">Bild (PNG)</button><button type="button" data-a="blTeam">Als Plan ins Projekt speichern</button><button type="button" data-a="panelOff">Schließen</button></div><div class="help" id="fvMsg"></div>';
     return h;
   };
   function readPk(){
-    var s=ensure(),pk=s.pk; if(g("blDat")) pk.datum=g("blDat").value.trim().slice(0,20); if(g("blBe")) pk.bearb=g("blBe").value.trim().slice(0,40);
+    var s=ensure(),pk=s.pk; if(g("blDat")) pk.datum=g("blDat").value.trim().slice(0,20); if(g("blBe")) pk.bearb=g("blBe").value.trim().slice(0,40); if(g("blArt")) pk.art=g("blArt").value.trim().slice(0,30); if(g("blNr")) pk.nr=g("blNr").value.trim().slice(0,20);
     (pk.fr||[]).forEach(function(q,i){ if(g("blFl"+i)) q.l=g("blFl"+i).value.trim().slice(0,24); if(g("blFv"+i)) q.v=g("blFv"+i).value.trim().slice(0,60) });
   }
   function redraw(msg){ fvTouch(); fvRenderPanel(); fvDraw(); if(msg) fvMsg(msg,"ok") }
