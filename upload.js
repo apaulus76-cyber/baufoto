@@ -190,6 +190,19 @@ $("projNewYes").addEventListener("click",function(){
 
 /* ---------- Verbindungstest ---------- */
 function showResult(cls,msg){ $("cfgResult").innerHTML='<div class="result '+cls+'">'+esc(msg)+'</div>'; }
+// Unterscheidet „Server nicht erreichbar“ von „Server antwortet ohne CORS-Header“. Die Probe enthält keinen Schlüssel und keine Daten.
+function netProbe(url){
+  if(!online()){ showResult("bad","Dieses Gerät ist offline. Verbinde dich mit dem Netz und teste noch einmal."); return }
+  showResult("warn","Keine lesbare Antwort. Ich prüfe, ob der Server überhaupt erreichbar ist …");
+  var c=new AbortController(), t=setTimeout(function(){c.abort()},15000);
+  fetch(url,{method:"POST",mode:"no-cors",credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:"{}",signal:c.signal}).then(function(){
+    clearTimeout(t);
+    showResult("bad","Der Server ist erreichbar, aber seine Antwort darf von der App nicht gelesen werden. Meist ist der Flow ausgeschaltet, die Adresse abgelaufen oder unvollständig kopiert (Teil „sig=…“ fehlt), oder die Antwort des Flows hat den Header „Access-Control-Allow-Origin: *“ nicht. Prüfe in Power Automate: Flow eingeschaltet? Adresse aus dem Auslöser „Wenn eine HTTP-Anforderung empfangen wird“ neu kopieren?");
+  },function(){
+    clearTimeout(t);
+    showResult("bad","Der Server ist nicht erreichbar. Mögliche Ursachen: Adresse falsch geschrieben, kein Internet, oder ein Firmen-Netz/VPN/Filter blockiert powerplatform.com. Teste mit mobilen Daten statt WLAN.");
+  });
+}
 function testConnection(){
   var url=$("cfgUrl").value.trim(), key=$("cfgKey").value;
   if(!urlAllowed(url)){showResult("bad","Diese Adresse ist nicht erlaubt. Erwartet wird eine Power-Automate-Adresse (https://…powerplatform.com/… oder …logic.azure.com/…).");return}
@@ -205,7 +218,7 @@ function testConnection(){
     }
     else if(r==="auth") showResult("bad","Der Flow lehnt den Schlüssel ab (401). Prüfe den Schlüssel im Flow und hier.");
     else if(r==="ok"||r==="dup") showResult("warn","Der Flow hat die ungültige Testdatei angenommen. Seine Prüfungen greifen nicht. Bitte den Flow nach der Anleitung kontrollieren.");
-    else if(r==="net") showResult("bad","Keine Antwort. Prüfe das Netz, die Adresse und ob der Flow die Antwort mit dem Header „Access-Control-Allow-Origin“ sendet.");
+    else if(r==="net") netProbe(url);
     else showResult("bad","Der Flow antwortet mit einem Fehler. Prüfe, ob er eingeschaltet ist und die Lizenz stimmt.");
   });
 }

@@ -4,7 +4,10 @@
    Alles liegt im Projekt-Datensatz (Feld "pj", siehe projekt.js) und wird mit dem Team abgeglichen. Nur die Kollegenliste (bf_staff)
    und die Fotos der Erstbegehung liegen auf diesem Gerät. Dokumente werden nur als Name und Link geführt, die Dateien bleiben in SharePoint. */
 var RM_DM=[["","–"],["entsorgen","entsorgen"],["aufheben","aufheben (Kunde behält)"],["vertragen","vertragen (zur Weiterverwendung)"]];
-var RM_DK=[["Lieferschein","Lieferschein"],["Auftragsbestätigung","Auftragsbestätigung"],["Plan","Plan"],["Sonstiges","Sonstiges"]];
+var RM_DK=[["Lieferschein","Lieferschein"],["Auftragsbestätigung","Auftragsbestätigung"],["Angebot","Angebot"],["Plan","Plan"],["Sonstiges","Sonstiges"]];
+var RM_HK=[["","–"],["Firmenplan","Firmenplan"],["Möbelplan","Möbelplan (Schreiner)"],["Gewerk","Gewerkeplan"]];
+var RM_GW=[["","–"],["Elektro","Elektro"],["Sanitär","Sanitär"],["Lüftung/Klima","Lüftung / Klima"],["Trockenbau","Trockenbau"],["Estrich/Boden","Estrich / Boden"],["Maler","Maler"],["Architekt","Architekt"],["Sonstiges","Sonstiges"]];
+var RM_DF={art:"",hk:"",gw:"",rm:"",grp:"art"};
 var RM_ST=[["","nicht vorgewählt"],["mon","bei Montagestart"],["dem","bei Demontagestart"],["both","bei Montage und Demontage"]];
 var RM_BT=["Planungsbesprechung","Baubesprechung","Abnahme","Sonstige"];
 var RM_EB=["Zufahrt","Aufzug","Treppenhaus","Anlieferung","Parken","Lager","Arbeitszeiten","Schlüssel","Sicherheit"];
@@ -27,8 +30,8 @@ function rmRoomOpts(pr){return [["","alle Räume"]].concat(rmRooms(pr).map(funct
 var RM_SPEC={
   rm:{add:"+ Raum",title:function(x){return x.n||"Neuer Raum"},help:"Räume sind unabhängig vom Grundriss. Hier sammelst du alles, was die Techniker pro Raum brauchen. Daraus entsteht der Einsatzbrief (PDF).",
     f:[{f:"n",l:"Raum",mx:60},{f:"fl",l:"Etage / Bereich",mx:40},{f:"ms",l:"Montagestart",t:"date"},{f:"ds",l:"Demontagestart",t:"date"},{f:"tech",l:"Techniker (Namen, mit Komma)",dl:"rmCrew",mx:200},{f:"fb",l:"Fußbodenheizung vorhanden",t:"chk"},{f:"ori",l:"Ausrichtung der Geräte",mx:160},{f:"dm",l:"Altgerät bei Demontage",t:"sel",o:RM_DM},{f:"dmi",l:"Demontage-Info",t:"area",r:2},{f:"bes",l:"Besonderheiten",t:"area",r:2},{f:"dev",l:"Geräte (eine Zeile je Gerät)",t:"area",r:4},{f:"mat",l:"Material (eine Zeile je Position)",t:"area",r:3}]},
-  dc:{add:"+ Dokument",title:function(x){return (x.k||"Dokument")+": "+(x.n||"ohne Namen")},help:"Dokumente bleiben in SharePoint. Hier trägst du Name und Link ein und wählst vor, wann sie den Technikern im Einsatzbrief angezeigt werden.",
-    f:[{f:"n",l:"Name",mx:120},{f:"k",l:"Art",t:"sel",o:RM_DK},{f:"u",l:"Link (https, aus SharePoint/Teams)",mx:1500},{f:"rm",l:"Für Raum",t:"sel",o:function(){return rmRoomOpts(S.project)}},{f:"st",l:"Automatisch bereitstellen",t:"sel",o:RM_ST},{f:"ps",l:"Seiten im Einsatzbrief (z. B. 1-3,5; leer = alle)",mx:40},{f:"nt",l:"Hinweis",mx:200}]},
+  dc:{add:"+ Dokument",title:function(x){return (x.k||"Dokument")+(x.hk?" · "+x.hk:"")+(x.gw?" "+x.gw:"")+": "+(x.pn?x.pn+" ":"")+(x.n||"ohne Namen")},help:"Dokumente bleiben in SharePoint. Hier trägst du Name und Link ein und wählst vor, wann sie den Technikern im Einsatzbrief angezeigt werden.",
+    f:[{f:"n",l:"Name",mx:120},{f:"k",l:"Art",t:"sel",o:RM_DK},{f:"hk",l:"Herkunft (bei Plänen)",t:"sel",o:RM_HK},{f:"gw",l:"Gewerk (bei Gewerkeplänen)",t:"sel",o:RM_GW},{f:"pn",l:"Plannummer",mx:40},{f:"sd",l:"Stand (z. B. 12.11.2026 oder Index C)",mx:30},{f:"u",l:"Link (https, aus SharePoint/Teams)",mx:1500},{f:"rm",l:"Für Raum",t:"sel",o:function(){return rmRoomOpts(S.project)}},{f:"st",l:"Automatisch bereitstellen",t:"sel",o:RM_ST},{f:"ps",l:"Seiten im Einsatzbrief (z. B. 1-3,5; leer = alle)",mx:40},{f:"nt",l:"Hinweis",mx:200}]},
   cr:{add:"+ Kollege",title:function(x){return x.n||"Kollege"},help:"Die Kollegen dieses Projekts. Sie sind getrennt von den Projektbeteiligten (Gewerke, Kunde, IT).",
     f:[{f:"n",l:"Name",mx:80},{f:"f",l:"Funktion",mx:60},{f:"reg",l:"Region",mx:40},{f:"q",l:"Qualifikation",mx:80},{f:"t",l:"Telefon",mx:40}]},
   eb:{add:"+ Punkt",title:function(x){return x.t||"Neuer Punkt"},help:"Checkliste für die Erstbegehung. Punkte kannst du frei ändern, löschen und ergänzen.",
@@ -55,6 +58,14 @@ function rmList(pr,k){
     var y=new Date().getFullYear(), hol=[]; [y,y+1].forEach(function(yy){ var H=sdHol(yy); Object.keys(H).map(Number).sort(function(a,b){return a-b}).forEach(function(n){ if(n>=sdToday()) hol.push(sdFmt(n).slice(0,6)+yy+" "+H[n]) }) });
     h+='<div class="help" style="margin:0 0 10px"><b>Feiertage in Bayern</b> (zählen als frei): '+esc(hol.slice(0,14).join(" · "))+'</div>';
   }
+  var dcG=function(x){ var g=RM_DF.grp; if(g==="hk") return x.hk||"Ohne Herkunft"; if(g==="gw") return x.gw||"Ohne Gewerk"; if(g==="rm"){ if(!x.rm) return "Ohne Raumzuordnung"; var r=(rmRoomOpts(pr).filter(function(o){return o[0]===x.rm})[0]||[]); return r[1]||"Ohne Raum" } return x.k||"Dokument" };
+  if(k==="dc"){
+    var tot=l.length; l=l.filter(function(x){ return (!RM_DF.art||x.k===RM_DF.art)&&(!RM_DF.hk||x.hk===RM_DF.hk)&&(!RM_DF.gw||x.gw===RM_DF.gw)&&(!RM_DF.rm||x.rm===RM_DF.rm) });
+    l=l.slice().sort(function(a,b){ return dcG(a).localeCompare(dcG(b),"de")||String(a.pn||a.n||"").localeCompare(String(b.pn||b.n||""),"de",{numeric:true}) });
+    h+='<div class="rmc" style="margin:0 0 10px;padding:8px;border:1px solid var(--line);border-radius:10px"><div class="help" style="margin:0 0 6px"><b>Filter und Gruppierung</b> · '+l.length+' von '+tot+' Einträgen</div><div class="row" style="gap:8px;flex-wrap:wrap">'+
+      [["dfArt","Art",[["","alle Arten"]].concat(RM_DK),RM_DF.art],["dfHk","Herkunft",[["","alle"]].concat(RM_HK.slice(1)),RM_DF.hk],["dfGw","Gewerk",[["","alle"]].concat(RM_GW.slice(1)),RM_DF.gw],["dfRm","Raum",[["","alle Räume"]].concat(rmRoomOpts(pr).filter(function(o){return o[0]})),RM_DF.rm],["dfGrp","Gruppieren nach",[["art","Art"],["hk","Herkunft"],["gw","Gewerk"],["rm","Raum"]],RM_DF.grp]].map(function(q){ return '<label class="snap">'+q[1]+' <select id="'+q[0]+'">'+rmOpts(q[2],q[3])+'</select></label>' }).join("")+'</div></div>';
+  }
+  var dcLast=null;
   h+=l.map(function(x){
     var late=(k==="rl"&&x.st==="zur Freigabe"&&x.fr&&x.fr<new Date().toISOString().slice(0,10));
     var extra="";
@@ -68,7 +79,8 @@ function rmList(pr,k){
         '<div class="row" style="align-items:center;margin-top:6px"><input type="text" data-imcap placeholder="Beschriftung, z. B. Wandverstärkung 600 mm" maxlength="80" style="flex:1"><label class="btnlike small" style="cursor:pointer">+ Bild<input type="file" accept="image/*,application/pdf" data-r="imAdd" hidden></label></div></div>';
     }
     if(k==="eb") extra='<div class="row" style="align-items:center"><label class="btnlike small" style="cursor:pointer">Foto<input type="file" accept="image/*" capture="environment" data-r="ebPh" hidden></label>'+rmEbThumb(pr,x.id)+'</div>';
-    return '<div class="rmc'+(late?' late':'')+'" data-k="'+k+'" data-id="'+esc(x.id)+'" style="border:1px solid '+(late?'var(--bad,#B3261E)':'var(--line)')+';border-radius:12px;padding:10px;margin:0 0 10px;background:var(--surface)"><div class="row" style="justify-content:space-between;align-items:center"><b>'+esc(S0.title(x))+(late?' · überfällig':'')+'</b><button type="button" class="small danger" data-r="del" aria-label="Löschen">✕</button></div>'+S0.f.map(function(f){return rmFld(f,x[f.f],x)}).join("")+extra+'</div>';
+    var gh=''; if(k==="dc"){ var gg=dcG(x); if(gg!==dcLast){ dcLast=gg; gh='<h3 style="margin:12px 0 6px">'+esc(gg)+'</h3>' } }
+    return gh+'<div class="rmc'+(late?' late':'')+'" data-k="'+k+'" data-id="'+esc(x.id)+'" style="border:1px solid '+(late?'var(--bad,#B3261E)':'var(--line)')+';border-radius:12px;padding:10px;margin:0 0 10px;background:var(--surface)"><div class="row" style="justify-content:space-between;align-items:center"><b>'+esc(S0.title(x))+(late?' · überfällig':'')+'</b><button type="button" class="small danger" data-r="del" aria-label="Löschen">✕</button></div>'+S0.f.map(function(f){return rmFld(f,x[f.f],x)}).join("")+extra+'</div>';
   }).join("")||'<div class="empty">Noch nichts eingetragen.</div>';
   h+='<div class="acts"><button type="button" class="primary" data-r="add">'+esc(S0.add)+'</button></div>';
   return h;
@@ -144,7 +156,7 @@ function rmBriefLines(pr,r,mode){
   var ph=low?S.photos.filter(function(x){return x.project===pr&&(x.loc||"").toLowerCase()===low}):[]; H("Fotos"); P(ph.length+" Foto(s) unter dem Ort „"+(r.n||"")+"“ in BauLog (siehe Teams-Ablage).");
   H("Pläne (aktueller Stand)"); var pls=[]; try{ plansOf().forEach(function(x){pls.push(x.name+" · Stand "+new Date(x.time).toLocaleDateString("de-DE"))}) }catch(e){} try{ (fv.list||[]).filter(function(f){return f.project===pr}).forEach(function(f){pls.push("Grundriss "+f.name+" · Stand "+new Date(f.time).toLocaleDateString("de-DE"))}) }catch(e){} if(pls.length) pls.forEach(function(s){P("- "+s)}); else P("keine");
   var docs=rmDocSel(p,mode,r.id);
-  H("Dokumente (vorgewählt)"); if(docs.length) docs.forEach(function(d){P("- "+d.k+": "+d.n+(d.at?" (als Bild im Anhang dieses Briefs)":"")+(d.u&&!d.at?" · "+d.u:""))}); else P("keine vorgewählt");
+  H("Dokumente (vorgewählt)"); if(docs.length) docs.forEach(function(d){P("- "+d.k+(d.hk?" ("+d.hk+(d.gw?" "+d.gw:"")+")":"")+": "+(d.pn?d.pn+" ":"")+d.n+(d.sd?" · Stand "+d.sd:"")+(d.at?" (als Bild im Anhang dieses Briefs)":"")+(d.u&&!d.at?" · "+d.u:""))}); else P("keine vorgewählt");
   var an=[lf.a&&"Aufzug: "+lf.a, lf.l&&"Lager: "+lf.l, lf.p&&"Parken: "+lf.p, lf.c&&"Ansprechpartner: "+lf.c, lf.nt].filter(Boolean);
   if(an.length&&mode!=="dem"){ H("Anlieferung"); an.forEach(function(s){P(s)}) }
   var pp=pjLive(p,"ppl"); H("Kontakte Gewerke und Projektbeteiligte"); if(pp.length) pp.forEach(function(x){P("- "+x.n+" ("+(x.r||x.f||"")+")"+(x.t?" Tel. "+x.t:"")+(x.e?" "+x.e:""))}); else P("keine");
@@ -323,6 +335,7 @@ $("pjBody").addEventListener("click",function(e){
 });
 $("pjBody").addEventListener("change",function(e){
   var el=e.target, pr=S.project; if(!pr||!el.getAttribute) return; var p=pjGet(pr);
+  var DFM={dfArt:"art",dfHk:"hk",dfGw:"gw",dfRm:"rm",dfGrp:"grp"}; if(DFM[el.id]){ RM_DF[DFM[el.id]]=el.value; pjRender(); return }
   if(el.id==="stMe"){ store.set("bf_me",el.value); toast(el.value?"Filter „Meine“ gilt für "+el.value+".":"Filter „Meine“ ist aus."); return }
   if(el.id==="bsTy"&&rm.bsNew){ rm.bsNew.ty=el.value; rm.bsNew.d=$("bsD").value; pjRender(); return }
   if(el.hasAttribute("data-lf")){ var lf=p.lf||{}; lf[el.getAttribute("data-lf")]=el.value; lf.m=Date.now(); p.lf=lf; pjPut(pr,p); return }

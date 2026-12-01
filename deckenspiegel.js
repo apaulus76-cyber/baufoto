@@ -28,6 +28,7 @@
     var wl=first(G.ax,G.mw,G.x0),wr=last(G.ax,G.mw,G.x1),wt=first(G.ay,G.mh,G.y0),wb=last(G.ay,G.mh,G.y1);
     return {full:full,cut:cut,wl:wl<1?G.mw:wl,wr:wr<1?G.mw:wr,wt:wt<1?G.mh:wt,wb:wb<1?G.mh:wb};
   }
+  window.dsGrid=geo;
   window.dsStats=function(key){ var r=room(key),d=r&&DS(key,false); return r&&d?stats(geo(r,d)):null };
   /* ---------- Zeichnen ---------- */
   var _pp=window.fvPaintPlan;
