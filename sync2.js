@@ -18,8 +18,7 @@ function syTakt(){
   if(c.type==="cellular"||c.saveData||/^(slow-2g|2g|3g)$/.test(c.effectiveType||"")) return 15000;
   return 10000;
 }
-/* Unterordner eines Bereichs wie beim Nachweis der Notizen: Bereich „03 Notizen/_sync“, Ort leer */
-function syPath(loc,area){ return (loc&&area)?{location:"",area:area+"/"+loc}:{location:loc||"",area:area||""} }
+function syPath(loc,area){ return {location:loc||"",area:area||""} }   /* der Abfrage-Flow erlaubt nur Bereich „03 Notizen“ plus Ort, nicht „03 Notizen/_sync“ */
 function syFiles(pr,loc,area){ var q=syPath(loc,area); loc=q.location; area=q.area; return remCall({action:"files",project:projForFlow(pr),location:loc,area:area}).then(function(j){return (j&&j.files)||[]},function(e){ if(e&&e.code===404) return []; throw e }) }
 function syDelete(pr,loc,area,name){ var q=syPath(loc,area); loc=q.location; area=q.area; return remCall({action:"delete",project:projForFlow(pr),location:loc,area:area,filename:name}).then(function(){},function(e){ if(!(e&&e.code===404)) throw e }) }
 function syGet(pr,loc,area,name){
