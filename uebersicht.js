@@ -272,21 +272,46 @@ $("pnGo").addEventListener("click",function(){
   var folders=$("pnFolders").value.split(/\n/).map(function(s){return s.trim()}).filter(Boolean).slice(0,60);
   var body={key:cfg.key,action:"createProject",name:name,project:name,standard:$("pnStd").value,folders:folders,fotoOrte:DEFAULT_LOCS,outlook:$("pnOutlook").checked?OV_OUTLOOK:[]};
   $("pnGo").disabled=true; $("pnTMsg").textContent="Wird in Teams angelegt …";
-  var ctrl=new AbortController(), to=setTimeout(function(){ctrl.abort()},120000);
-  fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(body),mode:"cors",credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",signal:ctrl.signal}).then(function(r){
-    clearTimeout(to); $("pnGo").disabled=false;
-    if(r.status===401||r.status===403){ $("pnTMsg").textContent="Schlüssel abgelehnt."; return }
-    if(r.status===409){ $("pnTMsg").textContent="Das Projekt gibt es in Teams schon. Liste aktualisieren und auswählen."; return }
-    if(!r.ok){ $("pnTMsg").textContent="Der Flow meldet Fehler "+r.status+". Es wurde nichts bestätigt."; return }
-    if(S.plist.indexOf(name)<0){ S.plist.push(name); S.plist.sort(function(a,b){return a.localeCompare(b,"de",{numeric:true,sensitivity:"base"})}); store.set("bf_plist",S.plist) }
-    DEFAULT_LOCS.forEach(function(l){ ortQueue(name,l) });          // feste Ortsnamen der App als Ordner anlegen
-    $("pnTMsg").textContent=""; pendingNew=null; pickProject(name); toast("Projekt „"+name+"“ wurde in Teams angelegt. Unter Projekt → Vorlagen kannst du den Standard anwenden.");
-  },function(){ clearTimeout(to); $("pnGo").disabled=false; $("pnTMsg").textContent="Keine Antwort. Prüfe Netz und Adresse. Es wurde nichts bestätigt." });
+  pnSend(url,body).then(function(r){
+    $("pnGo").disabled=false;
+    if(r==="auth"){ $("pnTMsg").textContent="Schlüssel abgelehnt."; return }
+    if(r==="dup"){ $("pnTMsg").textContent="Das Projekt gibt es in Teams schon. Liste aktualisieren und auswählen."; return }
+    if(r==="ok"){ pnDone(name); $("pnTMsg").textContent=""; pendingNew=null; pickProject(name); toast("Projekt „"+name+"“ wurde in Teams angelegt. Unter Projekt → Vorlagen kannst du den Standard anwenden."); return }
+    /* kein Netz oder Flow-Fehler: Projekt lokal anlegen, Teams-Ordner wird im Hintergrund nachgeholt */
+    var q=pnQueue(); if(!q.some(function(x){return x.name===name})){ q.push({name:name,url:url,body:body}); store.set("bf_pnew",q) }
+    $("pnTMsg").textContent=""; pendingNew=null; pickProject(name);
+    toast("Projekt „"+name+"“ ist lokal angelegt. Der Teams-Ordner wird automatisch nachgeholt, sobald es klappt. Bis dahin bleiben Fotos und Dateien auf diesem Gerät.");
+  });
 });
+/* Projektanlage in Teams: ok | dup | auth | fail */
+function pnSend(url,body){
+  var ctrl=new AbortController(), to=setTimeout(function(){ctrl.abort()},120000);
+  return fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(body),mode:"cors",credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",signal:ctrl.signal}).then(function(r){
+    clearTimeout(to);
+    if(r.status===401||r.status===403) return "auth";
+    if(r.status===409) return "dup";
+    return r.ok?"ok":"fail";
+  },function(){ clearTimeout(to); return "fail" });
+}
+function pnDone(name){
+  if(S.plist.indexOf(name)<0){ S.plist.push(name); S.plist.sort(function(a,b){return a.localeCompare(b,"de",{numeric:true,sensitivity:"base"})}); store.set("bf_plist",S.plist) }
+  DEFAULT_LOCS.forEach(function(l){ ortQueue(name,l) });
+  store.set("bf_pnew",pnQueue().filter(function(x){return x.name!==name}));
+}
+var pnBusy=false;
+function pnRetry(){
+  var q=pnQueue(), cfg=getCfg(); if(pnBusy||!q.length||!online()||!cfg) return; pnBusy=true;
+  var it=q[0]; it.body.key=cfg.key;
+  pnSend(it.url,it.body).then(function(r){
+    pnBusy=false;
+    if(r==="ok"||r==="dup"){ pnDone(it.name); toast("Projekt „"+it.name+"“ ist jetzt in Teams angelegt. Wartende Fotos und Dateien werden gesendet."); try{ pump() }catch(e){} if(typeof renderAll==="function") renderAll(); pnRetry() }
+  });
+}
+setInterval(pnRetry,60000); window.addEventListener("online",function(){ setTimeout(pnRetry,2000) }); setTimeout(pnRetry,6000);
 /* Hinweis, wenn das gewählte Projekt noch nicht in der Teams-Projektliste steht */
 var ovWarned={};
 function ovNotInTeam(){
-  if(!S.project||!S.plist||!S.plist.length||S.plist.indexOf(S.project)>=0||ovWarned[S.project]) return;
+  if(!S.project||!S.plist||!S.plist.length||S.plist.indexOf(S.project)>=0||ovWarned[S.project]||pnPending(S.project)) return;
   ovWarned[S.project]=1; toast("Das Projekt „"+S.project+"“ ist noch nicht in deiner Teams-Projektliste."+(ovNewUrl()?" Unter „Projekt wählen → Neues Projekt …“ kannst du es in Teams anlegen lassen.":""));
 }
 var ovRefreshBase=refreshList;

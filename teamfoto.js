@@ -1,14 +1,69 @@
 "use strict";
 /* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
-/* BauLog: Fotos von anderen Geräten automatisch aus Teams unter der Galerie zeigen (gleiche Daten auf allen Geräten). */
-var tp={proj:"",items:[],cache:{},busy:false,last:0,err:""};
-function tpHave(proj,base){return S.photos.some(function(p){return p.project===proj&&p.base===base})}
+/* BauLog: Fotos von anderen Geräten aus Teams als echte Raum-Fotos laden (gleiche Daten auf allen Geräten).
+   Der Raum ist der Ordner unter „02 Fotos“. Spätere Änderungen (Maße, Drehung) werden nachgezogen, in Teams gelöschte Fotos hier entfernt. */
+var tp={proj:"",busy:false,last:0,msg:"",asked:{}};
+var TP_RE=/^(\d{4}-\d{2}-\d{2}_\d{6}_\d{3})(?:_r(\d+))?(_bemasst(?:_r(\d+))?)?\.(jpg|json)$/i;
+function tpId(base,loc){return "tm_"+base+"_"+encodeURIComponent(loc).replace(/[^A-Za-z0-9]/g,"x")}
+function tpTime(base){var m=/^(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})(\d{2})/.exec(base); return m?new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6]).getTime():Date.now()}
+/* Dateien eines Raums nach Foto gruppieren: {base:{jpg:{name,rev}, ann:{name,rev}, json:{name,rev}}} */
+function tpGroup(files){
+  var g={};
+  files.forEach(function(f){
+    var m=TP_RE.exec(f.name||""); if(!m) return;
+    var b=m[1], e=g[b]||(g[b]={}), k;
+    if(m[5].toLowerCase()==="json") k="json"; else k=m[3]?"ann":"jpg";
+    var rev=k==="ann"?(m[4]?+m[4]:1):(m[2]?+m[2]:1);
+    if(!e[k]||rev>e[k].rev) e[k]={name:f.name,rev:rev};
+  });
+  return g;
+}
+function tpLocal(proj,loc,base){ return S.photos.filter(function(p){return p.project===proj&&p.loc===loc&&p.base===base})[0] }
+function tpFetch(proj,loc,name){
+  return remCall({action:"file",project:projForFlow(proj),location:safeName(loc),filename:name}).then(function(j){
+    if(!j||typeof j.data!=="string") throw new Error("Unerwartete Antwort");
+    return b64ToBlob(j.data);
+  });
+}
+function tpMeta(proj,loc,e){
+  if(!e.json) return Promise.resolve(null);
+  return remCall({action:"file",project:projForFlow(proj),location:safeName(loc),filename:e.json.name}).then(function(j){
+    try{ return JSON.parse(atob(j.data)) }catch(x){ try{ return JSON.parse(decodeURIComponent(escape(atob(j.data)))) }catch(y){ return null } }
+  },function(){ return null });
+}
+/* Foto samt Anmerkung aus Teams holen und in ein lokales Foto-Objekt schreiben */
+function tpLoad(proj,loc,base,e,p){
+  var isNew=!p;
+  return tpFetch(proj,loc,e.jpg.name).then(function(jpg){
+    return (e.ann?tpFetch(proj,loc,e.ann.name):Promise.resolve(null)).then(function(ann){
+      return tpMeta(proj,loc,e).then(function(meta){
+        return blobToImage(jpg).then(function(img){
+          var thumb=scaledCanvas(img,360).toDataURL("image/jpeg",0.7);
+          return (ann?blobToImage(ann).then(function(ai){return scaledCanvas(ai,360).toDataURL("image/jpeg",0.7)}):Promise.resolve(null)).then(function(thumbAnn){
+            var q=p||{id:tpId(base,loc),project:proj,loc:loc,time:(meta&&meta.taken&&Date.parse(meta.taken))||tpTime(base),base:base,dims:[],dimScale:1};
+            q.blob=jpg; q.annBlob=ann; q.thumb=thumb; q.thumbAnn=thumbAnn;
+            q.jrev=e.jpg.rev>1?e.jpg.rev:0; q.rev=ann?e.ann.rev:Math.max(q.rev||1,1);
+            if(meta&&typeof meta.comment==="string"&&(isNew||!pendingParts(q).length)) q.note=meta.comment; else if(q.note==null) q.note="";
+            q.up={jpg:true,ann:!!ann,json:true}; q.vk={jpg:true}; q.fail=null; q.imported=true;
+            if(isNew){ if(tpLocal(proj,loc,base)) return q; S.photos.push(q) }
+            return savePhoto(q).then(function(){return q});
+          });
+        });
+      });
+    });
+  });
+}
+function tpLocalAnnRev(p){return p.annBlob?(p.rev||1):0}
+function tpNewer(p,e){
+  var remAnn=e.ann?e.ann.rev:0, remJ=e.jpg?e.jpg.rev:1, locJ=(p.jrev&&p.jrev>1)?p.jrev:1;
+  return remAnn>tpLocalAnnRev(p)||remJ>locJ;
+}
 /* In Teams gelöschte Fotos (auf einem anderen Gerät) hier entfernen: nur wenn das Foto nachweislich in Teams war und die Liste vollständig geladen wurde */
-function tpPrune(proj,tpOk){
+function tpPrune(proj,have){
   var gone=S.photos.filter(function(p){
     if(p.project!==proj||!(p.vk&&p.vk.jpg)||p.deleted||pendingParts(p).length||Date.now()-(p.time||0)<600000) return false;
-    var names=tpOk[p.loc]; if(!names) return false;
-    return !names.some(function(n){ return n.indexOf(p.base)===0&&/^(_bemasst(_r\d+)?)?\.jpg$/i.test(n.slice(p.base.length)) });
+    var names=have[p.loc]; if(!names) return false;
+    return !names.some(function(n){ var m=TP_RE.exec(n); return m&&m[1]===p.base&&!m[3]&&m[5].toLowerCase()==="jpg" });
   });
   if(!gone.length||gone.length>10) return;   /* Sicherung: bei auffällig vielen Treffern lieber nichts löschen */
   var ids=gone.map(function(p){return p.id});
@@ -16,61 +71,61 @@ function tpPrune(proj,tpOk){
   S.photos=S.photos.filter(function(x){return ids.indexOf(x.id)<0});
   Promise.all(ids.map(removePhoto)).then(function(){ renderAll(); toast(gone.length+" Foto"+(gone.length>1?"s":"")+" in Teams gelöscht und hier entfernt.") });
 }
-function tpRender(){
-  var box=$("teamPh"); if(!box) return;
-  if(!tp.items.length&&!tp.err){ box.innerHTML=""; return }
-  var h='<div class="gh">Im Team von anderen Geräten<span>'+tp.items.length+' Fotos</span></div>';
-  if(tp.err) h+='<div class="empty">'+esc(tp.err)+'</div>';
-  h+='<div class="photos">'+tp.items.map(function(it){
-    var rec=tp.cache[it.loc+"|"+it.name];
-    return '<button type="button" class="ph" data-tl="'+esc(it.loc)+'" data-tn="'+esc(it.name)+'" title="'+esc(it.loc+" · "+remLabel(it.base))+'">'+
-      (rec?'<img alt="" src="'+rec.thumb+'">':'<div class="ph0" style="padding:18px 6px;text-align:center;font-size:12px">lädt …</div>')+
-      '<span class="badge u">im Team</span><span class="v6cap">'+esc(it.loc)+' · '+esc(remLabel(it.base))+'</span></button>';
-  }).join("")+'</div>';
-  box.innerHTML=h;
+/* Räume, die es nur in Teams gibt (Ordner unter „02 Fotos“), hier ergänzen. Klappt nur, wenn der Abfrage-Flow Ordner mitliefert. */
+function tpRooms(proj){
+  return remCall({action:"files",project:projForFlow(proj),location:"",area:"02 Fotos"}).then(function(j){
+    var add=[];
+    ((j&&j.files)||[]).forEach(function(f){ var n=f&&f.name; if(n&&!/[.]/.test(n)&&n.length<=60&&allLocs().indexOf(n)<0&&add.indexOf(n)<0) add.push(n) });
+    if(add.length&&S.project===proj){ add.forEach(function(n){S.custom.push(n)}); store.set("bf_custom",S.custom); renderAll() }
+  },function(){});
 }
-function tpLoadThumbs(proj){
-  var todo=tp.items.filter(function(it){return !tp.cache[it.loc+"|"+it.name]}).slice(0,8), i=0;
-  function next(){
-    if(i>=todo.length||tp.proj!==proj) return Promise.resolve();
-    var it=todo[i++];
-    return remFetchPhoto(it.name,it.loc).then(function(rec){tp.cache[it.loc+"|"+it.name]=rec;tpRender()},function(){}).then(next);
-  }
-  return next();
+function tpSetMsg(t){ tp.msg=t; var b=$("teamPh"); if(b) b.innerHTML=t?'<div class="help" style="margin:6px 0">'+esc(t)+'</div>':"" }
+function tpAsk(p,e){
+  var k=p.id+"|"+(e.ann?e.ann.name:"")+(e.jpg?e.jpg.name:"");
+  if(tp.asked[k]) return Promise.resolve(false); tp.asked[k]=1;
+  var take=window.confirm("Das Foto „"+p.loc+" · "+(p.base||"")+"“ wurde auf einem anderen Gerät geändert, und du hast hier auch Änderungen, die noch nicht in Teams sind.\n\nOK: Fassung aus Teams übernehmen (deine Änderungen hier gehen verloren).\nAbbrechen: Fassung von diesem Gerät behalten und senden.");
+  if(take) return tpLoad(p.project,p.loc,p.base,e,p).then(function(){return true});
+  p.rev=Math.max(p.rev||1,(e.ann?e.ann.rev:1))+1; p.up.ann=false; p.up.json=false;
+  return savePhoto(p).then(function(){ pump(); return false });
 }
 function tpSync(force){
   var c=getCfg(), proj=S.project;
-  if(tp.busy||!proj||!c||!c.listUrl||!online()||S.plist.indexOf(proj)<0) return;
+  if(tp.busy||!proj||!c||!c.listUrl||!online()||S.plist.indexOf(proj)<0||(typeof pnPending==="function"&&pnPending(proj))) return;
   if(!force&&tp.proj===proj&&Date.now()-tp.last<120000) return;
-  tp.busy=true; tp.err="";
-  if(tp.proj!==proj){ tp.items=[]; tp.cache={}; tp.proj=proj; tpRender() }
-  var locs=allLocs().slice(), found=[], failed=0, idx=0, tpOk={};
-  dbAllS("remote").then(function(all){ all.forEach(function(r){ if(r.project===proj) tp.cache[r.loc+"|"+r.name]=r }) },function(){}).then(function(){
+  tp.busy=true; tp.proj=proj;
+  var have={}, found=[], failed=0, idx=0, changed=false;
+  tpRooms(proj).then(function(){
+    var locs=allLocs().slice();
     function worker(){
       if(idx>=locs.length) return Promise.resolve();
       var loc=locs[idx++];
       return remCall({action:"files",project:projForFlow(proj),location:safeName(loc)}).then(function(j){
-        var fl=(j&&j.files)||[];
-        remGroup(fl).forEach(function(g){ if(!tpHave(proj,g.base)) found.push({loc:loc,name:g.name,base:g.base,size:g.size}) });
-        tpOk[loc]=fl.length<250?fl.map(function(f){return f.name}):null;
-      },function(e){ if(e&&e.code===404) tpOk[loc]=null; else failed++ }).then(worker);
+        var fl=(j&&j.files)||[]; have[loc]=fl.length<250?fl.map(function(f){return f.name}):null;
+        var g=tpGroup(fl);
+        Object.keys(g).forEach(function(b){ if(g[b].jpg) found.push({loc:loc,base:b,e:g[b]}) });
+      },function(e){ if(e&&e.code===404) have[loc]=null; else failed++ }).then(worker);
     }
     return Promise.all([worker(),worker(),worker()]);
   }).then(function(){
-    tp.busy=false; tp.last=Date.now();
     if(S.project!==proj) return;
-    found.sort(function(a,b){return a.base<b.base?1:-1});
-    tpPrune(proj,tpOk);
-    tp.items=found; if(failed&&!found.length) tp.err="Fotos aus Teams konnten nicht vollständig geladen werden.";
-    tpRender(); return tpLoadThumbs(proj);
-  }).catch(function(){ tp.busy=false });
+    tpPrune(proj,have);
+    var todo=[];
+    found.forEach(function(it){
+      var p=tpLocal(proj,it.loc,it.base);
+      if(!p) todo.push({it:it,p:null});
+      else if(tpNewer(p,it.e)) todo.push({it:it,p:p});
+    });
+    var i=0, n=todo.length;
+    function next(){
+      if(i>=todo.length||S.project!==proj){ return Promise.resolve() }
+      var t=todo[i++]; tpSetMsg("Lade Foto "+i+" von "+n+" aus Teams …");
+      var go;
+      if(t.p&&pendingParts(t.p).length) go=tpAsk(t.p,t.it.e); else go=tpLoad(proj,t.it.loc,t.it.base,t.it.e,t.p);
+      return go.then(function(){ changed=true; if(i%3===0) renderAll() },function(){}).then(next);
+    }
+    return next().then(function(){ tpSetMsg(""); if(changed) renderAll() });
+  }).then(function(){ tp.busy=false; tp.last=Date.now() },function(){ tp.busy=false; tpSetMsg("") });
 }
-document.addEventListener("click",function(e){
-  var b=e.target.closest&&e.target.closest("#teamPh .ph"); if(!b) return;
-  var loc=b.getAttribute("data-tl"), name=b.getAttribute("data-tn"), rec=tp.cache[loc+"|"+name];
-  if(rec&&typeof remShow==="function"){ remShow(rec); return }
-  remFetchPhoto(name,loc).then(function(r){ tp.cache[loc+"|"+name]=r; tpRender(); remShow(r); },function(){});
-});
 setInterval(function(){ if(document.visibilityState!=="hidden") tpSync(false) },5000);
 window.addEventListener("online",function(){ setTimeout(function(){tpSync(true)},1500) });
 setTimeout(function(){tpSync(true)},3000);

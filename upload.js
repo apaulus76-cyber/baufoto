@@ -30,15 +30,17 @@ function metaName(n){return "Verknuepfung"+((n.rev&&n.rev>1)?"_r"+n.rev:"")+".js
 function noteNames(n){var a=n.pages.map(function(_,i){return noteFile(n,i)}); a.push(metaName(n)); return a}
 function noteAllUp(n){return noteNames(n).every(function(x){return n.up[x]})}
 function projForFlow(name){return S.plist.indexOf(name)>=0?name:safeName(name)}
+function pnQueue(){ return store.get("bf_pnew",[]) }
+function pnPending(name){ return pnQueue().some(function(x){return x.name===name}) }
 function nextJob(){
   var list=S.photos.slice().sort(function(a,b){return a.time-b.time});
   for(var i=0;i<list.length;i++){
-    var p=list[i]; if(p.fail||p.deleted) continue;
+    var p=list[i]; if(p.fail||p.deleted||pnPending(p.project)) continue;
     var pend=pendingParts(p); if(pend.length) return {p:p,k:pend[0]};
   }
   var ns=S.notes.slice().sort(function(a,b){return a.time-b.time});
   for(var j=0;j<ns.length;j++){
-    var n=ns[j]; if(n.fail||n.deleted||!n.ready) continue;
+    var n=ns[j]; if(n.fail||n.deleted||!n.ready||pnPending(n.project)) continue;
     var nms=noteNames(n); for(var pg=0;pg<nms.length;pg++){ if(!n.up[nms[pg]]) return {n:n,i:pg,name:nms[pg]}; }
   }
   return plNextJob()||tkNextJob()||(typeof dgNextJob==="function"?dgNextJob():null);
@@ -253,7 +255,7 @@ function refreshList(manual){
 function renderProjList(){
   var q=$("projSearch").value.trim().toLowerCase(), rows=[];
   S.plist.forEach(function(n){rows.push({n:n,t:""})});
-  S.projects.forEach(function(n){ if(S.plist.indexOf(n)<0) rows.push({n:n,t:S.plist.length?"nicht im Team":"lokal"}) });
+  S.projects.forEach(function(n){ if(S.plist.indexOf(n)<0) rows.push({n:n,t:pnPending(n)?"Teams-Ordner folgt":(S.plist.length?"nicht im Team":"lokal")}) });
   rows=rows.filter(function(r){return !q||r.n.toLowerCase().indexOf(q)>=0});
   var total=rows.length; rows=rows.slice(0,1000);
   $("projList").innerHTML=rows.map(function(r){
