@@ -44,7 +44,7 @@ function nextJob(){
   return plNextJob()||tkNextJob()||(typeof dgNextJob==="function"?dgNextJob():null);
 }
 // Ergebnis: ok | dup | auth | bad | nofolder | retry | net
-function sendFile(cfg,payload,ms){
+function sendRaw(cfg,payload,ms){
   var ctrl=new AbortController(), to=setTimeout(function(){ctrl.abort()},ms||90000);
   var body={key:cfg.key,project:payload.project,location:payload.location,filename:payload.filename,data:payload.data};
   if(payload.area) body.area=payload.area;
@@ -62,6 +62,95 @@ function sendFile(cfg,payload,ms){
     if(r.status===404) return "nofolder";
     return "retry";
   },function(e){clearTimeout(to);return (e&&e.name==="AbortError")?"timeout":"net"});
+}
+/* ---------- Nachweis in SharePoint (Abfrage-Flow „files“) und Ordner anlegen ---------- */
+// liefert die Dateiliste eines Ortes, null wenn der Ordner fehlt (404)
+function vrList(project,loc,area){
+  var b={action:"files",project:project,location:loc}; if(area) b.area=area;
+  return remCall(b).then(function(j){return (j&&Array.isArray(j.files))?j.files:[]},function(e){ if(e&&e.code===404) return null; throw e });
+}
+function vrHas(files,name){ return !!files&&files.some(function(f){return f&&f.name===name}) }
+// Ergebnis: ok (Datei liegt da) | missing (Ordner da, Datei fehlt) | nofolder | unk (nicht prüfbar)
+function vrCheck(pl){
+  var c=getCfg(); if(!c||!c.listUrl||!pl) return Promise.resolve("unk");
+  var waits=[0,3000,8000], i=0;
+  var loc=pl.location||"", area=pl.area||"";
+  if(loc&&area){ area=area+"/"+loc; loc="" }            // Unterordner eines Bereichs, z. B. „03 Notizen/Flur“
+  function once(){ return vrList(pl.project,loc,area).then(function(fl){ if(fl===null) return "nofolder"; if(vrHas(fl,pl.filename)) return "ok"; return fl.length>=250?"unk":"missing" },function(){return "unk"}) }
+  function loop(){ return new Promise(function(r){setTimeout(r,waits[i])}).then(once).then(function(v){ i++; if(v==="ok"||v==="unk"||i>=waits.length) return v; return loop() }) }
+  return loop();
+}
+// Ortsordner im Kanal anlegen (feste App-Namen, z. B. „Behandlung 1“). Merkt sich offene Aufträge, auch offline.
+var ORT_MARK="_Ordner.txt";
+function ortQueue(project,loc){
+  if(!project||!loc) return; loc=safeName(loc);
+  var q=store.get("bf_mkq",[]); if(!q.some(function(x){return x.p===project&&x.l===loc})){ q.push({p:project,l:loc}); store.set("bf_mkq",q) }
+  ortRun();
+}
+var ortBusy=false;
+function ortRun(){
+  var c=getCfg(); if(ortBusy||!c||!c.listUrl||!online()) return Promise.resolve();
+  var q=store.get("bf_mkq",[]); if(!q.length) return Promise.resolve();
+  ortBusy=true; var it=q[0], pr=projForFlow(it.p);
+  function done(ok,msg){
+    var rest=store.get("bf_mkq",[]).filter(function(x){return !(x.p===it.p&&x.l===it.l)}); store.set("bf_mkq",rest);
+    if(msg) toast(msg); ortBusy=false; return ortRun();
+  }
+  if(S.plist.length&&S.plist.indexOf(it.p)<0) return done(false);     // Projekt gibt es im Team nicht: nichts anlegen
+  return vrList(pr,it.l).then(function(fl){
+    if(fl!==null) return done(true);                                   // Ordner ist schon da
+    var data=btoa("Ordner von BauLog angelegt.");
+    return sendRaw(c,{project:pr,location:it.l,filename:ORT_MARK,data:data,area:"",create:true}).then(function(r){
+      if(r==="net"||r==="timeout"||r==="retry"||r==="auth"){ ortBusy=false; return }   // später noch einmal
+      return vrCheck({project:pr,location:it.l,filename:ORT_MARK,area:""}).then(function(v){
+        if(v==="ok") return done(true,"Ordner „"+it.l+"“ ist im Kanal angelegt.");
+        if(v==="unk"){ ortBusy=false; return }
+        return done(false,"Der Ordner „"+it.l+"“ konnte im Kanal nicht angelegt werden. Er entsteht mit dem ersten Foto, falls der Flow das zulässt.");
+      });
+    });
+  },function(){ ortBusy=false });
+}
+// Einmalige Prüfung: als „im Team“ markierte Fotos, die in SharePoint fehlen, werden neu hochgeladen
+var vrDone={};
+function vrRecheck(){
+  var c=getCfg(); if(!c||!c.listUrl||!online()||S.pumping) return Promise.resolve();
+  var grp={}, lim=Date.now()-30*864e5;
+  S.photos.forEach(function(p){
+    if(p.deleted||p.fail||p.time<lim||pendingParts(p).length||(p.vk&&p.vk.jpg)||p.vchk) return;
+    var k=p.project+"|"+p.loc; if(vrDone[k]) return; (grp[k]=grp[k]||[]).push(p);
+  });
+  var keys=Object.keys(grp), n=0;
+  return keys.reduce(function(chain,k){ return chain.then(function(){
+    var ps=grp[k], pr=projForFlow(ps[0].project), loc=safeName(ps[0].loc);
+    return vrList(pr,loc).then(function(fl){
+      vrDone[k]=1;
+      var saves=[];
+      ps.forEach(function(p){
+        if(fl===null||(fl.length<900&&!vrHas(fl,jname(p)))){ p.up.jpg=false; p.vchk=1; n++; saves.push(savePhoto(p)) }
+        else if(vrHas(fl,jname(p))){ p.vk=p.vk||{}; p.vk.jpg=true; saves.push(savePhoto(p)) }
+      });
+      return Promise.all(saves);
+    },function(){});
+  }) },Promise.resolve()).then(function(){
+    if(n){ renderStatus(); renderList(); toast(n+" Foto(s) waren als „im Team“ markiert, liegen aber nicht im Teams-Ordner. Sie werden jetzt erneut hochgeladen."); pump() }
+  });
+}
+setTimeout(function(){ try{ vrRecheck(); ortRun() }catch(e){} },9000);
+window.addEventListener("online",function(){ setTimeout(function(){ ortRun() },2500) });
+
+/* Alle Uploads (Notizen, Protokolle, Pläne, Aufgaben, Dokumente …) gelten erst als abgelegt, wenn die Datei in SharePoint aufgelistet wird.
+   Sonst kommt „retry“ zurück und der Aufrufer versucht es später erneut. payload.noverify schaltet die Prüfung ab. */
+var vrWarned={};
+function sendFile(cfg,payload,ms){
+  return sendRaw(cfg,payload,ms).then(function(r){
+    if((r!=="ok"&&r!=="dup")||payload.noverify) return r;
+    return vrCheck(payload).then(function(v){
+      if(v==="ok"||v==="unk") return r;
+      var k=payload.project+"|"+(payload.area||"")+"|"+(payload.location||"")+"|"+payload.filename;
+      if(!vrWarned[k]){ vrWarned[k]=1; toast("„"+payload.filename+"“ wurde vom Flow angenommen, liegt aber nicht im Teams-Ordner. Neuer Versuch folgt.") }
+      return "retry";
+    });
+  });
 }
 function schedulePump(){
   clearTimeout(S.retryTimer);
@@ -89,13 +178,28 @@ function pump(){
       prep=noteBlob(job.n,job.i).then(toB64).then(function(d){return {project:projForFlow(o.project),location:job.n.folder,filename:job.name,data:d,area:NOTE_AREA}});
     }
     var mk=o.project+"|"+(job.p?o.loc:job.n.folder);
-    return prep.then(function(pl){ if(S.mkdirOk&&S.mkdirOk[mk]) pl.create=true; return sendFile(cfg,pl)}).then(function(r){
+    var plx=null;
+    return prep.then(function(pl){ plx=pl; if((S.mkdirOk&&S.mkdirOk[mk])||S.plist.indexOf(o.project)>=0) pl.create=true; return sendRaw(cfg,pl)}).then(function(r){
       function save(){return job.p?savePhoto(job.p):saveNote(job.n)}
       function after(){renderStatus();renderList();renderNoteList();return step()}
       if(r==="ok"||r==="dup"){
-        if(job.p) job.p.up[job.k]=true; else job.n.up[job.name]=true;
-        S.authFail=false; S.retryMs=15000;
-        return save().then(after);
+        S.authFail=false;
+        function markUp(ver){
+          if(job.p){ job.p.up[job.k]=true; if(ver){ job.p.vk=job.p.vk||{}; job.p.vk[job.k]=true } } else job.n.up[job.name]=true;
+          S.retryMs=15000; return save().then(after);
+        }
+        // Fotos: „im Team“ erst, wenn die Datei in SharePoint wirklich aufgelistet wird
+        return vrCheck(plx).then(function(v){
+          if(v==="ok") return markUp(true);
+          if(v==="unk") return markUp(false);       // Abfrage-Flow nicht erreichbar oder nicht eingerichtet: nicht geprüft
+          o.miss=(o.miss||0)+1;
+          if(v==="nofolder"){ S.mkdirOk=S.mkdirOk||{}; S.mkdirOk[mk]=true }
+          if(o.miss>=4){
+            o.fail={part:job.k||job.name,msg:"Der Flow hat die Datei angenommen, sie liegt aber nach mehreren Versuchen nicht im Teams-Ordner „"+o.project+" / "+(job.p?"02 Fotos":NOTE_AREA)+" / "+(job.p?safeName(o.loc):job.n.folder)+"“. Bitte den Flow „Baufoto-Upload“ prüfen (Laufverlauf)."};
+            return save().then(after);
+          }
+          return save().then(function(){ renderList(); return "retry" });
+        });
       }
       if(r==="bad"){
         o.fail={part:job.k||job.name,msg:"Der Flow hat die Datei abgelehnt (400). Prüfe Namen und Dateigröße."};
@@ -117,6 +221,7 @@ function pump(){
   return step().then(function(r){
     S.pumping=false; wakeOff(); S.current=null; renderStatus(); renderList(); renderNoteList();
     if(r==="net"||r==="retry"||r==="timeout") schedulePump();
+    try{ ortRun() }catch(e){}
   },function(){S.pumping=false; wakeOff();S.current=null;renderStatus();renderList();renderNoteList();schedulePump()});
 }
 
@@ -209,7 +314,7 @@ function testConnection(){
   if(!key){showResult("bad","Bitte einen Schlüssel eintragen.");return}
   showResult("warn","Teste die Verbindung …");
   // Ungültige Testdatei: bei richtigem Schlüssel antwortet der Flow mit 400, bei falschem mit 401. Es wird nichts gespeichert.
-  sendFile({url:url,key:key},{project:"_verbindungstest",location:"_test",filename:"test.txt",data:"AA=="},40000).then(function(r){
+  sendRaw({url:url,key:key},{project:"_verbindungstest",location:"_test",filename:"test.txt",data:"AA=="},40000).then(function(r){
     if(r==="bad"||r==="nofolder"){
       showResult("ok","Verbindung steht, der Schlüssel wird akzeptiert.");
       var lu=$("cfgListUrl").value.trim();

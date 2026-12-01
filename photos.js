@@ -125,7 +125,7 @@ function fltBar(mine){
 document.addEventListener("input",function(ev){ if(ev.target.id==="flQ"){ flt.q=ev.target.value.trim(); renderList() } });
 document.addEventListener("change",function(ev){ var i=ev.target.id; if(i==="flLoc"){ flt.loc=ev.target.value; $("listFilter").removeAttribute("data-sig"); renderList() } else if(i==="flT"){ flt.t=ev.target.value; renderList() } else if(i==="flS"){ flt.s=ev.target.value; renderList() } });
 function phTile(p){
-  var st=photoState(p), b=st==="u"?'<span class="badge u">im Team</span>':st==="p"?'<span class="badge p">lädt…</span>':st==="f"?'<span class="badge f">Fehler</span>':'<span class="badge w">wartet</span>';
+  var st=photoState(p), b=st==="u"?(p.vk&&p.vk.jpg?'<span class="badge u">im Team</span>':'<span class="badge w" title="Der Flow hat die Datei angenommen, ob sie in Teams liegt, ist nicht geprüft.">gesendet</span>'):st==="p"?'<span class="badge p">lädt…</span>':st==="f"?'<span class="badge f">Fehler</span>':'<span class="badge w">wartet</span>';
   var parts=[]; if(p.note) parts.push("Notiz"); var dc=dimCount(p); if(dc) parts.push(dc+" Maß"+(dc>1?"e":"")); var lcn=(p.loupes||[]).length; if(lcn) parts.push(lcn+" Lupe"+(lcn>1?"n":"")); if((p.strokes||[]).length) parts.push("Zeichnung");
   var nb=parts.length?'<span class="nb">'+parts.join(" · ")+'</span>':'';
   return '<button type="button" class="ph" data-id="'+p.id+'" title="'+esc(p.note||p.base)+'"><img alt="'+esc(p.base)+'" src="'+(p.thumbAnn||p.thumb)+'">'+nb+b+'<span class="v6cap">'+esc(p.note||p.loc)+'</span></button>';
@@ -190,7 +190,7 @@ function openModal(p){
   curUrl=URL.createObjectURL(p.annBlob||p.blob);
   $("mImg").src=curUrl; $("mImg").alt=p.base;
   var st=photoState(p);
-  $("mMeta").textContent=p.loc+" · "+jname(p)+" · "+(st==="u"?"hochgeladen":st==="f"?"Fehler: "+(p.fail&&p.fail.msg||""):"wartet auf Upload")+(p.pin?" · Plan „"+p.pin.planName+"“, Pin „"+p.pin.label+"“":"");
+  $("mMeta").textContent=p.loc+" · "+jname(p)+" · "+(st==="u"?(p.vk&&p.vk.jpg?"in Teams bestätigt":"gesendet, nicht geprüft"):st==="f"?"Fehler: "+(p.fail&&p.fail.msg||""):"wartet auf Upload")+(p.pin?" · Plan „"+p.pin.planName+"“, Pin „"+p.pin.label+"“":"");
   $("mNote").value=p.note||"";
   $("mLoc").innerHTML=allLocs().map(function(l){return '<option'+(l===p.loc?' selected':'')+'>'+esc(l)+'</option>'}).join("");
   $("mDel").textContent="Löschen"; $("mDel").setAttribute("data-sure","");
@@ -282,7 +282,7 @@ function rotatePhoto(dir){
 }
 function openModalMeta(p){
   var st=photoState(p);
-  $("mMeta").textContent=p.loc+" · "+jname(p)+" · "+(st==="u"?"hochgeladen":st==="f"?"Fehler: "+(p.fail&&p.fail.msg||""):"wartet auf Upload")+(p.pin?" · Plan „"+p.pin.planName+"“, Pin „"+p.pin.label+"“":"");
+  $("mMeta").textContent=p.loc+" · "+jname(p)+" · "+(st==="u"?(p.vk&&p.vk.jpg?"in Teams bestätigt":"gesendet, nicht geprüft"):st==="f"?"Fehler: "+(p.fail&&p.fail.msg||""):"wartet auf Upload")+(p.pin?" · Plan „"+p.pin.planName+"“, Pin „"+p.pin.label+"“":"");
 }
 $("mRotL").addEventListener("click",function(){rotatePhoto(-1)});
 $("mRotR").addEventListener("click",function(){rotatePhoto(1)});

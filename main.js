@@ -11,7 +11,9 @@ $("chips").addEventListener("click",function(e){
 $("liveChips").addEventListener("click",function(e){var b=e.target.closest("button");if(b)chooseLoc(b.getAttribute("data-loc"))});
 function addLoc(){
   var v=$("newLocName").value.trim().slice(0,60); if(!v) return;
+  v=safeName(v,60);                          // gleicher Name in App und Teams-Ordner
   if(allLocs().indexOf(v)<0){S.custom.push(v);store.set("bf_custom",S.custom)}
+  if(S.project) ortQueue(S.project,v);       // Ordner im Kanal anlegen (auch offline vorgemerkt)
   $("newLocName").value=""; $("newLocRow").classList.remove("open"); chooseLoc(v);
 }
 $("newLocOk").addEventListener("click",addLoc);
