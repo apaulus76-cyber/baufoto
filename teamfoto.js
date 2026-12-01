@@ -44,7 +44,7 @@ function tpLoad(proj,loc,base,e,p){
             q.blob=jpg; q.annBlob=ann; q.thumb=thumb; q.thumbAnn=thumbAnn;
             q.jrev=e.jpg.rev>1?e.jpg.rev:0; q.rev=ann?e.ann.rev:Math.max(q.rev||1,1);
             if(meta&&typeof meta.comment==="string"&&(isNew||!pendingParts(q).length)) q.note=meta.comment; else if(q.note==null) q.note="";
-            q.up={jpg:true,ann:!!ann,json:true}; q.vk={jpg:true}; q.fail=null; q.imported=true;
+            q.up={jpg:true,ann:!!ann,json:true}; q.vk={jpg:true}; q.fail=null; q.imported=true; q.jsonRev=e.json?e.json.rev:(q.rev||1);
             if(isNew){ if(tpLocal(proj,loc,base)) return q; S.photos.push(q) }
             return savePhoto(q).then(function(){return q});
           });
@@ -57,6 +57,19 @@ function tpLocalAnnRev(p){return p.annBlob?(p.rev||1):0}
 function tpNewer(p,e){
   var remAnn=e.ann?e.ann.rev:0, remJ=e.jpg?e.jpg.rev:1, locJ=(p.jrev&&p.jrev>1)?p.jrev:1;
   return remAnn>tpLocalAnnRev(p)||remJ>locJ;
+}
+/* nur die Notiz (Textdatei) ist neuer: kein erneutes Laden des Bildes */
+function tpNoteNewer(p,e){ return !!e.json&&e.json.rev>(p.jsonRev||p.rev||1) }
+function tpNoteOnly(p,e){
+  if(pendingParts(p).length){
+    /* hier ungesendete Änderung: die zuletzt getippte Fassung gilt, also Version über die fremde heben und senden */
+    p.rev=Math.max(p.rev||1,e.json.rev)+1; p.jsonRev=e.json.rev; p.up.json=false; p.up.ann=false; return savePhoto(p).then(function(){ pump() });
+  }
+  return tpMeta(p.project,p.loc,e).then(function(meta){
+    if(meta&&typeof meta.comment==="string") p.note=meta.comment;
+    p.jsonRev=e.json.rev; p.rev=Math.max(p.rev||1,e.json.rev); p.up.json=true; p.imported=true;
+    return savePhoto(p);
+  });
 }
 /* In Teams gelöschte Fotos (auf einem anderen Gerät) hier entfernen: nur wenn das Foto nachweislich in Teams war und die Liste vollständig geladen wurde */
 function tpPrune(proj,have){
@@ -114,13 +127,14 @@ function tpSync(force){
       var p=tpLocal(proj,it.loc,it.base);
       if(!p) todo.push({it:it,p:null});
       else if(tpNewer(p,it.e)) todo.push({it:it,p:p});
+      else if(tpNoteNewer(p,it.e)) todo.push({it:it,p:p,noteOnly:true});
     });
     var i=0, n=todo.length;
     function next(){
       if(i>=todo.length||S.project!==proj){ return Promise.resolve() }
       var t=todo[i++]; tpSetMsg("Lade Foto "+i+" von "+n+" aus Teams …");
       var go;
-      if(t.p&&pendingParts(t.p).length) go=tpAsk(t.p,t.it.e); else go=tpLoad(proj,t.it.loc,t.it.base,t.it.e,t.p);
+      if(t.noteOnly) go=tpNoteOnly(t.p,t.it.e); else if(t.p&&pendingParts(t.p).length) go=tpAsk(t.p,t.it.e); else go=tpLoad(proj,t.it.loc,t.it.base,t.it.e,t.p);
       return go.then(function(){ changed=true; if(i%3===0) renderAll() },function(){}).then(next);
     }
     return next().then(function(){ tpSetMsg(""); if(changed) renderAll() });
