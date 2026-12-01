@@ -55,7 +55,7 @@ function v6Pills(){
   var on=online(), un=0, fail=0;
   try{ un=unsynced().n }catch(e){}
   try{ fail=extraFails() }catch(e){}
-  S.photos.forEach(function(p){ if(photoState(p)==="f") fail++ });
+  S.photos.forEach(function(p){ if(!p.deleted&&photoState(p)==="f") fail++ });
   var nt=S.project?tkOpenList(S.project).length:0, late=S.project?tkOpenList(S.project).filter(function(t){return tkIsoLate(t.bis)}).length:0;
   var h='<span class="pill '+(on?"p-on":"p-off")+'"><i class="dot"></i>'+(on?"Online":"Offline")+'</span>';
   h+='<button type="button" class="pill'+(fail?" p-bad":"")+'" data-v6a="upl" title="'+(fail?"Mit Fehler: antippen für einen neuen Versuch":"Antippen, um den Upload anzustoßen")+'">Uploads: '+un+(fail?" · "+fail+" Fehler":"")+'</button>';
@@ -116,7 +116,7 @@ function v6Start(){
    +'<button type="button" class="primary v6-big" data-v6a="cam" style="--ic:var(--v6-cam)">Foto aufnehmen</button>'
    +'<button type="button" class="v6-big" data-v6a="note" style="--ic:var(--v6-note)">Notiz erstellen</button>'
    +'<button type="button" class="v6-big" data-v6a="task" style="--ic:var(--v6-task)">Aufgabe anlegen</button></div>'
-   +'<div class="v6-g3">'+card("Offene Aufgaben",open.length,dated?dated+" mit Termin":"ohne Termin")+card("Hochgeladene Fotos",up,up===ph.length?"alle synchron":(ph.length-up)+" noch nicht im Team")+card("Uploads ausstehend",un,un?"App geöffnet lassen":"nichts wartet")+'</div>'
+   +'<div class="v6-g3">'+card("Offene Aufgaben",open.length,dated?dated+" mit Termin":"ohne Termin")+card("Hochgeladene Fotos",up,up===ph.length?"alle synchron":(ph.length-up)+" noch nicht im Team")+'<button type="button" class="v6-card" data-v6a="upl" style="text-align:left;font:inherit;cursor:pointer;width:100%"><div class="v6-lbl">Uploads ausstehend</div><div class="v6-num">'+un+'</div><div class="v6-sub">'+(un?"Antippen: Liste anzeigen":"nichts wartet")+'</div></button>'+'</div>'
    +'<div class="v6-g3">'
    +'<section class="v6-card"><h2>Letzte Fotos</h2>'+(ph.length?'<div class="v6-thumbs">'+ph.slice(0,4).map(function(p){ return '<button type="button" class="v6-th" data-v6a="photo" data-id="'+p.id+'"><div class="im" style="background-image:url('+(p.thumbAnn||p.thumb)+')"></div><b>'+esc(p.note||p.loc)+'</b></button>' }).join("")+'</div>':'<div class="v6-empty">Noch keine Fotos in diesem Projekt.</div>')+'</section>'
    +'<section class="v6-card"><h2>Letzte Notizen</h2>'+(notes.length?notes.map(function(n){ return '<button type="button" class="v6-rowi" data-v6a="note'+n.k+'" data-id="'+n.id+'"><div><b>'+esc(n.a.length>60?n.a.slice(0,58)+"…":n.a)+'</b><span>'+esc(n.b||"ohne Ort")+'</span></div></button>' }).join(""):'<div class="v6-empty">Noch keine Notizen.</div>')+'</section>'

@@ -5,13 +5,13 @@
   function dt(t){ try{ return t?new Date(t).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"" }catch(e){ return "" } }
   function items(){
     var out=[];
-    S.photos.forEach(function(p){ var st=photoState(p); if(st==="u") return;
+    S.photos.forEach(function(p){ if(p.deleted) return; var st=photoState(p); if(st==="u") return;
       out.push({k:"Foto",p:p.project,t:p.time,d:(p.loc||"")+(pendingParts(p).length?" · "+pendingParts(p).length+" Datei(en) offen":""),f:st==="f",w:st==="p"?"wird aufgenommen":(st==="f"?"Fehler":"wartet")}) });
     S.notes.forEach(function(x){ if(x.deleted||noteEmpty(x)) return; if(x.ready&&noteAllUp(x)) return;
       out.push({k:"Notiz",p:x.project,t:x.time,d:x.ready?"":"noch in Bearbeitung",f:!!x.fail,w:x.fail?"Fehler":(x.ready?"wartet":"Entwurf")}) });
     try{ plPending().forEach(function(p){ out.push({k:"Plan",p:p.project,t:p.time,d:p.name||"",f:false,w:"wartet"}) }) }catch(e){}
     try{ S.plans.forEach(function(p){ if(!p.deleted&&p.fail) out.push({k:"Plan",p:p.project,t:p.time,d:p.name||"",f:true,w:"Fehler"}) }) }catch(e){}
-    try{ tkProjects().forEach(function(pr){ var d=tkData(pr); if(d.fail) out.push({k:"Aufgaben",p:pr,t:d.t,d:"",f:true,w:"Fehler"}); else if((d.ver||0)>(d.upVer||0)) out.push({k:"Aufgaben",p:pr,t:d.t,d:"Änderungen",f:false,w:"wartet"}) }) }catch(e){}
+    try{ tkProjects().forEach(function(pr){ var d=tkData(pr); if(d.fail) out.push({k:"Aufgaben",p:pr,t:d.t,d:"",f:true,w:"Fehler"}); else if((d.ver||0)>(d.upVer||0)) out.push({k:"Aufgaben",p:pr,t:d.t,d:"ungesendete Änderungen an der Aufgabenliste (auch ohne sichtbare Aufgaben möglich)",f:false,w:"wartet"}) }) }catch(e){}
     return out.sort(function(a,b){ return (a.t||0)-(b.t||0) });
   }
   function open(){

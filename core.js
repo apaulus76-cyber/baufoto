@@ -140,7 +140,7 @@ function dictToggle(btn,ta,info){
 function unsynced(){
   var n=0, oldest=0;
   var ex=extraPending(); if(ex.n){ n+=ex.n; if(!oldest||ex.oldest<oldest) oldest=ex.oldest; }
-  S.photos.forEach(function(p){ if(photoState(p)!=="u"){ n++; if(!oldest||p.time<oldest) oldest=p.time; } });
+  S.photos.forEach(function(p){ if(p.deleted) return; if(photoState(p)!=="u"){ n++; if(!oldest||p.time<oldest) oldest=p.time; } });
   S.notes.forEach(function(x){
     if(x.deleted||noteEmpty(x)) return;
     if(!x.ready||!noteAllUp(x)){ n++; if(!oldest||x.time<oldest) oldest=x.time; }

@@ -44,8 +44,8 @@ function nextJob(){
   return plNextJob()||tkNextJob()||(typeof dgNextJob==="function"?dgNextJob():null);
 }
 // Ergebnis: ok | dup | auth | bad | nofolder | retry | net
-function sendFile(cfg,payload){
-  var ctrl=new AbortController(), to=setTimeout(function(){ctrl.abort()},90000);
+function sendFile(cfg,payload,ms){
+  var ctrl=new AbortController(), to=setTimeout(function(){ctrl.abort()},ms||90000);
   var body={key:cfg.key,project:payload.project,location:payload.location,filename:payload.filename,data:payload.data};
   if(payload.area) body.area=payload.area;
   if(payload.create) body.create=true;
@@ -61,7 +61,7 @@ function sendFile(cfg,payload){
     if(r.status===400||r.status===413) return "bad";
     if(r.status===404) return "nofolder";
     return "retry";
-  },function(){clearTimeout(to);return "net"});
+  },function(e){clearTimeout(to);return (e&&e.name==="AbortError")?"timeout":"net"});
 }
 function schedulePump(){
   clearTimeout(S.retryTimer);
@@ -116,7 +116,7 @@ function pump(){
   }
   return step().then(function(r){
     S.pumping=false; wakeOff(); S.current=null; renderStatus(); renderList(); renderNoteList();
-    if(r==="net"||r==="retry") schedulePump();
+    if(r==="net"||r==="retry"||r==="timeout") schedulePump();
   },function(){S.pumping=false; wakeOff();S.current=null;renderStatus();renderList();renderNoteList();schedulePump()});
 }
 
@@ -209,7 +209,7 @@ function testConnection(){
   if(!key){showResult("bad","Bitte einen Schlüssel eintragen.");return}
   showResult("warn","Teste die Verbindung …");
   // Ungültige Testdatei: bei richtigem Schlüssel antwortet der Flow mit 400, bei falschem mit 401. Es wird nichts gespeichert.
-  sendFile({url:url,key:key},{project:"_verbindungstest",location:"_test",filename:"test.txt",data:"AA=="}).then(function(r){
+  sendFile({url:url,key:key},{project:"_verbindungstest",location:"_test",filename:"test.txt",data:"AA=="},40000).then(function(r){
     if(r==="bad"||r==="nofolder"){
       showResult("ok","Verbindung steht, der Schlüssel wird akzeptiert.");
       var lu=$("cfgListUrl").value.trim();
@@ -218,6 +218,7 @@ function testConnection(){
     }
     else if(r==="auth") showResult("bad","Der Flow lehnt den Schlüssel ab (401). Prüfe den Schlüssel im Flow und hier.");
     else if(r==="ok"||r==="dup") showResult("warn","Der Flow hat die ungültige Testdatei angenommen. Seine Prüfungen greifen nicht. Bitte den Flow nach der Anleitung kontrollieren.");
+    else if(r==="timeout") showResult("bad","Der Flow antwortet nicht innerhalb von 40 Sekunden. Er ist erreichbar, aber ausgelastet oder hängt: In Power Automate unter „Baufoto-Upload → Ausführungsverlauf“ stehen dann viele Läufe lange auf „Wird ausgeführt“. Warte, bis sie fertig sind (oder brich sie dort ab) und teste erneut. Auch ein großer, wiederholt gesendeter Anhang kann den Flow blockieren.");
     else if(r==="net") netProbe(url);
     else showResult("bad","Der Flow antwortet mit einem Fehler. Prüfe, ob er eingeschaltet ist und die Lizenz stimmt.");
   });
