@@ -2,15 +2,16 @@
 /* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
 /* BauLog: Firmen-KI über den eigenen Power-Automate-Flow „BauLog-KI“ (Eingabeaufforderung „BauLog-KI“ im Henry-Schein-Mandanten).
    Anfrage: POST {key, text}  ->  Antwort: {"ok":true,"text":"…"}. Ohne eingetragene Adresse bleibt alles wie bisher (Zwischenablage). */
-function kiUrl(){ return store.get("bf_kiurl","") }
+/* Die Firmen-KI läuft als Fall „ki“ im Flow „BauLog-Kalender“: dieselbe Adresse, kein eigenes Feld nötig */
+function kiUrl(){ return store.get("bf_kiurl","")||store.get("bf_calurl","") }
 function kiAsk(text){
   var c=getCfg(), u=kiUrl(); if(!u) return Promise.reject(new Error("Keine Adresse für „BauLog-KI“ eingetragen."));
   var ctl=window.AbortController?new AbortController():null, to=setTimeout(function(){ if(ctl) ctl.abort() },120000);
-  return fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:c.key,text:String(text).slice(0,60000)}),signal:ctl?ctl.signal:undefined}).then(function(r){
+  return fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:c.key,op:"ki",text:String(text).slice(0,60000)}),signal:ctl?ctl.signal:undefined}).then(function(r){
     clearTimeout(to);
     return r.text().then(function(t){ var j=null; try{ j=JSON.parse(t) }catch(e){}
       if(r.status===200&&j&&j.ok&&typeof j.text==="string") return j.text;
-      throw new Error(r.status===401||r.status===202?"Schlüssel passt nicht zum Flow.":"Die KI hat nicht geantwortet (Status "+r.status+")."); });
+      throw new Error(r.status===401?"Schlüssel passt nicht zum Flow (oder der Fall „ki“ fehlt im Kalender-Flow).":r.status===202?"Schlüssel passt nicht zum Flow.":"Die KI hat nicht geantwortet (Status "+r.status+")."); });
   },function(e){ clearTimeout(to); throw new Error(e&&e.name==="AbortError"?"Keine Antwort nach 2 Minuten.":"Keine Verbindung zum Flow.") });
 }
 /* Antwort kann in ```json … ``` stehen: herauslösen */
@@ -20,7 +21,7 @@ function kiJson(t){ t=String(t||"").trim(); var m=/```(?:json)?\s*([\s\S]*?)```/
   /* Einstellungen */
   var key=$("cfgKey"), fld=key&&key.closest(".field");
   if(fld){ var d=document.createElement("div"); d.className="field";
-    d.innerHTML='<label for="cfgKiUrl">Adresse „BauLog-KI“ (Firmen-KI statt Zwischenablage, optional)</label><input type="url" id="cfgKiUrl" placeholder="https://…powerplatform.com/…" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="help" style="margin:4px 0 0">Power Automate → BauLog-KI → Auslöser → HTTP-URL kopieren. Leer lassen = wie bisher über die Zwischenablage.</div>';
+    d.innerHTML='<label for="cfgKiUrl">Adresse „BauLog-KI“ (nur falls abweichend, sonst leer lassen)</label><input type="url" id="cfgKiUrl" placeholder="https://…powerplatform.com/…" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="help" style="margin:4px 0 0">Leer lassen: Die Firmen-KI nutzt automatisch die Adresse „BauLog-Kalender“. Ohne beide Adressen bleibt es beim Weg über die Zwischenablage.</div>';
     fld.parentNode.insertBefore(d,fld); $("cfgKiUrl").value=kiUrl() }
   var sv=$("cfgSave"); if(sv) sv.addEventListener("click",function(){ var el=$("cfgKiUrl"); if(!el) return; var u=el.value.trim();
     if(u&&!(typeof urlAllowed!=="function"||urlAllowed(u))){ showResult("bad","Die Adresse des KI-Flows ist nicht erlaubt."); return }

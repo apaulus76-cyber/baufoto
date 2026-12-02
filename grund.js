@@ -569,8 +569,9 @@ function fvObjLabel(o){
   return tx;
 }
 var FV_SYM_MM=110;   /* Symbolgröße im Plan in mm: wächst und schrumpft mit dem Grundriss */
+function fvSymPx(s,op){ return Math.max(2,((op&&op.symMm)||(fv.f&&fv.f.symMm)||FV_SYM_MM)*s) }   /* gemeinsame Größe für Symbole, Fotopunkte, Referenzpunkte */
 function fvPaintSym(x,o,P,s,op){
-  var u=Math.max(2,(op.symMm||(fv.f&&fv.f.symMm)||FV_SYM_MM)*s), fs=u/0.9;
+  var u=fvSymPx(s,op), fs=u/0.9;
   var t=fvT(o.type),sel=op.selO===o.id,C=P({x:o.x,y:o.y}),col=FV_CATC[t.cat]||"#444",norm=op.symStyle!=="simple";   /* DIN-nahe Darstellung ist Standard */
   x.save(); x.translate(C.x,C.y); x.rotate((o.rot||0)*Math.PI/180); x.lineCap="round"; x.lineJoin="round";
   if(t.w){
@@ -747,7 +748,7 @@ function fvDimsFree(x,o,P,op,hw,hd){
   x.restore();
 }
 function fvPaintPin(x,pn,i,P,op){
-  var c=P(pn),fs=op.fs||13,r=fs*0.95,sel=op.selPin===pn.id; x.save();
+  var c=P(pn),s1=Math.hypot(P({x:1000,y:0}).x-P({x:0,y:0}).x,P({x:1000,y:0}).y-P({x:0,y:0}).y)/1000,u=fvSymPx(s1,op),fs=u/0.9,r=fs*0.95,sel=op.selPin===pn.id; x.save();
   x.fillStyle=sel?"#ffb020":"#fff"; x.strokeStyle="#7a3fb0"; x.lineWidth=2.2; x.beginPath(); x.arc(c.x,c.y,r,0,7); x.fill(); x.stroke();
   x.fillStyle="#7a3fb0"; x.fillRect(c.x-r*0.5,c.y-r*0.3,r,r*0.7); x.beginPath(); x.arc(c.x,c.y+r*0.05,r*0.22,0,7); x.fillStyle="#fff"; x.fill();
   x.font="700 "+(fs*0.95)+"px system-ui,Arial,sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.lineWidth=4; x.strokeStyle="rgba(255,255,255,.95)"; x.strokeText("F"+(i+1),c.x,c.y-r-fs*0.7); x.fillStyle="#5b2d86"; x.fillText("F"+(i+1),c.x,c.y-r-fs*0.7);
@@ -1699,7 +1700,8 @@ function fvSyncDown(manual){
 }
 
 /* ---------- DXF-Export (AutoCAD R12, Millimeter, Y nach oben) ---------- */
-function fvDxfText(t){return String(t||"").replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue").replace(/Ä/g,"Ae").replace(/Ö/g,"Oe").replace(/Ü/g,"Ue").replace(/ß/g,"ss").replace(/[^\x20-\x7e]/g,"?")}
+/* Umlaute bleiben: CAD-Programme (AutoCAD, BricsCAD, DWG TrueView, LibreCAD) zeigen \U+00E4 als „ä“ an */
+function fvDxfText(t){return String(t||"").replace(/[\r\n\t]+/g," ").replace(/[^\x20-\x7e]/g,function(c){ var h=c.charCodeAt(0).toString(16).toUpperCase(); while(h.length<4) h="0"+h; return "\\U+"+h })}
 function fvDxf(){
   var f=fv.f,E=[],L={WAND:7,RAUMLINIE:8,TUER:3,FENSTER:5,OBJEKT:2,MOEBEL:30,SYMBOL:1,LEITUNG:6,TEXT:7,MASS:8,FORM:6},used={};
   function n(v){return (Math.round(v*100)/100).toString()}

@@ -258,7 +258,7 @@ $("cfgSave").addEventListener("click",function(){
   var u=$("cfgNewUrl").value.trim(); if(u&&!urlAllowed(u)){ showResult("bad","Die Adresse zum Anlegen von Projekten ist nicht erlaubt."); store.del("bf_nurl"); return }
   if(u) store.set("bf_nurl",u); else store.del("bf_nurl");
 });
-function ovNameOk(n){return n&&n.length<=80&&!/[\\\/:*?"<>|#%~&{}]/.test(n)&&!/^[.\s]|[.\s]$/.test(n)}
+function ovNameOk(n){return n&&n.length<=50&&!/[\\\/:*?"<>|#%~&{}]/.test(n)&&!/^[.\s]|[.\s]$/.test(n)}
 function ovNewBox(){
   var on=!!ovNewUrl()&&!$("projNewBox").hidden; $("projNewTeams").hidden=!on;
   if(on&&!$("pnFolders").value) $("pnFolders").value=($("pnStd").value==="leer"?OV_FOLDERS.filter(function(x){return /^(04|99)/.test(x)}):OV_FOLDERS).join("\n");
@@ -267,7 +267,7 @@ $("projNew").addEventListener("click",function(){ $("pnFolders").value=""; ovNew
 $("pnStd").addEventListener("change",function(){ $("pnFolders").value=""; ovNewBox() });
 $("pnGo").addEventListener("click",function(){
   var name=(pendingNew||$("projSearch").value).trim(), cfg=getCfg(), url=ovNewUrl();
-  if(!ovNameOk(name)){ $("pnTMsg").textContent="Der Name enthält unerlaubte Zeichen (\\ / : * ? \" < > | # % ~ & { }) oder beginnt/endet mit Punkt oder Leerzeichen."; return }
+  if(!ovNameOk(name)){ $("pnTMsg").textContent="Der Name enthält unerlaubte Zeichen (\\ / : * ? \" < > | # % ~ & { }) oder beginnt/endet mit Punkt oder Leerzeichen, oder ist länger als 50 Zeichen (Grenze von Teams)."; return }
   if(!cfg||!url){ $("pnTMsg").textContent="Adresse oder Schlüssel fehlen in den Optionen."; return }
   var folders=$("pnFolders").value.split(/\n/).map(function(s){return s.trim()}).filter(Boolean).slice(0,60);
   var body={key:cfg.key,action:"createProject",name:name,project:name,standard:$("pnStd").value,folders:folders,fotoOrte:DEFAULT_LOCS,outlook:$("pnOutlook").checked?OV_OUTLOOK:[]};

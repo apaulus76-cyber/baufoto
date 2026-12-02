@@ -110,6 +110,16 @@ function syNotesSync(pr){
   var _rn=removeNote; removeNote=function(id){ var pr=S.project; if(pr){ var t=syNoteTomb(); t[pr+"|"+id]=Date.now(); store.set("bf_sydel",t) } return _rn(id) };
 })();
 
+/* ---------- Anhänge sofort sichern (neu oder geändert), damit alle Geräte sie bekommen ---------- */
+function syAttachUp(pr){
+  if(typeof shUpAtt!=="function"||typeof shAttKeys!=="function") return Promise.resolve();
+  if(sy.upWait&&Date.now()<sy.upWait) return Promise.resolve();
+  return shAttKeys(pr).then(function(recs){
+    var up=(store.get("bf_shup",{})[pr])||{};
+    if(!recs.some(function(r){return up[r.id]!==r.time})) return;
+    return shUpAtt(pr,true).then(function(r){ sy.upWait=0; if(r&&r.done) toast(r.done+" Anhang/Anhänge für alle Geräte gesichert.") },function(){ sy.upWait=Date.now()+120000 });   /* Fehler: 2 Minuten Pause */
+  }).catch(function(){});
+}
 /* ---------- Anhänge automatisch holen ---------- */
 function syAttach(pr){
   if(typeof shDownAtt!=="function") return Promise.resolve();
@@ -248,7 +258,7 @@ function sySync(force){
   var dirty=false; try{ dirty=S.notes.some(function(n){return n.project===pr&&!n.deleted&&n.pages&&n.pages.length&&syNoteHash(n)!==n.syH})||Object.keys(syNoteTomb()).some(function(k){return k.indexOf(pr+"|")===0&&!(sy.tombDone||{})[k]}) }catch(e){}
   if(!force&&Date.now()-sy.last<(dirty?4000:60000)) return;
   sy.busy=true; sy.last=Date.now();
-  syNotesSync(pr).catch(function(){}).then(function(){ return syAttach(pr) }).catch(function(){}).then(function(){ return syClean(pr) }).catch(function(){}).then(function(){ sy.busy=false });
+  syNotesSync(pr).catch(function(){}).then(function(){ return syAttachUp(pr) }).catch(function(){}).then(function(){ return syAttach(pr) }).catch(function(){}).then(function(){ return syClean(pr) }).catch(function(){}).then(function(){ sy.busy=false });
 }
 setInterval(function(){ if(document.visibilityState!=="hidden") sySync(false) },15000);
 window.addEventListener("online",function(){ setTimeout(function(){ sySync(true) },2000) });

@@ -8,7 +8,7 @@ function cat(parts){
   var o=new Uint8Array(n),off=0;for(i=0;i<parts.length;i++){o.set(parts[i],off);off+=parts[i].length}return o;
 }
 function pdfText(s){
-  s=String(s).replace(/[„“”]/g,'"').replace(/[‚‘’]/g,"'").replace(/[–—]/g,"-").replace(/Σ/g,"Summe").replace(/…/g,"...").replace(/[\u0080-\u009f]/g,"?");
+  s=String(s).replace(/[„“”]/g,'"').replace(/[‚‘’]/g,"'").replace(/[–—]/g,"-").replace(/Σ/g,"Summe").replace(/…/g,"...").replace(/[\u0080-\u009f]/g,"?").replace(/€/g,"\x80");   /* € steht in WinAnsi auf 0x80 */
   var o="";for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);o+=c>255?"?":s.charAt(i)}
   return o.replace(/\\/g,"\\\\").replace(/\(/g,"\\(").replace(/\)/g,"\\)");
 }

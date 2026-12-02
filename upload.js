@@ -51,6 +51,7 @@ function sendRaw(cfg,payload,ms){
   var body={key:cfg.key,project:payload.project,location:payload.location,filename:payload.filename,data:payload.data};
   if(payload.area) body.area=payload.area;
   if(payload.create) body.create=true;
+  if(payload.ordner) body.ordner=payload.ordner;   /* Kanalordner 01–10 (nur Dokumente), der Flow prüft die Namen genau */
   return fetch(cfg.url,{
     method:"POST", headers:{"Content-Type":"text/plain;charset=UTF-8"},   // einfache Anfrage: kein CORS-Vorabaufruf nötig
     body:JSON.stringify(body),

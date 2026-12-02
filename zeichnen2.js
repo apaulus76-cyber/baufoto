@@ -209,7 +209,7 @@
     return null;
   }
   function paintRefs(x,P,s,o){
-    var fs=o.fs||13;
+    var fs=fvSymPx(s,o)/0.9;   /* wächst mit dem Grundriss wie die Symbole */
     (F().objs||[]).forEach(function(ob){
       if(!isFree(ob)||!ob.refs||ob.hd||!fvObjShown(ob,F())) return;
       ob.refs.forEach(function(r){
