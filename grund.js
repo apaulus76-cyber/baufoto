@@ -568,8 +568,10 @@ function fvObjLabel(o){
   if(!t.wall) tx+=" · H "+fvFmt(o.h);
   return tx;
 }
+var FV_SYM_MM=110;   /* Symbolgröße im Plan in mm: wächst und schrumpft mit dem Grundriss */
 function fvPaintSym(x,o,P,s,op){
-  var t=fvT(o.type),fs=op.fs||13,u=fs*0.9,sel=op.selO===o.id,C=P({x:o.x,y:o.y}),col=FV_CATC[t.cat]||"#444",norm=op.symStyle!=="simple";   /* DIN-nahe Darstellung ist Standard */
+  var u=Math.max(2,(op.symMm||(fv.f&&fv.f.symMm)||FV_SYM_MM)*s), fs=u/0.9;
+  var t=fvT(o.type),sel=op.selO===o.id,C=P({x:o.x,y:o.y}),col=FV_CATC[t.cat]||"#444",norm=op.symStyle!=="simple";   /* DIN-nahe Darstellung ist Standard */
   x.save(); x.translate(C.x,C.y); x.rotate((o.rot||0)*Math.PI/180); x.lineCap="round"; x.lineJoin="round";
   if(t.w){
     var wp=(o.w||t.w)*s,dp=(o.d||t.d)*s,y0=t.mount==="wall"?0:-dp/2;

@@ -5,7 +5,24 @@ var rem={files:[],cache:{},stop:false,loading:false,viewUrl:null};
 function remLoc(){return $("remLoc").value}
 function remKey(n,loc){return S.project+"|"+(loc||remLoc())+"|"+n}
 function remListKey(){return "bf_rl|"+S.project+"|"+remLoc()}
+/* Schutz für den Abfrage-Flow: gleiche Abfragen werden zusammengelegt, höchstens 4 gleichzeitig, höchstens 90 pro Minute (Notbremse) */
+var remQ={fly:{},run:0,wait:[],t:[]};
 function remCall(body){
+  var k=JSON.stringify(body||{}), rd=body&&(body.action==="files"||body.action==="file"||body.action==="list");
+  if(rd&&remQ.fly[k]) return remQ.fly[k];
+  var p=new Promise(function(ok,no){ remQ.wait.push({body:body,ok:ok,no:no}); remPump() });
+  if(rd){ remQ.fly[k]=p; var clr=function(){ delete remQ.fly[k] }; p.then(clr,clr) }
+  return p;
+}
+function remPump(){
+  var now=Date.now(); remQ.t=remQ.t.filter(function(x){return now-x<60000});
+  while(remQ.wait.length&&remQ.run<4&&remQ.t.length<90){
+    var j=remQ.wait.shift(); remQ.run++; remQ.t.push(now);
+    remCall0(j.body).then(j.ok,j.no).then(function(){ remQ.run--; remPump() });
+  }
+  if(remQ.wait.length&&!remQ.tm) remQ.tm=setTimeout(function(){ remQ.tm=0; remPump() },2000);
+}
+function remCall0(body){
   var c=getCfg();
   if(!c||!c.listUrl) return Promise.reject(new Error("Die Adresse der Projektliste (Abfrage-Flow) ist nicht eingerichtet."));
   if(!online()) return Promise.reject(new Error("Offline."));

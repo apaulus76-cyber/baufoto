@@ -118,16 +118,20 @@ function pjChat(){
 /* ---------- Dialog ---------- */
 function pjOpen(tab){
   if(!S.project){toast("Bitte zuerst ein Projekt wählen.");return}
-  pj.tab=tab||pj.tab||"chat"; $("projSet").hidden=false; pjRender();
+  pj.itMode=tab==="it";
+  if(pj.itMode) pj.tab="it";
+  else { tab=tab||pj.ptab||"chat"; if(tab==="it") tab="chat"; pj.tab=pj.ptab=tab }
+  $("projSet").hidden=false; pjRender();
 }
 function pjClose(){$("projSet").hidden=true; pjWhoRefresh()}
 function pjTabs(){
-  var T=[["chat","Chat"],["ppl","Beteiligte"],["st","Status"],["tpl","Vorlagen"]].concat(Object.keys(RM_TABS).map(function(k){return [k,RM_TABS[k]]}));
+  if(pj.itMode) return "";   /* IT und Technik: eigene Ansicht ohne Projekt-Reiter */
+  var T=[["chat","Chat"],["ppl","Beteiligte"],["st","Status"],["tpl","Vorlagen"]].concat(Object.keys(RM_TABS).filter(function(k){return k!=="it"}).map(function(k){return [k,RM_TABS[k]]}));
   return '<div class="pjtabs" role="tablist">'+T.map(function(t){return '<button type="button" role="tab" data-tab="'+t[0]+'" aria-selected="'+(pj.tab===t[0])+'">'+t[1]+'</button>'}).join("")+'</div>';
 }
 function pjRender(){
   var pr=S.project; if(!pr) return;
-  $("pjTitle").textContent="Projekt · "+pr;
+  $("pjTitle").textContent=(pj.itMode?"IT und Technik · ":"Projekt · ")+pr;
   var p=pjGet(pr), h=pjTabs();
   if(pj.tab==="chat"){
     h+='<div class="help" style="margin:0 0 10px">Der Chat läuft in Microsoft Teams. Hier hinterlegst du den Link zum Kanal oder Chat dieses Projekts. Der Knopf „Chat“ in der Seitenleiste öffnet ihn.</div>'+
@@ -242,7 +246,7 @@ $("projSetBtn").addEventListener("click",function(){pjOpen()});
 $("pjClose").addEventListener("click",pjClose);
 $("pjBody").addEventListener("click",function(e){
   var t=e.target.closest("button"); if(!t) return; var pr=S.project; if(!pr) return;
-  if(t.getAttribute("data-tab")){ pj.tab=t.getAttribute("data-tab"); pjRender(); return }
+  if(t.getAttribute("data-tab")){ pj.tab=t.getAttribute("data-tab"); if(pj.tab!=="it") pj.ptab=pj.tab; pjRender(); return }
   var a=t.getAttribute("data-act"); if(!a) return;
   var p=pjGet(pr), now=Date.now(), row=t.closest(".pjp,.pjs"), id=row?row.getAttribute("data-id"):"";
   if(a==="chatOpen"){ pjChat(); return }
