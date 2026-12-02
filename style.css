@@ -539,3 +539,67 @@ label.sub{font-size:13px;color:var(--muted);font-weight:600}
   #mzModal>.sheet>div:nth-child(3)>.help{display:none}
   #mzModal>.sheet>#mzHelp{max-height:22vh;overflow:auto}
 }
+
+/* Pin-Kategorien und Verknüpfungen */
+.pin.cm{background:#d9480f}.pin.ch{background:#1f6fd1}.pin.ca{background:#6b4fd1}.pin.cf{background:#0f8a6a}
+.pin.pR{background:#b3261e}.pin.pY{background:#e0a100;color:#111}.pin.pG{background:#2e7d32}
+.lkseg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex-wrap:wrap}
+.lkseg button{border:0;border-right:1px solid var(--line);border-radius:0;min-height:40px;padding:0 12px;background:transparent;font-weight:600;box-shadow:none}
+.lkseg button:last-child{border-right:0}
+.lkseg button[aria-pressed=true]{background:var(--ink,#14202b);color:var(--bg,#fff)}
+.pcat button:before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
+.pcat .pcm:before{background:#d9480f}.pcat .pch:before{background:#1f6fd1}.pcat .pca:before{background:#6b4fd1}.pcat .pcf:before{background:#0f8a6a}
+.lkbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:8px 0 12px;background:var(--surface,#fff)}
+.lkbar .lkl{font-size:13px;color:var(--muted);margin-right:2px}
+.lkc{display:inline-flex;align-items:stretch;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.lkc button{border:0;border-radius:0;min-height:34px;padding:0 9px;font-size:13px;background:transparent;box-shadow:none;font-weight:500}
+.lkc .lkx{border-left:1px solid var(--line);padding:0 8px;color:var(--muted)}
+.lkbar em,.lkrow em{font-style:normal;color:var(--muted);font-weight:600}
+.lkbar .lkadd{min-height:34px;font-size:13px;padding:0 10px;border:1px dashed var(--line);border-radius:6px;background:transparent;box-shadow:none}
+.lklist{max-height:55vh;overflow:auto;display:flex;flex-direction:column;gap:4px}
+.lkrow{display:flex;align-items:center;gap:10px;text-align:left;min-height:46px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:transparent;box-shadow:none;font-weight:500}
+.lkrow img{width:44px;height:34px;object-fit:cover;border-radius:4px;flex:none}
+.lkic{width:44px;height:34px;flex:none;border-radius:4px;background:var(--line);display:flex;align-items:center;justify-content:center;font-weight:700}
+.edtools .pcat{flex:none}
+.edtools .pcat button{min-height:40px;font-size:14px}
+@media (min-width:700px){
+  .editor:has(.pvstage)>.edtools .pcat{flex:1 1 100%;display:flex;flex-direction:column;border-radius:8px}
+  .editor:has(.pvstage)>.edtools .pcat button{border-right:0;border-bottom:1px solid var(--line);min-height:34px;font-size:12.5px;padding:0 6px;justify-content:flex-start;text-align:left;width:100%;border-radius:0;display:flex;align-items:center}
+  .editor:has(.pvstage)>.edtools .pcat button:last-child{border-bottom:0}
+}
+
+/* Planfassungen und Planliste */
+.pvgrp{font-weight:700;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:14px 2px 6px}
+.pvmeta{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.pvmeta span{font-size:12px;border:1px solid var(--line);border-radius:4px;padding:1px 6px;color:var(--muted)}
+.pvmeta .fr.ok{border-color:#1E7A3C;color:#1E7A3C}.pvmeta .fr.bad{border-color:var(--bad);color:var(--bad)}
+.pvlay{border:1px solid var(--line);border-radius:8px}
+.pvlr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border-bottom:1px solid var(--line)}
+.pvlr:last-child{border-bottom:0}
+.pvlr.cur{background:var(--accent-soft,#eef1f4)}
+.pvpass{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pvpass canvas{border:1px solid var(--line);border-radius:6px;touch-action:none;cursor:crosshair;display:block}
+@media (max-width:700px){.pvpass{grid-template-columns:1fr}}
+.pin.chk{outline:3px dashed #e0a100;outline-offset:3px}
+
+/* Sammelmappe */
+.mplist{border:1px solid var(--line);border-radius:8px}
+.mprow{display:flex;align-items:center;gap:8px;padding:6px 8px;border-bottom:1px solid var(--line)}
+.mprow:last-child{border-bottom:0}
+.mprow .mpk{font-size:12px;color:var(--muted);width:150px;flex:none}
+.mprow .mpt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mprow button{min-height:34px;padding:0 10px}
+.mppick{max-height:34vh;overflow:auto;display:flex;flex-direction:column;gap:4px}
+.mptos{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+.mpto{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:8px;padding:8px}
+.mpkol{border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:8px}
+@media (max-width:700px){.mptos{grid-template-columns:1fr}.mprow .mpk{width:90px}}
+
+/* Termine: Aufgabenzähler, Ziehen in der Liste */
+.gb .gbk{position:absolute;right:4px;top:3px;font-size:10px;font-weight:700;background:rgba(255,255,255,.9);color:#1B232C;border-radius:3px;padding:0 4px;line-height:16px;pointer-events:none}
+.gb .gbk.ok{background:#1E7A3C;color:#fff}
+#schL .sc-r.t2drag{opacity:.55;outline:2px dashed var(--accent);outline-offset:-2px}
+#schL .sc-r.t2over{box-shadow:inset 0 3px 0 var(--accent)}
+#schL .sc-r .sc-n{touch-action:pan-y}
+#schL .sc-r .t2h{flex:none;width:22px;text-align:center;color:var(--muted);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;font-size:14px}
+#schL .sc-lh::before{content:"";width:22px;flex:none}

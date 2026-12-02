@@ -18,7 +18,7 @@ function lbEntries(pr){
     pjLive(p,"rl").forEach(function(r){ out.push({t:r.m||0,k:"plan",x:"Planfreigabe: "+(r.n||"Plan")+" · "+(r.st||"zur Freigabe")}) });
     pjLive(p,"bg").forEach(function(g){ var a=pjLive(p,"ax").filter(function(x){return x.id===g.ax})[0]; var t=g.d?new Date(g.d+"T10:00").getTime():g.m; out.push({t:t,k:"beg",x:"Begehung: "+(a?a.n:"Ausschnitt")+(g.nt?" · "+g.nt:"")}) });
   }catch(e){}
-  try{ plansOf().filter(function(pl){return pl.project===pr}).forEach(function(pl){ pinsOf(pl).forEach(function(pin){ if(pin.kom) out.push({t:pin.t||pin.m||pl.time||0,k:"mang",x:"Mangel: "+(pin.label||"Pin")+" – "+pin.kom+" ("+pl.name+")"}) }) }) }catch(e){}
+  try{ plansOf().filter(function(pl){return pl.project===pr}).forEach(function(pl){ pinsOf(pl).forEach(function(pin){ if(pin.kom&&(typeof pinIsMangel!=='function'||pinIsMangel(pin))) out.push({t:pin.t||pin.m||pl.time||0,k:"mang",x:"Mangel: "+(pin.label||"Pin")+" – "+pin.kom+" ("+pl.name+")"}) }) }) }catch(e){}
   return out.filter(function(x){return x.t>0}).sort(function(a,b){return b.t-a.t});
 }
 function lbWx(pr,day){ return store.get("bf_wx|"+pr+"|"+day,"") }

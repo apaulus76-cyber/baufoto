@@ -122,8 +122,9 @@ function tpSync(force){
   }).then(function(){
     if(S.project!==proj) return;
     tpPrune(proj,have);
-    var todo=[];
+    var todo=[], tomb=store.get("bf_tpdel",{});
     found.forEach(function(it){
+      if(tomb[proj+"|"+it.loc+"|"+it.base]) return;   /* auf diesem Gerät bewusst gelöscht */
       var p=tpLocal(proj,it.loc,it.base);
       if(!p) todo.push({it:it,p:null});
       else if(tpNewer(p,it.e)) todo.push({it:it,p:p});

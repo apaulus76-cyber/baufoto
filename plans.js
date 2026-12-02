@@ -171,8 +171,8 @@ function plRenderPins(){
   var p=pv.plan; if(!p) return;
   $("pvPins").innerHTML=pinsOf(p).map(function(x){
     var n=plCountPhotos(p,x);
-    var am=plPinAmp(x), dg=plDirDeg(x.dir);
-    return '<button type="button" class="pin'+(am?" p"+am:"")+(pv.moving&&pv.moving.id===x.id?" mv":"")+'" data-id="'+x.id+'" style="left:'+(x.x*p.w)+'px;top:'+(x.y*p.h)+'px" aria-label="Pin '+esc(x.label)+', '+n+' Fotos'+(am?", "+PL_AMPT[am]:"")+'">'+(dg==null?'':'<i class="pdir" style="transform:rotate('+dg+'deg)"></i>')+'<b>'+n+'</b><span>'+esc(x.label)+(x.due&&x.st!=="erledigt"?' · '+esc(plDueDe(x.due)):'')+'</span></button>';
+    var ct=typeof pinCat==="function"?pinCat(x):"m", am=(ct==="m"||ct==="a")?plPinAmp(x):"", dg=plDirDeg(x.dir);
+    return '<button type="button" class="pin c'+ct+(am?" p"+am:"")+(x.chk?" chk":"")+(pv.moving&&pv.moving.id===x.id?" mv":"")+'" data-id="'+x.id+'" style="left:'+(x.x*p.w)+'px;top:'+(x.y*p.h)+'px" aria-label="Pin '+esc(x.label)+', '+n+' Fotos'+(am?", "+PL_AMPT[am]:"")+'">'+(dg==null?'':'<i class="pdir" style="transform:rotate('+dg+'deg)"></i>')+'<b>'+n+'</b><span>'+esc(x.label)+(x.due&&x.st!=="erledigt"?' · '+esc(plDueDe(x.due)):'')+'</span></button>';
   }).join("");
 }
 function plToPlan(cx,cy){
@@ -188,7 +188,7 @@ function plPlaceAt(cx,cy){
     var m=pv.moving; m.x=q.x; m.y=q.y; m.m=Date.now(); pv.mode=""; pv.moving=null; plModeUi(); plRenderPins(); plTouch(p).then(function(){plPinOpen(m.id)});
     return;
   }
-  var pin={id:plNewId(),label:"Pin "+(pinsOf(p).length+1),x:q.x,y:q.y,loc:S.loc,m:Date.now(),photos:[]};
+  var pin={id:plNewId(),label:"Pin "+(pinsOf(p).length+1),x:q.x,y:q.y,loc:S.loc,m:Date.now(),photos:[],cat:(typeof pinCatCur==="function"?pinCatCur():"m")};
   p.pins.push(pin); pv.mode=""; plModeUi(); plRenderPins();
   plTouch(p).then(function(){plPinOpen(pin.id,true)});
 }
@@ -419,9 +419,11 @@ function plSync(manual){
             var mineChanged=plSig(merged)!==plSig(local.pins);
             local.pins=merged; local.pinsRev=pr.rev;
             if(doc.plan&&doc.plan.name&&(local.ver||0)<=(local.upVer||0)) local.name=doc.plan.name;
-            if(changed){ local.ver=(local.ver||0)+1 } else { local.upVer=local.ver||0 }
-            if(mineChanged||changed) nUpd++;
-            return savePlan(local);
+            return (typeof pvFromDoc==="function"?pvFromDoc(local,doc):Promise.resolve(false)).catch(function(){ return false }).then(function(vch){
+              if(changed){ local.ver=(local.ver||0)+1 } else { local.upVer=local.ver||0 }
+              if(mineChanged||changed||vch) nUpd++;
+              return savePlan(local);
+            });
           });
         }
         var nm=imgs[id].fb.replace(/^Plan_/,"").replace(/_[a-z0-9]{6}$/,"");
@@ -434,7 +436,8 @@ function plSync(manual){
           return blobToImage(blob).then(function(img){
             var p={id:id,project:proj,name:(doc&&doc.plan&&doc.plan.name)||nm,fb:imgs[id].fb,blob:blob,w:img.naturalWidth||img.width,h:img.naturalHeight||img.height,
               thumb:scaledCanvas(img,360).toDataURL("image/jpeg",0.7),time:Date.now(),pins:(doc&&doc.pins)||[],ver:1,upVer:1,pinsRev:pr?pr.rev:0,up:{img:true},fail:null};
-            S.plans.push(p); nNew++; return savePlan(p);
+            S.plans.push(p); nNew++;
+            return (typeof pvFromDoc==="function"&&doc?pvFromDoc(p,doc):Promise.resolve()).catch(function(){}).then(function(){ return savePlan(p) });
           });
         });
       });
@@ -448,7 +451,7 @@ function plSync(manual){
 }
 
 /* ---------- Upload (aus der gemeinsamen Warteschlange) ---------- */
-function plPending(){return S.plans.filter(function(p){return !p.deleted&&!p.fail&&(!p.up.img||(p.ver||0)>(p.upVer||0))})}
+function plPending(){return S.plans.filter(function(p){return !p.deleted&&!p.fail&&(!p.up.img||(p.cfile&&!p.cup)||(p.ver||0)>(p.upVer||0))})}
 // Änderungen an Pins werden gesammelt und erst nach einer Ruhepause gesendet (sonst entsteht pro Foto eine neue Pins-Datei)
 function plDelay(){var d=store.get("bf_pindelay",15000); return typeof d==="number"?d:15000}
 function plNextJob(){
@@ -456,6 +459,7 @@ function plNextJob(){
   for(var i=0;i<l.length;i++){
     var p=l[i]; if(p.deleted||p.fail) continue;
     if(!p.up.img) return {pl:p,part:"img"};
+    if(p.cfile&&!p.cup) return {pl:p,part:"cur"};   /* neue Planfassung */
     if((p.ver||0)>(p.upVer||0)){
       var rest=plDelay()-(Date.now()-(p.touchT||0));
       if(rest>0&&!document.hidden){ wait=Math.max(wait,rest); continue }
@@ -466,19 +470,21 @@ function plNextJob(){
   return null;
 }
 function plPinsDoc(p,rev){
-  return {app:"BauLog "+VERSION,kind:"plan-pins",project:p.project,plan:{id:p.id,name:p.name,file:p.fb+".jpg",w:p.w,h:p.h},rev:rev,saved:new Date().toISOString(),pins:p.pins};
+  var d={app:"BauLog "+VERSION,kind:"plan-pins",project:p.project,plan:{id:p.id,name:p.name,file:p.fb+".jpg",w:p.w,h:p.h},rev:rev,saved:new Date().toISOString(),pins:p.pins};
+  if(typeof pvDocMeta==="function"){ var m=pvDocMeta(p); Object.keys(m).forEach(function(k){ d[k]=m[k] }) }
+  return d;
 }
 function plStep(job,cfg,next){
   var p=job.pl, part=job.part, v=p.ver||0, rev=(p.pinsRev||0)+1;
-  var name=part==="img"?p.fb+".jpg":p.fb+"_pins_r"+rev+".json";
+  var name=part==="img"?p.fb+".jpg":part==="cur"?p.cfile:p.fb+"_pins_r"+rev+".json";
   S.current=p.id; renderStatus();
-  var ph=part==="img"?"":shHash(JSON.stringify(p.pins||[])+"|"+p.name);
-  if(part!=="img"&&p.pinsHash===ph&&(p.pinsRev||0)>0){ p.upVer=v; return savePlan(p).then(function(){ renderStatus(); return next() }) }
-  var blob=part==="img"?p.blob:new Blob([JSON.stringify(plPinsDoc(p,rev))],{type:"application/json"});
+  var ph=part!=="pins"?"":shHash(JSON.stringify(p.pins||[])+"|"+p.name+"|"+(typeof pvDocMeta==="function"?JSON.stringify(pvDocMeta(p)):""));
+  if(part==="pins"&&p.pinsHash===ph&&(p.pinsRev||0)>0){ p.upVer=v; return savePlan(p).then(function(){ renderStatus(); return next() }) }
+  var blob=part!=="pins"?p.blob:new Blob([JSON.stringify(plPinsDoc(p,rev))],{type:"application/json"});
   return toB64(blob).then(function(d){return sendFile(cfg,{project:projForFlow(p.project),location:"",filename:name,data:d,area:PLAN_AREA})}).then(function(r){
     function after(){renderStatus();if(!$("plans").hidden)plRender();return next()}
     if(r==="ok"||r==="dup"){
-      if(part==="img") p.up.img=true; else { p.pinsRev=rev; if(r==="ok"){ p.upVer=v; p.pinsHash=ph } }
+      if(part==="img") p.up.img=true; else if(part==="cur") p.cup=true; else { p.pinsRev=rev; if(r==="ok"){ p.upVer=v; p.pinsHash=ph } }
       S.authFail=false; S.retryMs=15000;
       return savePlan(p).then(after);
     }

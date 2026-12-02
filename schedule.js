@@ -80,7 +80,8 @@ function schMerge(a,b){
   a=a&&Array.isArray(a.items)?a:{items:[],tr:{},trm:0}; b=b&&Array.isArray(b.items)?b:{items:[],tr:{},trm:0};
   var useB=(b.trm||0)>(a.trm||0);
   var bl=(b.bl&&b.bl.m||0)>(a.bl&&a.bl.m||0)?b.bl:(a.bl||null);
-  return {items:tkMerge(a.items,b.items),tr:useB?(b.tr||{}):(a.tr||{}),trm:Math.max(a.trm||0,b.trm||0),bl:bl,tc:useB?(b.tc||{}):(a.tc||{})};
+  var ol={}; [a.ol||{},b.ol||{}].forEach(function(m){ Object.keys(m).forEach(function(k){ var e=m[k]; if(e&&(!ol[k]||(e.t||0)>(ol[k].t||0))) ol[k]=e }) });   /* Outlook-IDs der Termine (Kalender „BauLog“) */
+  return {items:tkMerge(a.items,b.items),tr:useB?(b.tr||{}):(a.tr||{}),trm:Math.max(a.trm||0,b.trm||0),bl:bl,tc:useB?(b.tc||{}):(a.tc||{}),ol:ol};
 }
 function schTaskMap(pr){var m={}; tkList(pr).forEach(function(t){m[t.id]=t}); return m}
 function schTaskProg(it,tmap){

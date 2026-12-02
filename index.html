@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="themes.css">
 <link rel="stylesheet" href="v06.css">
+<link rel="stylesheet" href="sachlich.css">
 <script src="theme.js"></script>
 <title>BauLog</title>
 </head>
@@ -248,26 +249,33 @@
     <div class="row" style="margin:8px 0"><button class="small" id="protPrompt" type="button">Copilot-Anweisung kopieren</button><button class="small" id="protPaste" type="button">Aus Zwischenablage einfügen</button></div>
     <details id="pfD" class="pfd" open><summary>Formular: Protokoll direkt ausfüllen</summary>
     <div id="pfBox">
+      <div class="pfreq">Pflichtangaben <span class="pfst" id="pfSt"></span></div>
       <div class="pfgrid">
-        <label>Art<select id="pfArt"><option>Baustellenbesuch</option><option>Meeting</option><option>Abnahme</option></select></label>
-        <label>Datum<input id="pfDatum" inputmode="numeric" placeholder="TT.MM.JJJJ"></label>
+        <label>Art *<select id="pfArt"><option>Baustellenbesuch</option><option>Meeting</option><option>Abnahme</option></select></label>
+        <label>Datum *<input id="pfDatum" inputmode="numeric" placeholder="TT.MM.JJJJ"></label>
+        <label class="wide">Anlass<input id="pfAnlass" placeholder="z. B. Wöchentliche Baubesprechung"></label>
+        <label class="wide">Bautenstand *<textarea id="pfBS" rows="3" placeholder="2 bis 4 Sätze zum Leistungsstand (oder mindestens ein Besprechungspunkt)"></textarea></label>
+      </div>
+      <h3 class="pfh">Besprechungspunkte</h3><div id="pfPunkte"></div><button type="button" class="small" data-add="p">+ Punkt</button>
+      <details class="pfmore" id="pfMoreT"><summary>Teilnehmer <span class="pfn" data-n="pfTeil"></span></summary>
+        <div id="pfTeil"></div><button type="button" class="small" data-add="t">+ Teilnehmer</button></details>
+      <details class="pfmore" id="pfMoreA"><summary>Aufgaben <span class="pfn" data-n="pfAufg"></span></summary>
+        <div id="pfAufg"></div><button type="button" class="small" data-add="a">+ Aufgabe</button></details>
+      <details class="pfmore" id="pfMoreO"><summary>Ort, Uhrzeit, Status, Ansprechpartner</summary>
+      <div class="pfgrid">
         <label>Uhrzeit<input id="pfUhr" placeholder="09:30"></label>
         <label>Status<select id="pfStatus"><option>Entwurf</option><option>Final</option></select></label>
-        <label class="wide">Anlass<input id="pfAnlass" placeholder="z. B. Wöchentliche Baubesprechung"></label>
         <label class="wide">Straße<input id="pfStr"></label>
         <label>PLZ Ort<input id="pfPlz"></label>
         <label>Bauabschnitt<input id="pfBA"></label>
         <label class="wide">Ansprechpartner<input id="pfAP"></label>
-        <label class="wide">Bautenstand<textarea id="pfBS" rows="3" placeholder="2 bis 4 Sätze zum Leistungsstand"></textarea></label>
-      </div>
-      <h3 class="pfh">Teilnehmer</h3><div id="pfTeil"></div><button type="button" class="small" data-add="t">+ Teilnehmer</button>
-      <h3 class="pfh">Besprechungspunkte</h3><div id="pfPunkte"></div><button type="button" class="small" data-add="p">+ Punkt</button>
-      <h3 class="pfh">Aufgaben</h3><div id="pfAufg"></div><button type="button" class="small" data-add="a">+ Aufgabe</button>
-      <div class="pfgrid" style="margin-top:10px">
+      </div></details>
+      <details class="pfmore" id="pfMoreV"><summary>Nächster Termin, Einwandsfrist, Verteiler</summary>
+      <div class="pfgrid">
         <label class="wide">Nächster Termin<input id="pfNT" placeholder="z. B. 05.12.2026, 09:00 Uhr"></label>
         <label class="wide">Einwandsfrist (leer = Datum + 7 Tage)<input id="pfEW" inputmode="numeric" placeholder="TT.MM.JJJJ"></label>
         <label class="wide">Verteiler (E-Mail-Adressen, mit Komma getrennt)<input id="pfVT" inputmode="email" placeholder="a@b.de, c@d.de"></label>
-      </div>
+      </div></details>
       <div class="row" style="margin-top:8px"><button type="button" class="small" id="pfClear">Formular leeren</button></div>
     </div>
     <div class="help">Das Formular wird laufend auf diesem Gerät gespeichert. „Prüfen“ übernimmt es. Straße, Ansprechpartner, Teilnehmer und Verteiler bleiben nach dem Ablegen für das nächste Protokoll stehen.</div>
@@ -769,6 +777,8 @@
 <script src="wandkennung.js"></script>
 <script src="blatt.js"></script>
 <script src="zeichnen2.js"></script>
+<script src="din.js"></script>
+<script src="ki.js"></script>
 <script src="geraete2d.js"></script>
 <script src="kollision.js"></script>
 <script src="strahlen.js"></script>
@@ -809,6 +819,12 @@
 <script src="itvorschlag.js"></script>
 <script src="tagesblick.js"></script>
 <script src="tagesmail.js"></script>
+<script src="links.js"></script>
+<script src="kalender.js"></script>
+<script src="planver.js"></script>
+<script src="mappe.js"></script>
+<script src="termine2.js"></script>
+<script src="ncstart.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

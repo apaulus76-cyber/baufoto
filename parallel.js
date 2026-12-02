@@ -6,13 +6,13 @@
       aber nie, während du gerade in ein Feld tippst. */
 
 /* ---------- Dreiwege-Zusammenführung eines Grundrisses ---------- */
-var PM_COLL=[["nodes","nid"],["walls","wid"],["objs","oid"],["shapes","shid"],["pins","pinid"]];
+var PM_COLL=[["nodes","nid"],["walls","wid"],["objs","oid"],["shapes","shid"],["pins","pinid"],["texts","zid"],["guides","zid"],["mk","zid"]];   /* Textfelder, Hilfslinien und Markierungen teilen sich den Zähler „zid“ */
 function pmJ(x){ return JSON.stringify(x===undefined?null:x) }
 /* Nur die zusammenführbaren Inhalte (ohne Bild, ohne Versions- und Zeitfelder) */
 function pmCore(f){
-  var c={name:f.name||"",dim:f.dim||null,hcat:f.hcat||null,rooms:f.rooms||{},
+  var c={name:f.name||"",dim:f.dim||null,hcat:f.hcat||null,lcat:f.lcat||null,htxt:!!f.htxt,rooms:f.rooms||{},
     bg:f.bg?{ox:f.bg.ox,oy:f.bg.oy,s:f.bg.s,cal:f.bg.cal,lock:f.bg.lock,how:f.bg.how,scaleN:f.bg.scaleN,w:f.bg.w,h:f.bg.h,name:f.bg.name}:null,bgv:f.bgv||1,
-    usym:f.usym||null,symStyle:f.symStyle||null,cad:f.cad===false?false:true};
+    usym:f.usym||null,symStyle:f.symStyle||null,cad:f.cad===false?false:true,sheet:f.sheet||null,guidesOn:f.guidesOn===false?false:true};
   PM_COLL.forEach(function(p){ c[p[0]]=f[p[0]]||[]; c[p[1]]=f[p[1]]||1 });
   return JSON.parse(JSON.stringify(c));
 }
@@ -64,6 +64,7 @@ function pmMerge3(B,L,R){
   before=M.objs.length; M.objs=M.objs.filter(function(o){ return o.wall==null||wallIds[o.wall] }); stat.drop+=before-M.objs.length;
   /* Zähler */
   PM_COLL.forEach(function(p){ M[p[1]]=Math.max(pmMaxId(M[p[0]])+1,L[p[1]]||1,R[p[1]]||1) });
+  M.zid=Math.max(pmMaxId(M.texts)+1,pmMaxId(M.guides)+1,pmMaxId(M.mk)+1,L.zid||1,R.zid||1,B.zid||1);
   /* Räume (Schlüssel = kleinste Punkt-ID des Raums) */
   var rb=B.rooms||{},rl=L.rooms||{},rr=R.rooms||{},rk={},rooms={};
   [rb,rl,rr].forEach(function(o){ Object.keys(o).forEach(function(k){rk[k]=1}) });
@@ -75,7 +76,7 @@ function pmMerge3(B,L,R){
   });
   M.rooms=rooms;
   /* Einzelwerte: eigene Änderung gewinnt, sonst die Änderung der Gegenseite */
-  ["name","dim","hcat","bg","bgv","usym","symStyle","cad"].forEach(function(k){
+  ["name","dim","hcat","lcat","htxt","bg","bgv","usym","symStyle","cad","sheet","guidesOn"].forEach(function(k){
     var lc=pmJ(L[k])!==pmJ(B[k]), rc=pmJ(R[k])!==pmJ(B[k]);
     if(lc||!rc) M[k]=L[k]; else { M[k]=R[k]; stat.fromR++; if(k==="bg"||k==="bgv") stat.bgFromR=true }
   });
@@ -86,9 +87,11 @@ function pmMerge3(B,L,R){
 /* Zusammengeführtes Ergebnis in ein Grundriss-Objekt schreiben (an Ort und Stelle, damit offene Ansicht gültig bleibt) */
 function pmApply(f,core){
   PM_COLL.forEach(function(p){ f[p[0]]=core[p[0]]; f[p[1]]=core[p[1]] });
-  f.rooms=core.rooms; f.name=core.name; f.dim=core.dim; f.hcat=core.hcat; f.usym=core.usym; f.symStyle=core.symStyle||undefined; f.cad=core.cad===false?false:undefined;
+  f.rooms=core.rooms; f.name=core.name; f.dim=core.dim; f.hcat=core.hcat; f.lcat=core.lcat||undefined; f.htxt=core.htxt||undefined; f.usym=core.usym; f.symStyle=core.symStyle||undefined; f.cad=core.cad===false?false:undefined;
   if(core.bg){ f.bg=Object.assign({},f.bg||{},core.bg); } else f.bg=null;
   f.bgv=core.bgv;
+  if(core.sheet) f.sheet=core.sheet; else delete f.sheet;
+  if(core.guidesOn===false) f.guidesOn=false; else delete f.guidesOn;
 }
 
 /* ---------- Hintergrund-Abgleich ---------- */
@@ -119,5 +122,10 @@ function pmPoll(){
   });
   p.then(function(){ pm.busy=false },function(){ pm.busy=false });
 }
-setInterval(pmPoll,60000);
+/* Grundriss offen: im Takt des Live-Abgleichs (WLAN 5 s, Mobilfunk 15 s), sonst jede Minute */
+var pmLast=0;
+setInterval(function(){
+  var open=pmVisible("floors")||pmVisible("floorView"), gap=open&&typeof syTakt==="function"?syTakt():60000;
+  if(Date.now()-pmLast>=gap-500){ pmLast=Date.now(); pmPoll() }
+},4000);
 document.addEventListener("visibilitychange",function(){ if(!document.hidden) setTimeout(pmPoll,800) });

@@ -116,6 +116,7 @@ function v6Start(){
    +'<button type="button" class="primary v6-big" data-v6a="cam" style="--ic:var(--v6-cam)">Foto aufnehmen</button>'
    +'<button type="button" class="v6-big" data-v6a="note" style="--ic:var(--v6-note)">Notiz erstellen</button>'
    +'<button type="button" class="v6-big" data-v6a="task" style="--ic:var(--v6-task)">Aufgabe anlegen</button></div>'
+   +v6ZtTile(pr)
    +'<div class="v6-g3">'+card("Offene Aufgaben",open.length,dated?dated+" mit Termin":"ohne Termin")+card("Hochgeladene Fotos",up,up===ph.length?"alle synchron":(ph.length-up)+" noch nicht im Team")+'<button type="button" class="v6-card" data-v6a="upl" style="text-align:left;font:inherit;cursor:pointer;width:100%"><div class="v6-lbl">Uploads ausstehend</div><div class="v6-num">'+un+'</div><div class="v6-sub">'+(un?"Antippen: Liste anzeigen":"nichts wartet")+'</div></button>'+'</div>'
    +'<div class="v6-g3">'
    +'<section class="v6-card"><h2>Letzte Fotos</h2>'+(ph.length?'<div class="v6-thumbs">'+ph.slice(0,4).map(function(p){ return '<button type="button" class="v6-th" data-v6a="photo" data-id="'+p.id+'"><div class="im" style="background-image:url('+(p.thumbAnn||p.thumb)+')"></div><b>'+esc(p.note||p.loc)+'</b></button>' }).join("")+'</div>':'<div class="v6-empty">Noch keine Fotos in diesem Projekt.</div>')+'</section>'
@@ -125,6 +126,35 @@ function v6Start(){
    +'<button type="button" class="primary" data-v6a="meeting">Besprechung starten</button><button type="button" data-v6a="termin">'+(nx?"Termin ändern":"Termin anlegen")+'</button></section>';
   if(el._s!==h){ el._s=h; el.innerHTML=h }
 }
+/* ---------- Kachel Arbeitszeit (nur für dich sichtbar, nie in Berichten) ---------- */
+function v6ZtToday(pr){ var d=shDay(Date.now()), t=0; try{ ztLive(pr).forEach(function(x){ if(ztDay(x.s)===d) t+=ztDur(x) }) }catch(e){} var r=ztRun(); if(r&&r.pr===pr) t+=Date.now()-r.s; return t }
+function v6ZtClock(ms){ var s=Math.floor(ms/1000); return Math.floor(s/3600)+":"+pad(Math.floor(s/60)%60)+":"+pad(s%60) }
+function v6ZtTile(pr){
+  if(typeof ztRun!=="function") return "";
+  var r=ztRun(), pz=store.get("bf_ztpause",null), run=r&&r.pr===pr, other=r&&r.pr!==pr, paused=!r&&pz&&pz.pr===pr;
+  var h='<section class="v6-card v6-zt'+(run?' on':'')+'"><div class="grow"><div class="v6-lbl">Arbeitszeit'+(run?' · läuft':paused?' · Pause':'')+'</div>'
+    +'<div class="t"><span id="v6ZtT">'+(run?v6ZtClock(Date.now()-r.s):'heute '+ztHm(v6ZtToday(pr)))+'</span>'+(run?' <span class="v6-sub">heute <span id="v6ZtD">'+ztHm(v6ZtToday(pr))+'</span> h</span>':'')+'</div>'
+    +(other?'<div class="v6-sub">Läuft gerade bei „'+esc(r.pr)+'“</div>':'')+'</div>';
+  if(run) h+='<button type="button" data-v6a="ztpause">Pause</button><button type="button" class="primary" data-v6a="ztstop">Stopp</button>';
+  else if(paused) h+='<button type="button" class="primary" data-v6a="ztgo">Fortsetzen</button><button type="button" data-v6a="ztend">Beenden</button>';
+  else if(!other) h+='<button type="button" class="primary" data-v6a="ztgo">Zeit starten</button>';
+  else h+='<button type="button" data-v6a="ztstop">Dort stoppen</button>';
+  return h+'</section>';
+}
+setInterval(function(){ var el=$("v6ZtT"), r=typeof ztRun==="function"?ztRun():null; if(el&&r&&r.pr===S.project){ el.textContent=v6ZtClock(Date.now()-r.s); var d=$("v6ZtD"); if(d) d.textContent=ztHm(v6ZtToday(r.pr)) } },1000);
+document.addEventListener("click",function(e){
+  var b=e.target.closest("[data-v6a]"); if(!b) return;
+  var za=b.getAttribute("data-v6a");
+  if(za==="ztgo"||za==="ztpause"||za==="ztstop"||za==="ztend"){
+    var pr=S.project, r=ztRun(), pz=store.get("bf_ztpause",null);
+    if(za==="ztgo"){ if(!pr){ toast("Bitte zuerst ein Projekt wählen."); return } var act=(pz&&pz.pr===pr&&pz.act)||store.get("bf_ztlastact","")||"Montage"; if(ztStart(pr,act,(pz&&pz.pr===pr&&pz.nt)||"")){ store.set("bf_ztlastact",act); store.del("bf_ztpause") } }
+    else if(za==="ztpause"){ if(r){ store.set("bf_ztpause",{pr:r.pr,act:r.act,nt:r.nt||""}); ztStop(true) } }
+    else if(za==="ztstop"){ ztStop(true); store.del("bf_ztpause") }
+    else if(za==="ztend"){ store.del("bf_ztpause"); toast("Zeit beendet.") }
+    try{ v6Start() }catch(x){} try{ renderAll() }catch(x){}
+    return;
+  }
+});
 document.addEventListener("click",function(e){
   var b=e.target.closest("[data-v6a]"); if(!b) return;
   var a=b.getAttribute("data-v6a"), id=b.getAttribute("data-id");

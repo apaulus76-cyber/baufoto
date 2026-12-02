@@ -569,7 +569,7 @@ function fvObjLabel(o){
   return tx;
 }
 function fvPaintSym(x,o,P,s,op){
-  var t=fvT(o.type),fs=op.fs||13,u=fs*0.9,sel=op.selO===o.id,C=P({x:o.x,y:o.y}),col=FV_CATC[t.cat]||"#444",norm=op.symStyle==="norm";
+  var t=fvT(o.type),fs=op.fs||13,u=fs*0.9,sel=op.selO===o.id,C=P({x:o.x,y:o.y}),col=FV_CATC[t.cat]||"#444",norm=op.symStyle!=="simple";   /* DIN-nahe Darstellung ist Standard */
   x.save(); x.translate(C.x,C.y); x.rotate((o.rot||0)*Math.PI/180); x.lineCap="round"; x.lineJoin="round";
   if(t.w){
     var wp=(o.w||t.w)*s,dp=(o.d||t.d)*s,y0=t.mount==="wall"?0:-dp/2;
@@ -595,6 +595,11 @@ function fvPaintSym(x,o,P,s,op){
     else if(t.g==="ceil"){ x.fillStyle="#fff"; x.beginPath(); x.arc(0,0,u*0.8,0,7); x.fill(); x.stroke(); ln(-u*0.57,-u*0.57,u*0.57,u*0.57); ln(u*0.57,-u*0.57,-u*0.57,u*0.57) }
     else if(t.g==="wlamp"){ ln(0,0,0,u*0.7); ln(-u*0.5,u*0.7,u*0.5,u*1.7); ln(u*0.5,u*0.7,-u*0.5,u*1.7) }
     else if(t.g==="circle"){ x.fillStyle="#fff"; x.beginPath(); x.arc(0,u*0.6,u*0.55,0,7); x.fill(); x.stroke() }
+    else if(typeof dinGlyph==="function"&&dinGlyph(x,t,u,col,ln,o)){ /* weitere Zeichen nach DIN (din.js) */ }
+  }else if(norm){
+    /* ohne eigenes Normzeichen: sachlicher Rahmen mit Kurzzeichen, kein Farbblock */
+    var cyn=t.mount==="wall"?u:0; x.fillStyle="#fff"; x.strokeStyle=col; x.lineWidth=1.6; x.beginPath(); x.rect(-u,cyn-u*0.8,2*u,1.6*u); x.fill(); x.stroke();
+    x.rotate(-(o.rot||0)*Math.PI/180); var rrn=(o.rot||0)*Math.PI/180; x.fillStyle=col; x.font="700 "+(u*(t.c.length>3?0.5:t.c.length>2?0.6:0.75))+"px system-ui,Arial,sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText(t.c,-Math.sin(rrn)*cyn,Math.cos(rrn)*cyn);
   }else{
     var cy=t.mount==="wall"?u:0; x.fillStyle=col; x.beginPath(); if(x.roundRect) x.roundRect(-u,cy-u,2*u,2*u,u*0.35); else x.rect(-u,cy-u,2*u,2*u); x.fill();
     x.rotate(-(o.rot||0)*Math.PI/180); var rr2=(o.rot||0)*Math.PI/180; x.fillStyle="#fff"; x.font="700 "+(u*(t.c.length>2?0.62:0.78))+"px system-ui,Arial,sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText(t.c,-Math.sin(rr2)*cy,Math.cos(rr2)*cy);
@@ -602,7 +607,7 @@ function fvPaintSym(x,o,P,s,op){
   x.restore();
   if(sel){ x.save(); x.strokeStyle="#ffb020"; x.lineWidth=3; x.beginPath(); x.arc(C.x,C.y,u*2.1,0,7); x.stroke(); x.restore() }
   x.save(); x.font="600 "+(fs*0.82)+"px system-ui,Arial,sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.lineJoin="round"; x.lineWidth=3.5; x.strokeStyle="rgba(255,255,255,.95)";
-  var lt="+"+fvFmt(o.z||0), lw=x.measureText(lt).width+6, lh=fs*0.95, reg=op.lbl||(op.lbl=[]);
+  var lt=(typeof dinHeightLabel==="function"?dinHeightLabel(o,t):"+"+fvFmt(o.z||0)), lw=x.measureText(lt).width+6, lh=fs*0.95, reg=op.lbl||(op.lbl=[]);
   function hit(cx,cy){ var b0=cx-lw/2,b1=cx+lw/2,c0=cy-lh/2,c1=cy+lh/2; return reg.some(function(r){return b0<r.x1&&b1>r.x0&&c0<r.y1&&c1>r.y0}) }
   /* Höhenangabe an die erste freie Stelle setzen (unten, oben, seitlich, weiter weg), damit sie bei eng liegenden Symbolen nichts überdeckt */
   var cand=[[C.x,C.y+u*2.5],[C.x+u*1.5+lw/2,C.y+u*0.2],[C.x-u*1.5-lw/2,C.y+u*0.2],[C.x,C.y-u*2.5],[C.x+u*1.4+lw/2,C.y+u*2.5],[C.x-u*1.4-lw/2,C.y+u*2.5],[C.x,C.y+u*3.9],[C.x,C.y-u*3.9]], pick=cand[0];
@@ -923,7 +928,7 @@ function fvLegendItems(){
   var mbs={}; (f.objs||[]).filter(function(o){return fvObjShown(o,f)}).forEach(function(o){var t=fvT(o.type); if(t.mb) mbs[o.type]=t}); if(Object.keys(mbs).length) it.push({k:"furn",t:"Möbel: "+Object.keys(mbs).map(function(k){return mbs[k].c+" "+mbs[k].n}).join(", ")+" (Maße = Abstand zu Wänden; Oberschränke gestrichelt)"});
   var sy={},sc={}; (f.objs||[]).filter(function(o){return fvObjShown(o,f)}).forEach(function(o){ var t=fvT(o.type); if(t.sym&&!sy[o.type]){sy[o.type]=true; sc[t.cat]=sc[t.cat]||[]; sc[t.cat].push(t)} });
   Object.keys(sc).forEach(function(c){ it.push({k:"sym",c:FV_CATC[c]||"#444",g:sc[c][0].k,t:FV_CAT[c]+": "+sc[c].map(function(t){return (t.c||"")+" "+t.n}).join(", ")}) });
-  if(Object.keys(sy).length) it.push({k:"note",t:"+Zahl am Symbol = Höhe über OKFF in mm (OKFF = Oberkante Fertigfußboden)"});
+  if(Object.keys(sy).length) it.push({k:"note",t:"OK +30 = Achs-/Oberkantenhöhe in cm über OKFF, UK +15 = Unterkante (OKFF = Oberkante Fertigfußboden)"});
   if((f.shapes||[]).length) it.push({k:"shape",t:"Freie Darstellung (gestrichelt violett, Beschriftung = Bedeutung, z. B. Klimaanlage)"});
   if((f.pins||[]).length) it.push({k:"pin",t:"F1, F2 … Aufnahmestandort eines Fotos (Foto im Projekt, dort mit Maßlinien)"});
   if(f.bg) it.push({k:"bg",t:f.bg.cal?"Unterlage (Maßstab gesetzt"+(f.bg.lock?", gesperrt":"")+")":"Unterlage (Maßstab NICHT gesetzt, Maße ungültig)"});
@@ -1160,7 +1165,7 @@ function fvRenderPanel(keepFocus){
   p.innerHTML=fvPanelHtml();
   $("fvSel").setAttribute("aria-pressed",fv.mode==="sel"?"true":"false"); $("fvDrawB").setAttribute("aria-pressed",fv.mode==="draw"?"true":"false");
   $("fvCalB").setAttribute("aria-pressed",fv.mode==="cal"&&fv.cal&&fv.cal.kind==="set"?"true":"false"); $("fvMeasB").setAttribute("aria-pressed",fv.mode==="cal"&&fv.cal&&fv.cal.kind==="meas"?"true":"false");
-  $("fvLeg").setAttribute("aria-pressed",fv.legend?"true":"false"); $("fvObjB").setAttribute("aria-pressed",fv.mode==="obj"?"true":"false"); $("fvMvB").setAttribute("aria-pressed",fv.mode==="mv"?"true":"false"); $("fvShB").setAttribute("aria-pressed",fv.mode==="shape"?"true":"false"); $("fvListB").setAttribute("aria-pressed",fv.panel==="list"?"true":"false"); $("fvDimB").setAttribute("aria-pressed",fv.panel==="dims"?"true":"false"); $("fvPinB").setAttribute("aria-pressed",fv.mode==="pin"?"true":"false"); $("fvAngB").setAttribute("aria-pressed",fv.showAng?"true":"false"); if(fv.f){ $("fvCadB").textContent=fv.f.cad===false?"CAD-Look: aus":"CAD-Look: an"; $("fvCadB").setAttribute("aria-pressed",fv.f.cad===false?"false":"true"); $("fvStyB").textContent=fv.f.symStyle==="norm"?"Symbole: Norm":"Symbole: einfach"; $("fvStyB").setAttribute("aria-pressed",fv.f.symStyle==="norm"?"true":"false") } $("fvUndoB").disabled=!fv.undo.length; $("fvRedoB").disabled=!(fv.redo&&fv.redo.length);
+  $("fvLeg").setAttribute("aria-pressed",fv.legend?"true":"false"); $("fvObjB").setAttribute("aria-pressed",fv.mode==="obj"?"true":"false"); $("fvMvB").setAttribute("aria-pressed",fv.mode==="mv"?"true":"false"); $("fvShB").setAttribute("aria-pressed",fv.mode==="shape"?"true":"false"); $("fvListB").setAttribute("aria-pressed",fv.panel==="list"?"true":"false"); $("fvDimB").setAttribute("aria-pressed",fv.panel==="dims"?"true":"false"); $("fvPinB").setAttribute("aria-pressed",fv.mode==="pin"?"true":"false"); $("fvAngB").setAttribute("aria-pressed",fv.showAng?"true":"false"); if(fv.f){ $("fvCadB").textContent=fv.f.cad===false?"CAD-Look: aus":"CAD-Look: an"; $("fvCadB").setAttribute("aria-pressed",fv.f.cad===false?"false":"true"); $("fvStyB").textContent=fv.f.symStyle!=="simple"?"Symbole: DIN":"Symbole: einfach"; $("fvStyB").setAttribute("aria-pressed",fv.f.symStyle!=="simple"?"true":"false") } $("fvUndoB").disabled=!fv.undo.length; $("fvRedoB").disabled=!(fv.redo&&fv.redo.length);
   if(keepFocus&&id&&$(id)){ $(id).value=val; $(id).focus() }
 }
 function fvSelect(wid,nid,oid,rk){fv.selPin=null;fv.selS=null;fv.sel=wid;fv.selN=nid;fv.selO=oid==null?null:oid;fv.selR=rk==null?null:rk;fvRenderPanel();fvDraw()}
@@ -1830,7 +1835,7 @@ $("fvCam").addEventListener("change",function(e){var f=e.target.files; fvPinTake
 $("fvLib").addEventListener("change",function(e){var f=e.target.files; fvPinTake(f); e.target.value=""});
 $("fvAngB").addEventListener("click",function(){fv.showAng=!fv.showAng;fvRenderPanel();fvDraw()});
 $("fvCadB").addEventListener("click",function(){ if(!fv.f) return; fv.f.cad=fv.f.cad===false; fvTouch(); fvRenderPanel(); fvDraw() });
-$("fvStyB").addEventListener("click",function(){ if(!fv.f) return; fv.f.symStyle=fv.f.symStyle==="norm"?"simple":"norm"; fvTouch(); fvRenderPanel(); fvDraw() });
+$("fvStyB").addEventListener("click",function(){ if(!fv.f) return; fv.f.symStyle=fv.f.symStyle!=="simple"?"simple":"norm"; fvTouch(); fvRenderPanel(); fvDraw() });
 $("fvBgB").addEventListener("click",function(){fv.panel="bg";fvRenderPanel()});
 $("fvBgFile").addEventListener("change",function(e){var f=e.target.files&&e.target.files[0]; e.target.value=""; fvImportBg(f)});
 $("fvCheckB").addEventListener("click",function(){fv.panel="check";fvRenderPanel()});

@@ -1,0 +1,79 @@
+/* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
+/* BauLog Erscheinungsbild „Sachlich“ (Stil A, Anthrazit): rechteckige Schaltflächen mit 6 px Ecke, ein dunkler Hauptknopf je Ansicht,
+   keine Verläufe und Schatten, Farbe nur mit Bedeutung (Status, Mängel, Fristen). Wird als letzte Stildatei geladen und ändert nur das Aussehen. */
+
+/* ---------- Farben für das Standard-Design (BauLog 06) ---------- */
+html[data-design="d"]{
+  --bg:#F4F5F7; --surface:#FFFFFF; --ink:#1B232C; --muted:#5B6672; --line:#DDE1E6; --line2:#C9CED5;
+  --accent:#1F2933; --accent2:#1F2933; --accent-ink:#FFFFFF; --accent-soft:#EEF1F4; --accent-line:#9AA5B1; --soft2:#E9ECEF; --ph:#DFE3E8;
+  --nav:#1F2933; --navh:#323F4B; --r:6px;
+}
+html[data-design]{--r:6px;--accent:#1F2933;--accent2:#1F2933;--accent-ink:#FFFFFF;--accent-soft:#EEF1F4;--accent-line:#9AA5B1}
+@media (prefers-color-scheme: dark){
+  html[data-design="a"],html[data-design="b"],html[data-design="c"]{--accent:#E7EAEE;--accent2:#E7EAEE;--accent-ink:#121417;--accent-soft:#2A3036;--accent-line:#5B6672}
+}
+
+/* ---------- Schaltflächen ---------- */
+html[data-design] button,html[data-design] .btnlbl,html[data-design] label.lib,html[data-design] .shoot,html[data-design] .tool{border-radius:6px;box-shadow:none}
+html[data-design="d"] button,html[data-design="d"] .tool{color:var(--ink);border-color:var(--line2);font-weight:500}
+html[data-design] button.primary,html[data-design] .btnlbl.primary,html[data-design] .shoot,
+html[data-design] .tool[aria-pressed=true],html[data-design] .chip[aria-pressed=true]{background:var(--accent);background-image:none;border-color:var(--accent);color:var(--accent-ink);box-shadow:none;font-weight:600}
+/* kleine Nebenknöpfe: ruhiger Rahmen statt farbiger Pille */
+html[data-design] button.small,html[data-design="d"] button.small{border-radius:6px;background:transparent;color:var(--ink);border:1px solid var(--line2,var(--line));font-weight:500;box-shadow:none}
+/* Löschen: nur roter Text, kein roter Block */
+html[data-design] button.danger,html[data-design="d"] button.danger{background:transparent;color:var(--bad);border-color:transparent;box-shadow:none}
+html[data-design] button.danger:hover{border-color:var(--bad)}
+html[data-design] button.on{background:var(--bad);color:#fff;border-color:var(--bad)}
+
+/* ---------- Raum-Chips, Pillen, Segmente ---------- */
+html[data-design] .chip,html[data-design="d"] .chip{border-radius:6px;color:var(--ink);border-color:var(--line2,var(--line))}
+html[data-design] .chip .n,html[data-design="d"] .chip .n{border-radius:4px;color:var(--muted);background:var(--soft2,var(--line))}
+html[data-design] .chip[aria-pressed=true] .n,html[data-design="d"] .chip[aria-pressed=true] .n{background:rgba(255,255,255,.18);color:var(--accent-ink)}
+html[data-design="d"] .pill,html[data-design="d"] .pill.on{border-radius:6px;background:transparent;border:1px solid var(--line2);color:var(--ink)}
+html[data-design="d"] #v6tk .stp,html[data-design="d"] #v6lp .tabs button{border-radius:6px;color:var(--ink)}
+html[data-design="d"] .v6seg button[aria-pressed=true],html[data-design="d"] #v6tk .segw button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+html[data-design="d"] #v6tk .segw button{color:var(--ink)}
+.v6pick .gr button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+
+/* ---------- Seitenleiste ---------- */
+html[data-design="d"] #rail button{border-radius:6px}
+html[data-design="d"] #rail button[aria-current=page],html[data-design="d"] #rail button[aria-current=page]:hover{background:#3E4C59;color:#fff}
+
+/* ---------- Flächen ---------- */
+html[data-design] .sheet{border-radius:12px 12px 0 0;box-shadow:0 -8px 24px -16px rgba(0,0,0,.35)}
+html[data-design] button.ph,html[data-design] button.rt,html[data-design="d"] #list button.ph{border-radius:6px;box-shadow:none}
+html[data-design="d"] #list .nb{color:var(--ink)}
+html[data-design] .toast{border-radius:6px}
+html[data-design] .empty{border-radius:8px}
+html[data-design] .hint,html[data-design] .target{border-radius:6px}
+html[data-design] .plist,html[data-design] .pfd,html[data-design] .ntcop,html[data-design] .trow{border-radius:8px}
+html[data-design] select:focus,html[data-design] input:focus,html[data-design] textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(31,41,51,.15)}
+html[data-design] button:focus-visible,html[data-design] .chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px;box-shadow:none}
+/* große Startkacheln und Karten: ruhige 8-px-Ecke */
+html[data-design="d"] .v6-big{border-radius:8px !important}
+.v6-card,html[data-design="d"] .trow,html[data-design="d"] .plist,html[data-design="d"] .pfd,html[data-design="d"] .nitem{border-radius:8px}
+html[data-design="d"] .empty{border-radius:8px;border-width:1px}
+.v6pick .box{border-radius:8px}
+html[data-design="d"] .v6logo{border-radius:8px}
+/* Kachel Arbeitszeit auf der Startseite */
+html[data-design="d"] .v6-zt{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+html[data-design="d"] .v6-zt .grow{flex:1;min-width:180px}
+html[data-design="d"] .v6-zt .t{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+html[data-design="d"] .v6-zt.on{border-color:#1E7A3C;box-shadow:inset 3px 0 0 #1E7A3C}
+html[data-design] #ztChip{border-radius:6px !important}
+/* Ebenen-Tabelle im Grundriss */
+.dinlay{border-collapse:collapse;margin:4px 0 8px;font-size:14px}
+.dinlay th,.dinlay td{padding:5px 10px;border-bottom:1px solid var(--line,#DDE1E6);text-align:left}
+.dinlay td:nth-child(n+2),.dinlay th:nth-child(n+2){text-align:center}
+.dinlay input{width:20px;height:20px}
+.dinsw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:8px;vertical-align:-1px}
+/* Protokoll-Formular: Pflicht oben, Rest einklappbar */
+.pfreq{font-weight:700;font-size:13px;margin:4px 0 6px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pfst{font-weight:400;color:var(--mut,#5f6b7a);font-size:12px}
+.pfmore{border:1px solid var(--line,#DDE1E6);border-radius:6px;margin:10px 0 0;padding:0 10px}
+.pfmore>summary{cursor:pointer;padding:10px 0;font-weight:600;min-height:24px}
+.pfmore[open]{padding-bottom:10px}
+.pfn{font-weight:400;color:var(--mut,#5f6b7a)}
+#pfBox .pfmiss{border-color:#b3261e !important;background:#fff6f5}
+.kibox{border:1px solid var(--line,#DDE1E6);border-radius:6px;padding:10px;margin:0 0 10px}
+.kibox textarea{width:100%;box-sizing:border-box;font-size:16px;margin:6px 0}

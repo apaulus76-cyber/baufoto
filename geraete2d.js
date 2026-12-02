@@ -34,7 +34,7 @@
 
   /* ---------- Bibliothek verwalten: ausblenden, löschen, ersetzen ---------- */
   function hidden(){ var l=store.get("bf_devhide",[]); return Array.isArray(l)?l:[] }
-  window.dvList=function(){ var h=hidden(); return FV_DEVLIB.filter(function(d){return h.indexOf(d.id)<0}) };
+  window.dvList=function(){ var h=hidden(); return FV_DEVLIB.filter(function(d){return h.indexOf(d.id)<0&&(d.d2||d.u)}) };   /* Geräte ohne 2D-Zeichnung (nur Platzbedarf-Rechteck) werden nicht mehr angeboten; eigene Geräte bleiben */
   window.dvHiddenCount=function(){ var h=hidden(); return FV_DEVLIB.filter(function(d){return h.indexOf(d.id)>=0}).length };
   function removeModel(id){
     var d=FV_DEVLIB.filter(function(x){return x.id===id})[0]; if(!d) return;

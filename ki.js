@@ -1,0 +1,50 @@
+"use strict";
+/* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
+/* BauLog: Firmen-KI über den eigenen Power-Automate-Flow „BauLog-KI“ (Eingabeaufforderung „BauLog-KI“ im Henry-Schein-Mandanten).
+   Anfrage: POST {key, text}  ->  Antwort: {"ok":true,"text":"…"}. Ohne eingetragene Adresse bleibt alles wie bisher (Zwischenablage). */
+function kiUrl(){ return store.get("bf_kiurl","") }
+function kiAsk(text){
+  var c=getCfg(), u=kiUrl(); if(!u) return Promise.reject(new Error("Keine Adresse für „BauLog-KI“ eingetragen."));
+  var ctl=window.AbortController?new AbortController():null, to=setTimeout(function(){ if(ctl) ctl.abort() },120000);
+  return fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:c.key,text:String(text).slice(0,60000)}),signal:ctl?ctl.signal:undefined}).then(function(r){
+    clearTimeout(to);
+    return r.text().then(function(t){ var j=null; try{ j=JSON.parse(t) }catch(e){}
+      if(r.status===200&&j&&j.ok&&typeof j.text==="string") return j.text;
+      throw new Error(r.status===401||r.status===202?"Schlüssel passt nicht zum Flow.":"Die KI hat nicht geantwortet (Status "+r.status+")."); });
+  },function(e){ clearTimeout(to); throw new Error(e&&e.name==="AbortError"?"Keine Antwort nach 2 Minuten.":"Keine Verbindung zum Flow.") });
+}
+/* Antwort kann in ```json … ``` stehen: herauslösen */
+function kiJson(t){ t=String(t||"").trim(); var m=/```(?:json)?\s*([\s\S]*?)```/i.exec(t); if(m) t=m[1].trim(); var a=t.indexOf("{"),b=t.lastIndexOf("}"); return a>=0&&b>a?t.slice(a,b+1):t }
+
+(function(){
+  /* Einstellungen */
+  var key=$("cfgKey"), fld=key&&key.closest(".field");
+  if(fld){ var d=document.createElement("div"); d.className="field";
+    d.innerHTML='<label for="cfgKiUrl">Adresse „BauLog-KI“ (Firmen-KI statt Zwischenablage, optional)</label><input type="url" id="cfgKiUrl" placeholder="https://…powerplatform.com/…" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="help" style="margin:4px 0 0">Power Automate → BauLog-KI → Auslöser → HTTP-URL kopieren. Leer lassen = wie bisher über die Zwischenablage.</div>';
+    fld.parentNode.insertBefore(d,fld); $("cfgKiUrl").value=kiUrl() }
+  var sv=$("cfgSave"); if(sv) sv.addEventListener("click",function(){ var el=$("cfgKiUrl"); if(!el) return; var u=el.value.trim();
+    if(u&&!(typeof urlAllowed!=="function"||urlAllowed(u))){ showResult("bad","Die Adresse des KI-Flows ist nicht erlaubt."); return }
+    if(u) store.set("bf_kiurl",u); else store.del("bf_kiurl"); kiBtn() });
+  var bt=$("settingsBtn"); if(bt) bt.addEventListener("click",function(){ var el=$("cfgKiUrl"); if(el) el.value=kiUrl() });
+
+  /* Protokoll: Notizen direkt auswerten lassen */
+  var pp=$("protPrompt"); if(!pp) return;
+  var b=document.createElement("button"); b.type="button"; b.className="small"; b.id="kiProt"; b.textContent="Notizen mit Firmen-KI auswerten";
+  pp.parentNode.insertBefore(b,pp);
+  var box=document.createElement("div"); box.id="kiBox"; box.hidden=true; box.className="kibox";
+  box.innerHTML='<label for="kiNotes">Deine Notizen (Stichpunkte reichen)</label><textarea id="kiNotes" rows="6" placeholder="z. B. Tragschienen Raum 4 fertig, Material Raum 5 fehlt, Meier klärt bis Freitag"></textarea><div class="row"><button type="button" class="primary small" id="kiGo">Auswerten</button><button type="button" class="small" id="kiNo">Abbrechen</button><span class="help" id="kiSt"></span></div>';
+  pp.parentNode.parentNode.insertBefore(box,pp.parentNode.nextSibling);
+  window.kiBtn=function(){ b.hidden=!kiUrl(); if(!kiUrl()) box.hidden=true };
+  kiBtn();
+  b.addEventListener("click",function(){ box.hidden=!box.hidden; if(!box.hidden){ var n=$("kiNotes"); if(!n.value) n.value=store.get("bf_kinotes|"+S.project,""); n.focus() } });
+  $("kiNo").addEventListener("click",function(){ box.hidden=true });
+  $("kiNotes").addEventListener("input",function(){ store.set("bf_kinotes|"+S.project,this.value) });
+  $("kiGo").addEventListener("click",function(){
+    var n=$("kiNotes").value.trim(), go=this; if(!n){ $("kiSt").textContent="Bitte Notizen eintragen."; return }
+    go.disabled=true; $("kiSt").textContent="Die KI wertet aus … (bis zu einer Minute)";
+    kiAsk(PROT_PROMPT+tkPromptBlock(S.project)+"\n\nMEINE NOTIZEN\n"+n).then(function(t){
+      $("protJson").value=kiJson(t); pf.dirty=false; box.hidden=true; store.del("bf_kinotes|"+S.project); $("kiNotes").value="";
+      protCheck(); toast("Die Firmen-KI hat das Formular ausgefüllt. Bitte prüfen, dann ablegen.");
+    },function(e){ $("kiSt").textContent=e.message+" Die Notizen bleiben stehen." }).then(function(){ go.disabled=false });
+  });
+})();

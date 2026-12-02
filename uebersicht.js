@@ -96,13 +96,13 @@ function ovCal(){
 
 /* ---------- Mängelliste aus Planmarkierungen ---------- */
 function ovPins(){
-  var out=[]; try{ plansOf().forEach(function(p){ pinsOf(p).forEach(function(x){ out.push({p:p,x:x}) }) }) }catch(e){}
+  var out=[]; try{ plansOf().forEach(function(p){ pinsOf(p).forEach(function(x){ if(typeof pinIsMangel!=='function'||pinIsMangel(x)) out.push({p:p,x:x}) }) }) }catch(e){}
   return out.sort(function(a,b){return a.p.name.localeCompare(b.p.name,"de")||(a.x.label||"").localeCompare(b.x.label||"","de",{numeric:true})});
 }
 var OV_MS=[["offen","offen"],["in Arbeit","in Arbeit"],["erledigt","erledigt"]];
 function ovMg(){
   if(!S.project) return '<div class="empty">Bitte zuerst ein Projekt wählen.</div>';
-  var l=ovPins(), h='<div class="help" style="margin:0 0 8px">Jede Markierung (Pin) in deinen Plänen ist hier eine Zeile. Kommentar, Zuständig und Status trägst du direkt ein. Daraus entsteht die Liste als PDF oder CSV.</div><div class="row" style="margin-bottom:8px"><button type="button" class="small" data-ov="mgPdf">Liste (PDF)</button><button type="button" class="small" data-ov="mgCsv">Liste (CSV)</button></div>';
+  var l=ovPins(), h='<div class="help" style="margin:0 0 8px">Jeder Pin der Kategorie „Mangel“ in deinen Plänen ist hier eine Zeile (Hinweise und Foto-Standorte nicht). Kommentar, Zuständig und Status trägst du direkt ein. Daraus entsteht die Liste als PDF oder CSV.</div><div class="row" style="margin-bottom:8px"><button type="button" class="small" data-ov="mgPdf">Liste (PDF)</button><button type="button" class="small" data-ov="mgCsv">Liste (CSV)</button></div>';
   h+=l.map(function(o,i){
     var x=o.x;
     return '<div class="ovc" data-pl="'+esc(o.p.id)+'" data-px="'+esc(x.id)+'" style="border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:8px;background:var(--surface)"><div class="row" style="justify-content:space-between"><b>'+(i+1)+'. '+esc(x.label||"Pin")+'</b><span class="help" style="margin:0">'+esc(o.p.name)+(x.loc?' · '+esc(x.loc):'')+'</span></div>'+

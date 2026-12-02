@@ -402,7 +402,9 @@ function pfSet(d){
   pf.p=(d.punkte||[]).map(function(x){return {thema:x.thema||"",status:x.status||"offen",inhalt:x.inhalt||"",verantwortlich:x.verantwortlich||"",bis:x.bis||"",abb:x.abb||""}});
   pf.a=(d.aufgaben||[]).map(function(x){return {was:x.was||"",wer:x.wer||"",bis:x.bis||"",status:x.status||"offen"}});
   $("pfVT").value=(d.verteiler||[]).join(", ");
-  pfRender(); pf.dirty=false;
+  pfRender(); pf.dirty=false; pfMarks();
+  /* Bereiche mit Inhalt offen anzeigen, leere eingeklappt */
+  try{ $("pfMoreT").open=pf.t.length>0&&pf.t.length<=3; $("pfMoreA").open=pf.a.length>0; $("pfMoreV").open=!!($("pfNT").value||"").trim() }catch(e){}
 }
 function pfSel(opts,v){ return opts.map(function(o){return '<option'+(o===v?" selected":"")+'>'+esc(o)+'</option>'}).join("")+(opts.indexOf(v)<0&&v?'<option selected>'+esc(v)+'</option>':"") }
 function pfRender(){
@@ -410,7 +412,15 @@ function pfRender(){
   $("pfPunkte").innerHTML=pf.p.map(function(x,i){return '<div class="pfrow pfpunkt" data-l="p" data-i="'+i+'"><input data-f="thema" placeholder="Thema" value="'+esc(x.thema)+'"><select data-f="status" aria-label="Status">'+pfSel(PF_ST,x.status)+'</select><textarea data-f="inhalt" rows="2" placeholder="Inhalt / Beschluss">'+esc(x.inhalt)+'</textarea><input data-f="verantwortlich" placeholder="Verantwortlich" value="'+esc(x.verantwortlich)+'"><input data-f="bis" placeholder="Bis (TT.MM.JJJJ)" value="'+esc(x.bis)+'"><input data-f="abb" placeholder="Abb. (z. B. 1,2)" value="'+esc(x.abb)+'"><button type="button" class="small danger" data-del aria-label="Zeile entfernen">×</button></div>'}).join("");
   $("pfAufg").innerHTML=pf.a.map(function(x,i){return '<div class="pfrow" data-l="a" data-i="'+i+'"><input data-f="was" placeholder="Aufgabe" value="'+esc(x.was)+'"><input data-f="wer" placeholder="Wer" value="'+esc(x.wer)+'"><input data-f="bis" placeholder="Bis (TT.MM.JJJJ)" value="'+esc(x.bis)+'"><select data-f="status" aria-label="Status">'+pfSel(PF_ST,x.status)+'</select><button type="button" class="small danger" data-del aria-label="Zeile entfernen">×</button></div>'}).join("");
 }
-function pfSave(){ if(S.project) store.set("bf_protform|"+S.project,JSON.stringify(pfGet())) }
+function pfSave(){ if(S.project){ store.set("bf_protform|"+S.project,JSON.stringify(pfGet())); var e=$("pfSt"); if(e){ var d=new Date(); e.textContent="Entwurf gesichert "+pad(d.getHours(),2)+":"+pad(d.getMinutes(),2) } pfMarks() } }
+/* Pflichtangaben markieren, Zähler in den eingeklappten Bereichen */
+function pfMarks(){
+  try{
+    var dt=$("pfDatum"), bs=$("pfBS"), okD=!!protIsoDate((dt.value||"").trim()), okB=!!(bs.value||"").trim()||pf.p.some(function(p){return (p.thema||p.inhalt||"").trim()});
+    dt.classList.toggle("pfmiss",!okD); bs.classList.toggle("pfmiss",!okB);
+    [].forEach.call(document.querySelectorAll("#pfBox .pfn"),function(x){ var n=$(x.getAttribute("data-n")).children.length; x.textContent=n?"("+n+")":"" });
+  }catch(e){}
+}
 function pfTouched(){ pf.dirty=true; pf.fromForm=true; prot.ok=false; protChanged(); pfSave() }
 function pfOpen(){
   var raw=store.get("bf_protform|"+S.project,""), d=null;

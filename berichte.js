@@ -33,7 +33,7 @@ function bdPlanPage(d,pl,idx,pins){
   });
 }
 function bdFotoPdf(){
-  var pr=S.project, list=S.photos.filter(function(p){ return p.project===pr&&!p.fail&&p.blob&&(!bd.loc||p.loc===bd.loc) }).sort(function(a,b){ return a.loc.localeCompare(b.loc,"de")||a.time-b.time });
+  var pr=S.project, list=S.photos.filter(function(p){ return p.project===pr&&!p.fail&&p.blob&&(!bd.loc||p.loc===bd.loc) }).sort(function(a,b){ return String(a.loc||"").localeCompare(String(b.loc||""),"de")||(a.time||0)-(b.time||0) });
   var plans=bd.plans?plansOf():[]; if(!list.length&&!plans.length){ bdMsg("Keine Fotos oder Pläne im gewählten Umfang."); return Promise.resolve() }
   var cut=list.length>150; if(cut) list=list.slice(0,150);
   var d=new OdPdf(), lg=odLogoU(), today=odToday();
@@ -94,8 +94,10 @@ function bdTab(){
 }
 function bdRun(kind){
   if(bd.busy) return; bd.busy=true; bdMsg("Erstelle ...");
-  var p=kind==="foto"?bdFotoPdf():bdTagesPdf(bd.day||bdToday()).then(function(bl){ var nm=safeName(S.project)+"_Tagesbericht_"+(bd.day||bdToday())+".pdf"; return deliver(bl,nm,"application/pdf").then(function(){ bdMsg("PDF erstellt: "+nm) }) });
-  p.catch(function(e){ bdMsg("Fehler: "+((e&&e.message)||e)+" (zu wenig Speicher? Wähle einen einzelnen Ort.)") }).then(function(){ bd.busy=false });
+  var p;
+  try{ p=kind==="foto"?bdFotoPdf():bdTagesPdf(bd.day||bdToday()).then(function(bl){ var nm=safeName(S.project)+"_Tagesbericht_"+(bd.day||bdToday())+".pdf"; return deliver(bl,nm,"application/pdf").then(function(){ bdMsg("PDF erstellt: "+nm) }) }) }
+  catch(e){ p=Promise.reject(e) }   /* Fehler beim Start dürfen den Knopf nicht dauerhaft sperren */
+  Promise.resolve(p).catch(function(e){ var m="Fehler: "+((e&&e.message)||e)+" (zu wenig Speicher? Wähle einen einzelnen Ort.)"; bdMsg(m); try{ toast(m) }catch(x){} }).then(function(){ bd.busy=false; try{ var b=document.querySelector('[data-bd="foto"],[data-bd="tag"]'); if(b) b.disabled=false }catch(x){} });
 }
 /* ---------- Navigator ---------- */
 function nvTab(){

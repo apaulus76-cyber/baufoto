@@ -222,6 +222,7 @@ function deleteCur(){
   if(b.getAttribute("data-sure")!=="1"){ b.setAttribute("data-sure","1"); b.textContent="Ja, endgültig löschen"; toast("Tippe noch einmal auf „Ja, endgültig löschen“. Das Foto verschwindet nur auf diesem Gerät."); return; }
   var p=cur, id=p.id;
   p.deleted=true;   // verhindert, dass ein laufender Upload das Foto wieder speichert
+  if(p.base){ try{ var tb=store.get("bf_tpdel",{}); tb[p.project+"|"+p.loc+"|"+p.base]=Date.now(); store.set("bf_tpdel",tb) }catch(e){} }   // nur hier gelöscht: Abgleich holt es nicht aus Teams zurück
   S.photos=S.photos.filter(function(x){return x.id!==id});
   removePhoto(id).then(function(){closeModal();renderAll()});
 }

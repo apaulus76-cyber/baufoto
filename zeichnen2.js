@@ -109,14 +109,18 @@
     x.font=(q.b?"700 ":"500 ")+px+"px system-ui,Arial,sans-serif"; x.textAlign="left"; x.textBaseline="top";
     var w=0; ls.forEach(function(l){ w=Math.max(w,x.measureText(l).width) }); var h=ls.length*px*1.25;  /* gemessen mit der echten Schrift: Rahmen passt immer */
     var cr=Math.cos((q.rot||0)*Math.PI/180),sr=Math.sin((q.rot||0)*Math.PI/180);
-    var st=q.as?P(q.as):{x:p.x+(w/2)*cr-(h/2)*sr,y:p.y+(w/2)*sr+(h/2)*cr},tp=q.ar?P(q.ar):null;
+    var tp=q.ar?P(q.ar):null, tipS=tp, cx=p.x+(w/2)*cr-(h/2)*sr, cy=p.y+(w/2)*sr+(h/2)*cr, st={x:cx,y:cy};
+    if(tp){   /* Pfeil beginnt automatisch am Rand des Textfelds, in Richtung der Spitze */
+      var ddx=tp.x-cx, ddy=tp.y-cy, lx=ddx*cr+ddy*sr, ly=-ddx*sr+ddy*cr, hw=w/2+pad, hh=h/2+pad*0.7, tt=Math.min(hw/(Math.abs(lx)||1e-9),hh/(Math.abs(ly)||1e-9));
+      if(tt<1){ var ex=lx*tt, ey=ly*tt; st={x:cx+ex*cr-ey*sr,y:cy+ex*sr+ey*cr} } else tp=null;   /* Spitze liegt im Textfeld: kein Pfeil */
+    }
     if(tp){ x.save(); x.setTransform(1,0,0,1,0,0);
       x.strokeStyle=ac; x.fillStyle=ac; x.lineWidth=Math.max(1,px*0.07); x.beginPath(); x.moveTo(st.x,st.y); x.lineTo(tp.x,tp.y); x.stroke();
       var an=Math.atan2(tp.y-st.y,tp.x-st.x),hl=Math.max(6,px*0.6); x.beginPath(); x.moveTo(tp.x,tp.y); x.lineTo(tp.x-hl*Math.cos(an-0.4),tp.y-hl*Math.sin(an-0.4)); x.lineTo(tp.x-hl*Math.cos(an+0.4),tp.y-hl*Math.sin(an+0.4)); x.closePath(); x.fill(); x.restore() }
     if(q.ar||q.box){ x.fillStyle=fc; x.fillRect(-pad,-pad,w+2*pad,h+2*pad-px*0.25+pad*0.4); if(q.box){ x.strokeStyle=bc; x.lineWidth=Math.max(1,px*0.06); x.strokeRect(-pad,-pad,w+2*pad,h+2*pad-px*0.25+pad*0.4) } }
     x.fillStyle=tc; ls.forEach(function(l,i){ x.fillText(l,0,i*px*1.25) });
     if(sel&&o.grid){ x.setLineDash([5,4]); x.strokeStyle="#ff8a00"; x.lineWidth=2; x.strokeRect(-pad-2,-pad-2,w+2*pad+4,h+2*pad+4-px*0.25+pad*0.4); x.setLineDash([]);
-      x.setTransform(1,0,0,1,0,0); x.fillStyle="#ff8a00"; if(tp){ x.beginPath(); x.arc(tp.x,tp.y,7,0,7); x.fill() } x.fillStyle="#2e8b57"; x.beginPath(); x.arc(st.x,st.y,6,0,7); x.fill() }
+      x.setTransform(1,0,0,1,0,0); x.fillStyle="#ff8a00"; if(tipS){ x.beginPath(); x.arc(tipS.x,tipS.y,11,0,7); x.fill() } }
     x.restore();
   }
   function textAt(wx,wy){
@@ -282,14 +286,14 @@
     if(o.grid&&fv.mode==="zx"&&zx.mode==="gl"&&zx.pts.length){ x.save(); var q=P(zx.pts[0]); x.fillStyle="#00a3a3"; x.beginPath(); x.arc(q.x,q.y,6,0,7); x.fill(); x.restore() }
     paintRefs(x,P,s,o);
     paintShDims(x,P,o);
-    (f.texts||[]).forEach(function(q){ paintText(x,q,P,s,o,zx.sel&&zx.sel.k==="t"&&zx.sel.id===q.id) });
+    if(!f.htxt) (f.texts||[]).forEach(function(q){ paintText(x,q,P,s,o,zx.sel&&zx.sel.k==="t"&&zx.sel.id===q.id) });
   };
 
   /* =====================  TREFFER, ZIEHEN, VERSCHIEBEN, DREHEN  ===================== */
   function arStart(q){ if(q.as) return fvScr(q.as); var p=fvScr(q),sz=tSize(q),k=fv.s,w=sz.w*k,h=sz.h*k,r=(q.rot||0)*Math.PI/180; return {x:p.x+(w/2)*Math.cos(r)-(h/2)*Math.sin(r),y:p.y+(w/2)*Math.sin(r)+(h/2)*Math.cos(r)} }
   window.zxHit=function(px,py,kind){
     var w=fvWorld(px,py),f=F();
-    if(kind==="top"){ var sq=zx.sel&&zx.sel.k==="t"?item():null; if(sq&&sq.ar){ var tpp=fvScr(sq.ar); if(Math.hypot(px-tpp.x,py-tpp.y)<22) return {k:"ta",id:sq.id}; var stt=arStart(sq); if(Math.hypot(px-stt.x,py-stt.y)<20) return {k:"ts",id:sq.id} } var t=textAt(w.x,w.y); if(t) return {k:"t",id:t.id}; var m=mkAt(px,py); if(m) return {k:"m",id:m.id}; return null }
+    if(kind==="top"){ var sq=zx.sel&&zx.sel.k==="t"?item():null; if(sq&&sq.ar){ var tpp=fvScr(sq.ar); if(Math.hypot(px-tpp.x,py-tpp.y)<32) return {k:"ta",id:sq.id}; } var t=textAt(w.x,w.y); if(t) return {k:"t",id:t.id}; var m=mkAt(px,py); if(m) return {k:"m",id:m.id}; return null }
     if(kind==="low"&&f.guidesOn!==false){ var gd=guideAt(px,py); if(gd) return {k:"g",id:gd.id} }
     return null;
   };
@@ -427,9 +431,23 @@
     else if(a==="zxRpDel"){ var o2=fvO(fv.selO); if(!o2) return; fvPush(); o2.refs=(o2.refs||[]).filter(function(r){return r.id!==+b.getAttribute("data-r")}); fvTouch(); fvRenderPanel(); fvDraw() }
     else if(a==="zxRpSet"){ zx.tmp={o:fv.selO,r:+b.getAttribute("data-r")}; fvMode("zx"); zx.mode="rpset"; fvRenderPanel() }
     else if(a==="zxRpTo"){ zx.tmp={o:fv.selO,r:+b.getAttribute("data-r")}; fvMode("zx"); zx.mode="rpto"; fvRenderPanel() }
-    else if(a==="zxRpOk"){ var o3=fvO(fv.selO),r3=refOf(b.getAttribute("data-r")); if(!o3||!r3) return; var mode=g("zxRm"+r3.id)?g("zxRm"+r3.id).value:"show"; r3.mode=mode;
-      if(mode==="move"){ var v=num(g("zxRd"+r3.id).value); if(v===null||v<0){ fvMsg("Bitte einen Abstand eintragen.","bad"); return } var er=moveToDist(o3,r3,v); if(er){ fvMsg(er,"bad"); return } fvRenderPanel(); fvDraw(); fvMsg("Gerät verschoben: Abstand "+fvFmt(v)+" mm.","ok") }
-      else { fvTouch(); fvRenderPanel(); fvDraw(); fvMsg("Wird nur angezeigt. Zum Festlegen „Gerät verschieben“ wählen.","ok") } }
+    else if(a==="zxRpOk"){ zxRpApply(b.getAttribute("data-r")) }
+  });
+  /* Abstand übernehmen: ein geänderter Zahlenwert verschiebt das Gerät immer (auch wenn noch „nur anzeigen“ steht); Enter im Feld wirkt genauso */
+  function zxRpApply(rid){
+    var o3=fvO(fv.selO),r3=refOf(rid); if(!o3||!r3) return;
+    var sel=g("zxRm"+r3.id),inpEl=g("zxRd"+r3.id),tg=refTarget(o3,r3),txt=inpEl?String(inpEl.value).replace(",","."):"",v=txt.trim()===""?null:num(txt);
+    var changed=tg&&v!==null&&!isNaN(v)&&Math.abs(v-tg.d)>=0.5;
+    var mode=changed?"move":(sel?sel.value:"show"); r3.mode=mode;
+    if(mode==="move"){
+      if(!tg){ fvMsg("Bitte zuerst einen Bezug (Wand oder Objekt) wählen: „Bezug wählen“ antippen, dann Wand oder Gerät.","bad"); return }
+      if(v===null||isNaN(v)||v<0){ fvMsg("Bitte einen Abstand eintragen.","bad"); return }
+      var er=moveToDist(o3,r3,v); if(er){ fvMsg(er,"bad"); return } fvRenderPanel(); fvDraw(); fvMsg("Gerät verschoben: Abstand "+fvFmt(v)+" mm.","ok") }
+    else { fvTouch(); fvRenderPanel(); fvDraw(); fvMsg("Wird nur angezeigt. Gib einen anderen Abstand ein, um das Gerät zu verschieben.","ok") }
+  }
+  document.addEventListener("keydown",function(e){
+    var t=e.target; if(e.key!=="Enter"||!t||!t.id||t.id.indexOf("zxRd")!==0||!t.closest||!t.closest("#fvPanel")) return;
+    e.preventDefault(); zxRpApply(t.id.slice(4));
   });
   document.addEventListener("input",function(e){
     var t=e.target; if(!t||!t.id||!t.closest||!t.closest("#fvPanel")) return;
