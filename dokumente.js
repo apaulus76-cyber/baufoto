@@ -89,15 +89,23 @@ function dkOpen(){
 function dkClose(){ $("doks").hidden=true; dkViewClose() }
 function dkView(id){
   var pr=S.project, d=dkDocs(pr).filter(function(x){return x.id===id})[0]; if(!d) return;
-  dk.open=id; $("dkvTitle").textContent=d.n||"Dokument"; $("dkView").hidden=false;
+  dk.open=id; $("dkvName").value=d.n||""; $("dkvNote").value=d.nt||""; $("dkvSt").textContent=""; $("dkView").hidden=false;
   $("dkvBody").innerHTML='<div class="help">Wird geladen …</div>';
   rmDocGet("d|"+pr+"|"+id).then(function(r){
     if(dk.open!==id) return;
-    var h=(r&&r.pages&&r.pages.length)?r.pages.map(function(pg,i){ return '<img class="dkpage" alt="Seite '+(i+1)+'" src="'+pg.u+'">' }).join(""):'<div class="help">Zu diesem Dokument ist hier noch keine Datei vorhanden.'+(d.at?' Sie wird gerade von einem anderen Gerät geholt, bitte gleich nochmal öffnen.':'')+'</div>';
+    var h=(r&&r.pages&&r.pages.length)?r.pages.map(function(pg,i){ return '<img class="dkpage" alt="Seite '+(i+1)+'" src="'+pg.u+'" data-zoom="0">' }).join(""):'<div class="help">Zu diesem Dokument ist hier noch keine Datei vorhanden.'+(d.at?' Sie wird gerade von einem anderen Gerät geholt, bitte gleich nochmal öffnen.':'')+'</div>';
+    if(d.tf) h='<p class="help">Original liegt in Teams im Ordner „'+esc(d.tf.o)+'“.</p>'+h;
     if(d.u) h='<p><a href="'+esc(d.u)+'" target="_blank" rel="noopener noreferrer">Original in SharePoint öffnen</a></p>'+h;
-    if(d.nt) h='<p class="help">'+esc(d.nt)+'</p>'+h;
     $("dkvBody").innerHTML=h;
   });
+}
+function dkSaveMeta(){
+  var pr=S.project, d=dkDocs(pr).filter(function(x){return x.id===dk.open})[0]; if(!d) return;
+  var n=$("dkvName").value.trim().replace(/\s+/g," ").slice(0,120);
+  if(!n){ $("dkvSt").textContent="Bitte einen Namen eingeben."; return }
+  d.n=n; d.nt=$("dkvNote").value.slice(0,4000); d.m=Date.now();
+  pjSet(pr,"dc",d); $("dkvSt").textContent="Gespeichert "+new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
+  dkRender(); if(typeof sySync==="function") setTimeout(function(){ sySync(true) },300);
 }
 function dkViewClose(){ dk.open=null; if($("dkView")) $("dkView").hidden=true }
 function dkUpload(file){
@@ -112,7 +120,7 @@ function dkUpload(file){
 
 (function(){
   /* Knopf in der Seitenleiste (Handy: im Menü „Mehr“) */
-  var pb=$("plansBtn");
+  var pb=$("notesBtn")||$("plansBtn");
   if(pb){ var b=document.createElement("button"); b.id="dokBtn"; b.type="button"; b.setAttribute("aria-label","Dokumente und Pläne"); b.innerHTML="<span>Dokumente</span>"; pb.parentNode.insertBefore(b,pb) }
   try{ V6_MORE.unshift(["dokBtn","Dokumente und Pläne","--i-docs"]); V6_TITLE.dokBtn="Dokumente" }catch(e){}
   try{ NAV_PANELS.push(["doks","dokBtn"]) }catch(e){}
@@ -125,12 +133,14 @@ function dkUpload(file){
     '<div class="dkgrid" id="dkGrid"></div>';
   document.body.appendChild(ed);
   var mv=document.createElement("div"); mv.className="modal"; mv.id="dkView"; mv.hidden=true;
-  mv.innerHTML='<div class="sheet dksheet"><div class="row" style="align-items:center"><h2 id="dkvTitle" style="flex:1;margin:0;overflow:hidden;text-overflow:ellipsis"></h2><button type="button" class="small" id="dkvEdit">Angaben ändern</button><button type="button" class="primary small" id="dkvClose">Schließen</button></div><div id="dkvBody"></div></div>';
+  mv.innerHTML='<div class="sheet dksheet"><div class="row" style="align-items:center"><input id="dkvName" type="text" maxlength="120" aria-label="Name des Dokuments" style="flex:1;font-weight:700"><button type="button" class="small" id="dkvEdit">Weitere Angaben</button><button type="button" class="primary small" id="dkvClose">Schließen</button></div><div id="dkvBody"></div><label class="help" for="dkvNote">Notiz zum Dokument</label><textarea id="dkvNote" rows="4" maxlength="4000" placeholder="z. B. Stand, Absprache, Hinweis …"></textarea><div class="row" style="align-items:center"><button type="button" class="primary small" id="dkvSave">Name und Notiz speichern</button><span id="dkvSt" class="help" role="status"></span></div></div>';
   document.body.appendChild(mv);
 
   $("dokBtn")&&$("dokBtn").addEventListener("click",dkOpen);
   $("dkClose").addEventListener("click",dkClose);
   $("dkvClose").addEventListener("click",dkViewClose);
+  $("dkvSave").addEventListener("click",dkSaveMeta);
+  $("dkvBody").addEventListener("click",function(e){ var im=e.target.closest(".dkpage"); if(!im) return; var z=im.getAttribute("data-zoom")==="1"; im.setAttribute("data-zoom",z?"0":"1"); im.style.maxWidth=z?"100%":"none"; im.style.width=z?"100%":"220%" });
   $("dkvEdit").addEventListener("click",function(){ dkViewClose(); dkClose(); if(typeof pjOpen==="function") pjOpen("dc") });
   $("dkQ").addEventListener("input",function(){ dk.q=this.value; dkRender() });
   $("dkFile").addEventListener("change",function(){ var fs=[].slice.call(this.files||[]); this.value=""; fs.reduce(function(ch,f){ return ch.then(function(){ return dkUpload(f) }) },Promise.resolve()) });

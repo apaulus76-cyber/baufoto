@@ -98,3 +98,12 @@ html[data-design] #ztChip{border-radius:6px !important}
 #dkDrop[hidden]{display:none}
 .dkdropin{border:3px dashed #fff;border-radius:12px;padding:40px 48px;color:#fff;text-align:center;display:flex;flex-direction:column;gap:8px;font-size:18px;background:rgba(31,41,51,.4)}
 .dkdropin b{font-size:28px}
+/* Dokument-Ansicht muss über der Dokumente-Übersicht (.editor, z-index 30) liegen, sonst ist sie unsichtbar */
+#dkView{z-index:40!important;align-items:center}
+.dkpage{cursor:zoom-in}
+#dkvNote{width:100%;box-sizing:border-box}
+/* Grundriss: Zahlenfelder filigraner (Beschriftungen bleiben). 16 px Schrift, damit iOS nicht zoomt. */
+#fvPanel .snap input[type=text]{width:64px!important;min-height:28px!important;height:28px;padding:1px 5px!important;font-size:16px;box-sizing:border-box}
+#fvPanel .snap select{min-height:28px!important;padding:1px 4px!important}
+#e2box button.small{min-height:30px}
+@media (orientation:landscape) and (max-height:560px){ #fvCmd{padding:2px 8px!important;font-size:11px!important} }
