@@ -76,7 +76,8 @@ var NAV_PANELS=[["notes","notesBtn"],["protModal","protBtn"],["plans","plansBtn"
 function navOpenCount(){return document.querySelectorAll(".editor:not([hidden]),.modal:not([hidden])").length}
 function navMark(){
   var cur="navHome"; NAV_PANELS.forEach(function(p){ if($(p[0])&&!$(p[0]).hidden) cur=p[1] });
-  ["navHome"].concat(NAV_PANELS.map(function(p){return p[1]})).forEach(function(id){ var b=$(id); if(!b) return; if(id===cur) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current") });
+  if(cur==="projSetBtn"&&typeof pj!=="undefined"&&pj.itMode) cur="itBtn";   /* IT und Projekt teilen ein Fenster */
+  ["navHome","itBtn"].concat(NAV_PANELS.map(function(p){return p[1]})).forEach(function(id){ var b=$(id); if(!b) return; if(id===cur) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current") });
 }
 new MutationObserver(navMark).observe(document.body,{subtree:true,attributes:true,attributeFilter:["hidden"]});
 /* offene Fenster der Reihe nach schließen (wie die Esc-Taste), danach das gewünschte öffnen */
@@ -95,6 +96,8 @@ $("rail").addEventListener("click",function(e){
   if(b.id==="chatBtn"){ e.stopPropagation(); pjChat(); return }
   if(!navOpenCount()) return;
   e.stopPropagation();
+  /* Projekt <-> IT: gleiches Fenster, direkt umschalten */
+  if((b.id==="projSetBtn"||b.id==="itBtn")&&$("projSet")&&!$("projSet").hidden&&navOpenCount()===1){ pjOpen(b.id==="itBtn"?"it":undefined); navMark(); return }
   var own=NAV_PANELS.filter(function(p){return p[1]===b.id})[0];
   if(own&&$(own[0])&&!$(own[0]).hidden) return;     // ist schon offen
   navCloseAll(function(){ b.navPass=true; b.click() });
