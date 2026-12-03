@@ -125,14 +125,16 @@ function tpSync(force){
   }).then(function(){
     if(S.project!==proj) return;
     tpPrune(proj,have);
-    var todo=[], tomb=store.get("bf_tpdel",{});
+    var todo=[], tomb=store.get("bf_tpdel",{}), ask=[];
+    if(typeof fmTeamDup==="function") found=fmTeamDup(proj,found,full);   /* gleiches Foto an mehreren Orten in Teams: nur die neueste Fassung laden */
     found.forEach(function(it){
-      if(tomb[proj+"|"+it.loc+"|"+it.base]) return;   /* auf diesem Gerät bewusst gelöscht */
+      if(tomb[proj+"|"+it.loc+"|"+it.base]){ ask.push(it); return }   /* auf diesem Gerät bewusst gelöscht: nur nach Rückfrage neu holen */
       var p=tpLocal(proj,it.loc,it.base);
       if(!p) todo.push({it:it,p:null});
       else if(tpNewer(p,it.e)) todo.push({it:it,p:p});
       else if(tpNoteNewer(p,it.e)) todo.push({it:it,p:p,noteOnly:true});
     });
+    if(ask.length&&typeof fmRefetchAsk==="function"){ fmRefetchAsk(proj,ask).forEach(function(it){ todo.push({it:it,p:null}) }) }
     var i=0, n=todo.length, done=0;
     /* drei Fotos gleichzeitig laden (der Abfrage-Flow erlaubt höchstens 4 parallele Aufrufe) */
     function next(){
