@@ -21,8 +21,8 @@ function v6Head(room,n){
 function v6Mode(){ document.body.setAttribute("data-v6room",v6.all?"all":"room") }
 
 /* ---------- Beschriftung der Leiste und Kopfzeile ---------- */
-var V6_TITLE={navStart:"Start",navHome:"Fotos",notesBtn:"Gespräch",protBtn:"Protokoll",floorBtn:"Grundriss",tasksBtn:"Aufgaben",plansBtn:"Pläne",schedBtn:"Terminplan",statBtn:"Statistik",ovBtn:"Übersicht",projSetBtn:"Projekt",searchBtn:"Suche",settingsBtn:"Einstellungen",chatBtn:"Chat"};
-var V6_MORE=[["plansBtn","Pläne und Pins","--i-plans"],["schedBtn","Terminplan","--i-sched"],["statBtn","Statistik","--i-stat"],["projSetBtn","Projekt: Beteiligte, Status, Vorlagen","--i-proj"],["ovBtn","Übersicht, Berichte, Sicherung","--i-home"],["chatBtn","Teams-Chat","--i-chat"],["searchBtn","Suche","--i-search"],["settingsBtn","Einstellungen","--i-set"]];
+var V6_TITLE={navStart:"Start",navHome:"Fotos",notesBtn:"Gespräch",protBtn:"Protokoll",floorBtn:"Grundriss",tasksBtn:"Aufgaben",plansBtn:"Pläne",schedBtn:"Terminplan",statBtn:"Statistik",ovBtn:"Übersicht",calBtn:"Kalender",projSetBtn:"Projekt",searchBtn:"Suche",settingsBtn:"Einstellungen",chatBtn:"Chat"};
+var V6_MORE=[["plansBtn","Pläne und Pins","--i-plans"],["schedBtn","Terminplan","--i-sched"],["statBtn","Statistik","--i-stat"],["projSetBtn","Projekt: Beteiligte, Status, Vorlagen","--i-proj"],["calBtn","Kalender","--i-sched"],["ovBtn","Übersicht, Berichte, Sicherung","--i-home"],["chatBtn","Teams-Chat","--i-chat"],["searchBtn","Suche","--i-search"],["settingsBtn","Einstellungen","--i-set"]];
 function v6Labels(){
   var on=v6on(), set=function(id,t){ var b=$(id); if(!b) return; var s=b.querySelector("span"); if(s) s.textContent=t };
   set("notesBtn",on?"Gespräch":"Notizen");

@@ -78,6 +78,7 @@ html[data-design="d"] #navStart{order:1} html[data-design="d"] #navHome{order:2}
 html[data-design="d"] #navMore{order:99;margin-top:auto}
 html[data-design="d"] .v6logo{order:0}
 
+html[data-design="d"] #dokBtn{order:3}  /* Start, Fotos, Dokumente (gleiche Zahl wie Aufgaben: dokBtn steht im DOM davor) */
 /* ---------- Kopfzeile ---------- */
 html[data-design="d"] header{background:#fff;border-bottom:1px solid var(--line);padding:0}
 html[data-design="d"] header .wrap{max-width:none;display:flex;align-items:center;gap:12px;padding:0 20px;min-height:var(--hh);flex-wrap:wrap}
@@ -332,5 +333,5 @@ html[data-design="d"] .v6-ic{display:inline-flex;align-items:center;justify-cont
 html[data-design="d"] #rail #itBtn{display:flex}
 html[data-design="d"] #itBtn{--ic:var(--v6-net)}
 html[data-design="d"] #itBtn::before{content:"";flex:none;display:inline-block;width:22px;height:22px;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
-html[data-design="d"] #itBtn{order:7} html[data-design="d"] #plansBtn{order:8} html[data-design="d"] #schedBtn{order:9} html[data-design="d"] #statBtn{order:10} html[data-design="d"] #projSetBtn{order:11} html[data-design="d"] #ovBtn{order:12} html[data-design="d"] #chatBtn{order:13} html[data-design="d"] #searchBtn{order:14} html[data-design="d"] #settingsBtn{order:15}
+html[data-design="d"] #itBtn{order:7} html[data-design="d"] #plansBtn{order:8} html[data-design="d"] #schedBtn{order:9} html[data-design="d"] #calBtn{order:9} html[data-design="d"] #statBtn{order:10} html[data-design="d"] #projSetBtn{order:11} html[data-design="d"] #ovBtn{order:12} html[data-design="d"] #chatBtn{order:13} html[data-design="d"] #searchBtn{order:14} html[data-design="d"] #settingsBtn{order:15}
 @media (min-width:700px){ html[data-design="d"] #settingsBtn{margin-top:0} }

@@ -120,6 +120,7 @@ function shDownAtt(pr){
     var got=0, skip=0;
     return list.reduce(function(ch,g){ return ch.then(function(){
       var key=shKeyOf(g.slug,pr);
+      if(typeof dkOnlineOnly==="function"&&dkOnlineOnly(key)){ skip++; return }   /* auf diesem Gerät als „nur online“ markiert */
       return rmDocGet(key).then(function(have){
         if(have&&have.pages&&have.pages.length&&(have.time||0)>=g.t){ skip++; return }
         var pages=[], i=1;

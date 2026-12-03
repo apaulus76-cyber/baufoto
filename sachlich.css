@@ -107,3 +107,15 @@ html[data-design] #ztChip{border-radius:6px !important}
 #fvPanel .snap select{min-height:28px!important;padding:1px 4px!important}
 #e2box button.small{min-height:30px}
 @media (orientation:landscape) and (max-height:560px){ #fvCmd{padding:2px 8px!important;font-size:11px!important} }
+
+/* Notiz/Gespräch/Protokoll an einem Ort */
+#bsMode{position:absolute;right:10px;top:64px;z-index:6;display:flex;align-items:center;gap:6px;padding:4px 6px;background:rgba(243,245,248,.94);border:1px solid #C9D0D8;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.25);touch-action:pan-y}
+#bsMode button{min-height:40px;padding:0 16px;border-radius:999px;border:1px solid #C9D0D8;background:#fff;font-weight:600}
+#bsMode button[aria-pressed=true]{background:#1F2933;color:#fff;border-color:#1F2933}
+#bsMode .bshint{display:none}
+html[data-design="d"] #notesBtn{display:none}
+
+.dkst{display:inline-block;margin:4px 0 0;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:#E8ECF1;color:#3b4654}
+.dkst-off{background:#DFF3E4;color:#1d5a2c}.dkst-on{background:#FFF1CC;color:#6b4a00}.dkst-wait{background:#E3EEFB;color:#1b4f8a}.dkst-dl{background:#E3EEFB;color:#1b4f8a}
+.dkvbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+#noteEd.v6live #bsMode{right:392px}

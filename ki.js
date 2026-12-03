@@ -4,10 +4,18 @@
    Anfrage: POST {key, text}  ->  Antwort: {"ok":true,"text":"…"}. Ohne eingetragene Adresse bleibt alles wie bisher (Zwischenablage). */
 /* Die Firmen-KI läuft als Fall „ki“ im Flow „BauLog-Kalender“: dieselbe Adresse, kein eigenes Feld nötig */
 function kiUrl(){ return store.get("bf_kiurl","")||store.get("bf_calurl","") }
-function kiAsk(text){
+/* Austauschbare KI: jeder Anbieter ist ein Eintrag mit ask(text)->Promise<Text>. Neuer Anbieter (z. B. ChatGPT, sobald die Firma ihn freigibt) = ein weiterer Eintrag,
+   der Rest der App ruft nur kiAsk() auf. Bis dahin bleibt „copilot“ der Standard. */
+var KI_PROV={
+  copilot:{name:"Firmen-Copilot (BauLog-KI)",ready:true,ask:function(text){ return kiFlow("copilot",text) }},
+  chatgpt:{name:"ChatGPT (sobald von der Firma freigegeben)",ready:false,ask:function(text){ return kiFlow("chatgpt",text) }}
+};
+function kiProv(){ var k=store.get("bf_kiprov","copilot"); return KI_PROV[k]&&KI_PROV[k].ready?k:"copilot" }
+function kiAsk(text){ return KI_PROV[kiProv()].ask(text) }
+function kiFlow(prov,text){
   var c=getCfg(), u=kiUrl(); if(!u) return Promise.reject(new Error("Keine Adresse für „BauLog-KI“ eingetragen."));
   var ctl=window.AbortController?new AbortController():null, to=setTimeout(function(){ if(ctl) ctl.abort() },120000);
-  return fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:c.key,op:"ki",text:String(text).slice(0,60000)}),signal:ctl?ctl.signal:undefined}).then(function(r){
+  return fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:c.key,op:"ki",provider:prov,text:String(text).slice(0,60000)}),signal:ctl?ctl.signal:undefined}).then(function(r){
     clearTimeout(to);
     return r.text().then(function(t){ var j=null; try{ j=JSON.parse(t) }catch(e){}
       if(r.status===200&&j&&j.ok&&typeof j.text==="string") return j.text;
@@ -48,4 +56,22 @@ function kiJson(t){ t=String(t||"").trim(); var m=/```(?:json)?\s*([\s\S]*?)```/
       protCheck(); toast("Die Firmen-KI hat das Formular ausgefüllt. Bitte prüfen, dann ablegen.");
     },function(e){ $("kiSt").textContent=e.message+" Die Notizen bleiben stehen." }).then(function(){ go.disabled=false });
   });
+
+  /* Notiz direkt von der KI auswerten lassen: Text der Notiz -> Protokollformular -> Protokoll öffnen */
+  window.kiNote=function(){
+    var tx=(typeof ntTextForCopy==="function"&&ntTextForCopy())||""; tx=String(tx).trim();
+    if(!tx){ toast("In der Notiz steht noch kein getippter Text. Handschrift kann die KI hier nicht lesen: bitte „Ganze Notiz als Bild kopieren“ nutzen."); return }
+    if(!kiUrl()){ toast("Keine KI-Adresse eingetragen (Optionen)."); return }
+    var btn=$("bsKi"); if(btn) btn.disabled=true; toast("Die KI wertet die Notiz aus … (bis zu einer Minute)");
+    kiAsk(PROT_PROMPT+tkPromptBlock(S.project)+"\n\nMEINE NOTIZEN\n"+tx).then(function(t){
+      if(typeof openProt==="function") openProt();
+      setTimeout(function(){ $("protJson").value=kiJson(t); pf.dirty=false; protCheck(); toast("Die KI hat das Protokoll ausgefüllt. Bitte prüfen.") },400);
+    },function(e){ toast(e.message) }).then(function(){ if(btn) btn.disabled=false });
+  };
+  /* Auswahl des Anbieters in den Einstellungen */
+  var kf=$("cfgKiUrl"), kfl=kf&&kf.closest(".field");
+  if(kfl){ var pd=document.createElement("div"); pd.className="field";
+    pd.innerHTML='<label for="cfgKiProv">KI-Anbieter</label><select id="cfgKiProv">'+Object.keys(KI_PROV).map(function(k){ return '<option value="'+k+'"'+(KI_PROV[k].ready?"":" disabled")+'>'+KI_PROV[k].name+'</option>' }).join("")+'</select>';
+    kfl.parentNode.insertBefore(pd,kfl); $("cfgKiProv").value=kiProv();
+    $("cfgKiProv").addEventListener("change",function(){ store.set("bf_kiprov",this.value) }) }
 })();

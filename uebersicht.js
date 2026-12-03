@@ -73,9 +73,26 @@ function ovCal(){
   if(!ov.ref) ov.ref=sdToday();
   var ev=ovEvents(), today=sdToday(), d=new Date(ov.ref*864e5), h='';
   h+='<div class="row" style="margin-bottom:8px;flex-wrap:wrap"><button type="button" class="small" data-ov="prev">‹</button><button type="button" class="small" data-ov="heute">Heute</button><button type="button" class="small" data-ov="next">›</button>'+
-    ['day|Tag','week|Woche','month|Monat'].map(function(v){v=v.split("|"); return '<button type="button" class="small'+(ov.view===v[0]?' primary':'')+'" data-ov="view:'+v[0]+'">'+v[1]+'</button>'}).join("")+
+    ['agenda|Agenda','day|Tag','week|Woche','month|Monat','year|Jahr'].map(function(v){v=v.split("|"); return '<button type="button" class="small'+(ov.view===v[0]?' primary':'')+'" data-ov="view:'+v[0]+'">'+v[1]+'</button>'}).join("")+
     '<label class="chk" style="margin:0 6px"><input type="checkbox" id="ovMine"'+(ov.mine?' checked':'')+'><span>Nur meine'+(ovMe()?' ('+esc(ovMe())+')':'')+'</span></label></div>';
-  if(ov.view==="day"){
+  if(ov.view==="agenda"){
+    /* Agenda: die nächsten 60 Tage ab dem gewählten Tag, nur Tage mit Einträgen */
+    var cnt=0, from=ov.ref;
+    h+='<h3 style="margin:6px 0">Agenda ab '+esc(sdFmt(from))+'</h3>';
+    for(var a=from;a<from+60;a++){ var l2=ev[a]||[], hol2=sdHolName(a); if(!l2.length&&!hol2) continue; cnt++;
+      h+='<div class="ovday'+(a===today?' today':'')+'" data-ovd="'+a+'"><b>'+esc(sdLong(a))+'</b>'+ovDayHtml(a,ev,true)+'</div>' }
+    if(!cnt) h+='<div class="empty">In den nächsten 60 Tagen gibt es keine Einträge.</div>';
+  } else if(ov.view==="year"){
+    var yy=d.getUTCFullYear(); h+='<h3 style="margin:6px 0">'+yy+'</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px">';
+    for(var mm=0;mm<12;mm++){
+      var f1=Math.round(Date.UTC(yy,mm,1)/864e5), l1=Math.round(Date.UTC(yy,mm+1,0)/864e5), st1=f1-((sdDow(f1)+6)%7);
+      h+='<div class="ovday" style="padding:6px"><b>'+['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'][mm]+'</b><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;font-size:11px;text-align:center;margin-top:4px">';
+      for(var n3=st1;n3<=l1||(n3-st1)%7;n3++){ var inm2=n3>=f1&&n3<=l1, has=inm2&&(ev[n3]||[]).length;
+        h+='<span data-ovd="'+n3+'" style="padding:3px 0;border-radius:6px;'+(inm2?'':'opacity:.25;')+(n3===today?'background:#2563EB;color:#fff;':has?'background:#DBE7FF;font-weight:700;':'')+(sdHolName(n3)&&inm2?'color:#B3261E;':'')+'">'+new Date(n3*864e5).getUTCDate()+'</span>' }
+      h+='</div></div>';
+    }
+    h+='</div>';
+  } else if(ov.view==="day"){
     h+='<h3 style="margin:6px 0">'+esc(sdLong(ov.ref))+'</h3>'+(ovDayHtml(ov.ref,ev,true)||'<div class="empty">Keine Einträge.</div>');
   } else if(ov.view==="week"){
     var mo=ov.ref-((sdDow(ov.ref)+6)%7);
@@ -176,6 +193,7 @@ function ovRender(){
 }
 function ovOpen(tab){ ov.tab=tab||ov.tab; $("overview").hidden=false; ovRender() }
 $("ovBtn").addEventListener("click",function(){ovOpen()});
+$("calBtn").addEventListener("click",function(){ ovOpen("cal") });
 $("ovClose").addEventListener("click",function(){$("overview").hidden=true});
 document.addEventListener("keydown",function(e){ if(e.key==="Escape"&&!$("overview").hidden){ e.stopImmediatePropagation(); $("overview").hidden=true } },true);
 $("ovTabs").addEventListener("click",function(e){ var b=e.target.closest("[data-ovt]"); if(!b) return; ov.tab=b.getAttribute("data-ovt"); ovRender() });
@@ -183,7 +201,7 @@ $("ovBody").addEventListener("click",function(e){
   var cell=e.target.closest("[data-ovd]"); if(cell&&!e.target.closest("[data-ov]")){ ov.ref=+cell.getAttribute("data-ovd"); ov.view="day"; ovRender(); return }
   var b=e.target.closest("[data-ov]"); if(!b) return; var a=b.getAttribute("data-ov"), pr=S.project;
   if(a==="scope:all"||a==="scope:one"){ ov.scope=a==="scope:all"?"all":"one"; ovRender(); return }
-  if(a==="prev"||a==="next"){ var s=a==="next"?1:-1, d=new Date(ov.ref*864e5); ov.ref=ov.view==="day"?ov.ref+s:ov.view==="week"?ov.ref+7*s:Math.round(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+s,1)/864e5); ovRender(); return }
+  if(a==="prev"||a==="next"){ var s=a==="next"?1:-1, d=new Date(ov.ref*864e5); ov.ref=ov.view==="day"?ov.ref+s:ov.view==="week"?ov.ref+7*s:ov.view==="agenda"?ov.ref+30*s:ov.view==="year"?Math.round(Date.UTC(d.getUTCFullYear()+s,0,1)/864e5):Math.round(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+s,1)/864e5); ovRender(); return }
   if(a==="heute"){ ov.ref=sdToday(); ovRender(); return }
   if(a.indexOf("view:")===0){ ov.view=a.slice(5); ovRender(); return }
   if(a==="mgCsv"){ deliver(csvBlob([["Nr.","Bereich","Kommentar","Zuständig","Status"]].concat(ovMgRows())),safeName("Maengelliste_"+pr)+".csv","text/csv"); return }

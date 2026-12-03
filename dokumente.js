@@ -53,6 +53,16 @@ function dkTfPump(){
   }).catch(function(){}).then(function(){ dk.busy=false });
 }
 
+/* Offline-Status je Anhang (gilt nur für dieses Gerät): „nur online“ = Datei nicht auf dem Gerät halten, Eintrag bleibt sichtbar */
+function dkOnlineOnly(key){ return !!(store.get("bf_dkon",{})||{})[key] }
+function dkSetOnline(key,on){ var m=store.get("bf_dkon",{})||{}; if(on) m[key]=1; else delete m[key]; store.set("bf_dkon",m) }
+function dkStatus(pr,d,have){
+  var key="d|"+pr+"|"+d.id;
+  if(!d.at&&!have) return d.u?{k:"link",t:"Link (nur online)"}:{k:"none",t:"ohne Anhang"};
+  if(have) return dkOnlineOnly(key)?{k:"dl",t:"Auf dem Gerät (vorübergehend)"}:{k:"off",t:"Offline verfügbar"};
+  if(dkOnlineOnly(key)) return {k:"on",t:"Nur online · nicht auf dem Gerät"};
+  return {k:"wait",t:"Wird geholt … (noch nicht offline)"};
+}
 function dkDocs(pr){ try{ return pjLive(pjGet(pr),"dc") }catch(e){ return [] } }
 function dkDate(t){ if(!t) return ""; var d=new Date(t); return pad(d.getDate())+"."+pad(d.getMonth()+1)+"."+d.getFullYear() }
 function dkItems(){
@@ -77,6 +87,13 @@ function dkRender(){
     if(x.team) meta+=" · "+x.team;
     return '<button type="button" class="dkt" data-dk="'+x.kind+'" data-id="'+esc(x.id)+'"><span class="dkimg">'+(x.thumb?'<img alt="" src="'+x.thumb+'">':'<span class="dkph" aria-hidden="true">'+(x.kind==="dc"?"PDF":"PLAN")+'</span>')+'</span><span class="dkn">'+esc(x.title)+'</span><span class="dkm">'+esc(meta)+'</span></button>';
   }).join(""):'<div class="empty">'+(dk.q?"Nichts gefunden.":"Noch keine Dokumente. Tippe auf „+ PDF oder Foto“ oder zieh eine Datei (z. B. einen PDF-Anhang aus Outlook) einfach in das BauLog-Fenster. Sie erscheint danach auf allen deinen Geräten und im Teams-Ordner.")+'</div>';
+  it.filter(function(x){return x.kind==="dc"}).forEach(function(x){
+    var dd=dkDocs(pr).filter(function(q){return q.id===x.id})[0]; if(!dd) return;
+    rmDocGet("d|"+pr+"|"+x.id).then(function(r){
+      var have=!!(r&&r.pages&&r.pages.length), st=dkStatus(pr,dd,have), t=document.querySelector('#dkGrid [data-dk="dc"][data-id="'+x.id+'"]'); if(!t||t.querySelector(".dkst")) return;
+      var sp=document.createElement("span"); sp.className="dkst dkst-"+st.k; sp.textContent=st.t; t.appendChild(sp);
+    });
+  });
   it.filter(function(x){return x.kind==="dc"&&x.pages}).forEach(function(x){
     dkThumb(pr,x.id).then(function(u){ if(!u) return; var b=document.querySelector('#dkGrid [data-dk="dc"][data-id="'+x.id+'"] .dkimg'); if(b) b.innerHTML='<img alt="" src="'+u+'">' });
   });
@@ -94,6 +111,9 @@ function dkView(id){
   rmDocGet("d|"+pr+"|"+id).then(function(r){
     if(dk.open!==id) return;
     var h=(r&&r.pages&&r.pages.length)?r.pages.map(function(pg,i){ return '<img class="dkpage" alt="Seite '+(i+1)+'" src="'+pg.u+'" data-zoom="0">' }).join(""):'<div class="help">Zu diesem Dokument ist hier noch keine Datei vorhanden.'+(d.at?' Sie wird gerade von einem anderen Gerät geholt, bitte gleich nochmal öffnen.':'')+'</div>';
+    var have=!!(r&&r.pages&&r.pages.length), st=dkStatus(pr,d,have), key="d|"+pr+"|"+id;
+    var bt=(d.at||have)?(have?'<button type="button" class="small" id="dkvOn">Nur online halten (Speicher freigeben)</button>':'<button type="button" class="small primary" id="dkvOff">Für offline laden</button>'):"";
+    h='<div class="dkvbar"><span class="dkst dkst-'+st.k+'">'+esc(st.t)+'</span> '+bt+'</div>'+h;
     if(d.tf) h='<p class="help">Original liegt in Teams im Ordner „'+esc(d.tf.o)+'“.</p>'+h;
     if(d.u) h='<p><a href="'+esc(d.u)+'" target="_blank" rel="noopener noreferrer">Original in SharePoint öffnen</a></p>'+h;
     $("dkvBody").innerHTML=h;
@@ -140,7 +160,14 @@ function dkUpload(file){
   $("dkClose").addEventListener("click",dkClose);
   $("dkvClose").addEventListener("click",dkViewClose);
   $("dkvSave").addEventListener("click",dkSaveMeta);
-  $("dkvBody").addEventListener("click",function(e){ var im=e.target.closest(".dkpage"); if(!im) return; var z=im.getAttribute("data-zoom")==="1"; im.setAttribute("data-zoom",z?"0":"1"); im.style.maxWidth=z?"100%":"none"; im.style.width=z?"100%":"220%" });
+  $("dkvBody").addEventListener("click",function(e){
+    var pr=S.project, id=dk.open, key="d|"+pr+"|"+id;
+    if(e.target.id==="dkvOn"){ dkSetOnline(key,true); rmDocDel(key).then(function(){ delete dk.thumbs[pr+"|"+id]; dkView(id); dkRender(); toast("Nur noch online: Speicher auf diesem Gerät ist frei.") }); return }
+    if(e.target.id==="dkvOff"){
+      if(navigator.onLine===false){ toast("Zum Laden brauchst du Internet."); return }
+      dkSetOnline(key,false); e.target.disabled=true; e.target.textContent="Wird geladen …";
+      (typeof shDownAtt==="function"?shDownAtt(pr):Promise.resolve()).then(function(){ dkView(id); dkRender() },function(){ toast("Laden hat nicht geklappt."); dkView(id) }); return }
+    var im=e.target.closest(".dkpage"); if(!im) return; var z=im.getAttribute("data-zoom")==="1"; im.setAttribute("data-zoom",z?"0":"1"); im.style.maxWidth=z?"100%":"none"; im.style.width=z?"100%":"220%" });
   $("dkvEdit").addEventListener("click",function(){ dkViewClose(); dkClose(); if(typeof pjOpen==="function") pjOpen("dc") });
   $("dkQ").addEventListener("input",function(){ dk.q=this.value; dkRender() });
   $("dkFile").addEventListener("change",function(){ var fs=[].slice.call(this.files||[]); this.value=""; fs.reduce(function(ch,f){ return ch.then(function(){ return dkUpload(f) }) },Promise.resolve()) });

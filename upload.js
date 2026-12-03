@@ -32,17 +32,21 @@ function noteAllUp(n){return noteNames(n).every(function(x){return n.up[x]})}
 function projForFlow(name){return S.plist.indexOf(name)>=0?name:safeName(name)}
 function pnQueue(){ return store.get("bf_pnew",[]) }
 function pnPending(name){ return pnQueue().some(function(x){return x.name===name}) }
+var UP_PAR=3, upFly={};   /* bis zu 3 Dateien gleichzeitig; upFly merkt, was gerade unterwegs ist */
+function upFlyN(){ return Object.keys(upFly).filter(function(k){return k!=="#s"}).length }
 function nextJob(){
+  if(upFly["#s"]) return null;   /* Pläne/Aufgaben/Dokumente laufen einzeln */
   var list=S.photos.slice().sort(function(a,b){return a.time-b.time});
   for(var i=0;i<list.length;i++){
     var p=list[i]; if(p.fail||p.deleted||pnPending(p.project)) continue;
-    var pend=pendingParts(p); if(pend.length) return {p:p,k:pend[0]};
+    var pend=pendingParts(p).filter(function(k){return !upFly[p.id+"|"+k]}); if(pend.length) return {p:p,k:pend[0]};
   }
   var ns=S.notes.slice().sort(function(a,b){return a.time-b.time});
   for(var j=0;j<ns.length;j++){
     var n=ns[j]; if(n.fail||n.deleted||!n.ready||pnPending(n.project)) continue;
-    var nms=noteNames(n); for(var pg=0;pg<nms.length;pg++){ if(!n.up[nms[pg]]) return {n:n,i:pg,name:nms[pg]}; }
+    var nms=noteNames(n); for(var pg=0;pg<nms.length;pg++){ if(!n.up[nms[pg]]&&!upFly[n.id+"|"+nms[pg]]) return {n:n,i:pg,name:nms[pg]}; }
   }
+  if(upFlyN()>0) return null;   /* erst die laufenden Fotos fertig, dann Pläne/Aufgaben/Dokumente */
   return plNextJob()||tkNextJob()||(typeof dgNextJob==="function"?dgNextJob():null);
 }
 // Ergebnis: ok | dup | auth | bad | nofolder | retry | net
@@ -119,7 +123,7 @@ function vrRecheck(){
   var c=getCfg(); if(!c||!c.listUrl||!online()||S.pumping) return Promise.resolve();
   var grp={}, lim=Date.now()-30*864e5;
   S.photos.forEach(function(p){
-    if(p.deleted||p.fail||p.time<lim||pendingParts(p).length||(p.vk&&p.vk.jpg)||p.vchk) return;
+    if(p.deleted||p.fail||p.time<lim||pendingParts(p).length||(p.vk&&p.vk.jpg)||(p.vchk||0)>=3) return;
     var k=p.project+"|"+p.loc; if(vrDone[k]) return; (grp[k]=grp[k]||[]).push(p);
   });
   var keys=Object.keys(grp), n=0;
@@ -129,14 +133,21 @@ function vrRecheck(){
       vrDone[k]=1;
       var saves=[];
       ps.forEach(function(p){
-        if(fl===null||(fl.length<900&&!vrHas(fl,jname(p)))){ p.up.jpg=false; p.vchk=1; n++; saves.push(savePhoto(p)) }
+        if(fl===null||(fl.length<900&&!vrHas(fl,jname(p)))){ p.vchk=(p.vchk||0)+1; if(p.vchk>=3){ p.fail={part:"jpg",msg:"Der Flow hat die Datei angenommen, sie liegt aber nach mehreren Versuchen nicht im Teams-Ordner „"+p.project+" / 02 Fotos / "+safeName(p.loc)+"“. Bitte den Flow „Baufoto-Upload“ prüfen (Laufverlauf)."} } else { p.up.jpg=false; n++ } saves.push(savePhoto(p)) }
         else if(vrHas(fl,jname(p))){ p.vk=p.vk||{}; p.vk.jpg=true; saves.push(savePhoto(p)) }
       });
       return Promise.all(saves);
     },function(){});
   }) },Promise.resolve()).then(function(){
-    if(n){ renderStatus(); renderList(); toast(n+" Foto(s) waren als „im Team“ markiert, liegen aber nicht im Teams-Ordner. Sie werden jetzt erneut hochgeladen."); pump() }
+    renderStatus(); renderList();
+    if(n){ toast(n+" Foto(s) waren als „im Team“ markiert, liegen aber nicht im Teams-Ordner. Sie werden jetzt erneut hochgeladen."); pump() }
   });
+}
+/* Einmal je Ordner prüfen, ob die eben hochgeladenen Fotos wirklich in Teams liegen (ersetzt die Prüfung nach jeder Datei) */
+function vrBatch(){
+  var t=S.vrTouched||{}; S.vrTouched={};
+  Object.keys(t).forEach(function(k){ delete vrDone[k] });
+  setTimeout(function(){ try{ vrRecheck() }catch(e){} },6000);   /* SharePoint braucht manchmal einige Sekunden, bis die Datei gelistet wird */
 }
 setTimeout(function(){ try{ vrRecheck(); ortRun() }catch(e){} },9000);
 window.addEventListener("online",function(){ setTimeout(function(){ ortRun() },2500) });
@@ -168,10 +179,12 @@ function pump(){
   function step(){
     var job=nextJob();
     if(!job){S.current=null;return Promise.resolve("idle")}
-    if(job.pl) return plStep(job,cfg,step);
-    if(job.tk) return tkStep(job,cfg,step);
-    if(job.dg) return dgStep(job,cfg,step);
-    var o=job.p||job.n;
+    if(job.pl||job.tk||job.dg){
+      upFly["#s"]=1; function nx(){ delete upFly["#s"]; return step() }
+      var sr=job.pl?plStep(job,cfg,nx):job.tk?tkStep(job,cfg,nx):dgStep(job,cfg,nx);
+      return Promise.resolve(sr).then(function(r){ delete upFly["#s"]; return r },function(e){ delete upFly["#s"]; throw e });
+    }
+    var o=job.p||job.n, fkey=o.id+"|"+(job.p?job.k:job.name); upFly[fkey]=1;
     S.current=o.id; renderStatus(); renderList(); renderNoteList();
     var prep;
     if(job.p){
@@ -182,7 +195,7 @@ function pump(){
     }
     var mk=o.project+"|"+(job.p?o.loc:job.n.folder);
     var plx=null;
-    return prep.then(function(pl){ plx=pl; if((S.mkdirOk&&S.mkdirOk[mk])||S.plist.indexOf(o.project)>=0) pl.create=true; return sendRaw(cfg,pl)}).then(function(r){
+    return prep.then(function(pl){ plx=pl; if((S.mkdirOk&&S.mkdirOk[mk])||S.plist.indexOf(o.project)>=0) pl.create=true; return sendRaw(cfg,pl)}).then(function(r){ delete upFly[fkey]; return r },function(e){ delete upFly[fkey]; throw e }).then(function(r){
       function save(){return job.p?savePhoto(job.p):saveNote(job.n)}
       function after(){renderStatus();renderList();renderNoteList();return step()}
       if(r==="ok"||r==="dup"){
@@ -191,18 +204,9 @@ function pump(){
           if(job.p){ job.p.up[job.k]=true; if(ver){ job.p.vk=job.p.vk||{}; job.p.vk[job.k]=true } } else job.n.up[job.name]=true;
           S.retryMs=15000; return save().then(after);
         }
-        // Fotos: „im Team“ erst, wenn die Datei in SharePoint wirklich aufgelistet wird
-        return vrCheck(plx).then(function(v){
-          if(v==="ok") return markUp(true);
-          if(v==="unk") return markUp(false);       // Abfrage-Flow nicht erreichbar oder nicht eingerichtet: nicht geprüft
-          o.miss=(o.miss||0)+1;
-          if(v==="nofolder"){ S.mkdirOk=S.mkdirOk||{}; S.mkdirOk[mk]=true }
-          if(o.miss>=4){
-            o.fail={part:job.k||job.name,msg:"Der Flow hat die Datei angenommen, sie liegt aber nach mehreren Versuchen nicht im Teams-Ordner „"+o.project+" / "+(job.p?"02 Fotos":NOTE_AREA)+" / "+(job.p?safeName(o.loc):job.n.folder)+"“. Bitte den Flow „Baufoto-Upload“ prüfen (Laufverlauf)."};
-            return save().then(after);
-          }
-          return save().then(function(){ renderList(); return "retry" });
-        });
+        /* Prüfung gebündelt: nach dem Hochladen einmal je Ordner (vrBatch), nicht nach jeder Datei */
+        S.vrTouched=S.vrTouched||{}; S.vrTouched[o.project+"|"+(job.p?o.loc:job.n.folder)]=1;
+        return markUp(false);
       }
       if(r==="bad"){
         o.fail={part:job.k||job.name,msg:"Der Flow hat die Datei abgelehnt (400). Prüfe Namen und Dateigröße."};
@@ -221,11 +225,14 @@ function pump(){
       return r;   // net / retry
     });
   }
-  return step().then(function(r){
+  var pool=[]; for(var w=0;w<UP_PAR;w++) pool.push(step());
+  return Promise.all(pool).then(function(rs){
+    var r=rs.filter(function(x){return x&&x!=="idle"})[0]||"idle";
     S.pumping=false; wakeOff(); S.current=null; renderStatus(); renderList(); renderNoteList();
     if(r==="net"||r==="retry"||r==="timeout") schedulePump();
+    else if(r!=="auth"){ if(nextJob()) return pump(); vrBatch() }
     try{ ortRun() }catch(e){}
-  },function(){S.pumping=false; wakeOff();S.current=null;renderStatus();renderList();renderNoteList();schedulePump()});
+  },function(){ upFly={};S.pumping=false; wakeOff();S.current=null;renderStatus();renderList();renderNoteList();schedulePump()});
 }
 
 /* ---------- Projektliste (aus den Teams-Ordnern) ---------- */

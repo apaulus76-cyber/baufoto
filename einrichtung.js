@@ -50,7 +50,7 @@ function ezStatus(){
     else done("Code markiert, bitte kopieren.");
   });
   $("ezUse").addEventListener("click",function(){
-    try{ var o=ezRead($("ezIn").value), n=ezApply(o); $("ezIn").value=""; $("ezMsg").textContent=n+" Einstellungen übernommen. Die Projektliste wird neu geladen."; state(); toast("Einrichtung übernommen."); try{ refreshList(true) }catch(e){} try{ pnRetry() }catch(e){} }
+    try{ var o=ezRead($("ezIn").value), n=ezApply(o); $("ezIn").value=""; $("ezMsg").textContent=n+" Einstellungen übernommen. Die Projektliste wird neu geladen."; state(); toast("Einrichtung übernommen."); try{ refreshList(true) }catch(e){} try{ pnRetry() }catch(e){} setTimeout(function(){ try{ pnAfterCode() }catch(e){} },2500) }
     catch(e){ $("ezMsg").textContent=e.message||"Der Code ist unvollständig. Bitte komplett kopieren." }
   });
 
@@ -77,14 +77,28 @@ function ezStatus(){
     if(loc.length) h+=(h?"<br>":"")+"Nur auf diesem Gerät: "+loc.map(function(p){ return "<b>"+esc(p)+"</b> <button type=\"button\" class=\"small\" data-pnmake=\""+esc(p)+"\">In Teams anlegen</button>" }).join(" ");
     el.innerHTML=h;
   }
+  /* Projekt, das nur auf diesem Gerät existiert, in Teams anlegen lassen (Warteschlange, wird jede Minute wiederholt) */
+  function pnMake(mk){
+    var url=store.get("bf_nurl",""), cfg=getCfg();
+    if(!url||!cfg){ toast("Auf diesem Gerät fehlt die Adresse „Projekt in Teams anlegen“ (Einstellungen → Code einfügen)."); return false }
+    if(!ovNameOk(mk)){ toast("Der Projektname enthält Zeichen, die Teams nicht erlaubt."); return false }
+    var body={key:cfg.key,action:"createProject",name:mk,project:mk,standard:"dent",folders:OV_FOLDERS,fotoOrte:DEFAULT_LOCS,outlook:OV_OUTLOOK};
+    var q=pnQueue(); if(!q.some(function(x){return x.name===mk})){ q.push({name:mk,url:url,body:body}); store.set("bf_pnew",q) }
+    return true;
+  }
+  function localOnly(){ var q=pnQueue().map(function(x){return x.name}); return (S.projects||[]).filter(function(p){ return S.plist.length&&S.plist.indexOf(p)<0&&q.indexOf(p)<0&&p!=="Mein Projekt" }) }
+  window.pnLocalOnly=localOnly; window.pnMake=pnMake;
+  /* nach dem Einfügen eines Codes: Projekte, die bisher nur auf diesem Gerät liegen, anbieten */
+  window.pnAfterCode=function(){
+    var l=localOnly(); if(!l.length||!store.get("bf_nurl","")) return;
+    if(window.confirm("Diese Projekte gibt es bisher nur auf diesem Gerät, nicht in Teams:\n\n"+l.join("\n")+"\n\nJetzt in Teams anlegen (Kanal und Ordner)?")){
+      l.forEach(pnMake); toast("Wird in Teams angelegt …"); try{ pnRetry() }catch(x){} setTimeout(waitInfo,300); setTimeout(function(){ try{ refreshList(true) }catch(x){} waitInfo() },15000);
+    }
+  };
   document.addEventListener("click",function(e){
     var mk=e.target&&e.target.getAttribute&&e.target.getAttribute("data-pnmake");
     if(mk){
-      var url=store.get("bf_nurl",""), cfg=getCfg();
-      if(!url||!cfg){ toast("Auf diesem Gerät fehlt die Adresse „Projekt in Teams anlegen“ (Einstellungen → Code einfügen)."); return }
-      if(!ovNameOk(mk)){ toast("Der Projektname enthält Zeichen, die Teams nicht erlaubt."); return }
-      var body={key:cfg.key,action:"createProject",name:mk,project:mk,standard:"dent",folders:OV_FOLDERS,fotoOrte:DEFAULT_LOCS,outlook:OV_OUTLOOK};
-      var q=pnQueue(); if(!q.some(function(x){return x.name===mk})){ q.push({name:mk,url:url,body:body}); store.set("bf_pnew",q) }
+      if(!pnMake(mk)) return;
       toast("„"+mk+"“ wird in Teams angelegt …"); try{ pnRetry() }catch(x){} setTimeout(waitInfo,300); setTimeout(function(){ try{ refreshList(true) }catch(x){} waitInfo() },15000); return;
     }
     if(e.target&&e.target.id==="pnWaitGo"){ try{ pnRetry() }catch(x){} toast("Wird erneut versucht …"); setTimeout(waitInfo,4000) } });
