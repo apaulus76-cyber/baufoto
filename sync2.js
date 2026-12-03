@@ -10,14 +10,13 @@ var SY_AREA="03 Notizen", SY_LOC="_sync";
 var sy={busy:false,last:0,del:{},msg:""};
 function syDev(){ var d=store.get("bf_dev",""); if(!d){ d="d"+Math.random().toString(36).slice(2,8); store.set("bf_dev",d) } return d }
 function syOk(pr){ var c=getCfg(); return !!(pr&&c&&c.listUrl&&c.url&&online()&&S.plist.indexOf(pr)>=0&&!(typeof pnPending==="function"&&pnPending(pr))) }
-/* Takt: WLAN 5 s, Mobilfunk 15 s, unbekannt 10 s (iPad-Safari verrät die Verbindungsart nicht). Einstellbar: bf_synctakt = auto|5|15 */
+/* Takt der Abfragen an Teams (siehe syTakt0) */
 function syTakt(){ var b=syTakt0(), f=typeof remCalm==="function"?remCalm():1; return Math.min(300000,b*f) }
 function syTakt0(){
-  var m=store.get("bf_synctakt","auto"); if(m==="5") return 5000; if(m==="15") return 15000;
-  var c=navigator.connection||{};
-  if(c.type==="wifi"||c.type==="ethernet") return 5000;
-  if(c.type==="cellular"||c.saveData||/^(slow-2g|2g|3g)$/.test(c.effectiveType||"")) return 15000;
-  return 10000;
+  /* Der Abfrage-Flow läuft im Besitzer-Plan mit begrenztem Kontingent: zu häufiges Nachfragen lässt Power Automate ihn für Minuten bremsen.
+     Darum standardmäßig nur alle 45 s (statt 5–15 s). Optionen: bf_synctakt = auto (45 s) | 5 (20 s, schneller) | 15 (90 s, sparsam) */
+  var m=store.get("bf_synctakt","auto"); if(m==="5") return 20000; if(m==="15") return 90000;
+  return 45000;
 }
 function syPath(loc,area){ return {location:loc||"",area:area||""} }   /* der Abfrage-Flow erlaubt nur Bereich „03 Notizen“ plus Ort, nicht „03 Notizen/_sync“ */
 function syFiles(pr,loc,area){ var q=syPath(loc,area); loc=q.location; area=q.area; return remCall({action:"files",project:projForFlow(pr),location:loc,area:area}).then(function(j){return (j&&j.files)||[]},function(e){ if(e&&e.code===404) return []; throw e }) }

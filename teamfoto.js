@@ -4,7 +4,7 @@
    Der Raum ist der Ordner unter „02 Fotos“. Spätere Änderungen (Maße, Drehung) werden nachgezogen, in Teams gelöschte Fotos hier entfernt. */
 var tp={proj:"",busy:false,last:0,msg:"",asked:{},full:0,fullProj:"",rr:0};
 /* Live-Abgleich: der gewählte Ort wird im Takt der Verbindung (5 bis 15 s) geprüft, alle Orte etwa alle 2 Minuten, dazu ein weiterer Ort reihum (schont das Abfrage-Limit des Flows). */
-function tpGap(){ var g=(typeof syTakt==="function")?syTakt():10000; return Math.max(5000,g) }
+function tpGap(){ var g=(typeof syTakt==="function")?syTakt():45000; return Math.max(20000,g) }
 var TP_RE=/^(\d{4}-\d{2}-\d{2}_\d{6}_\d{3})(?:_r(\d+))?(_bemasst(?:_r(\d+))?)?\.(jpg|json)$/i;
 function tpId(base,loc){return "tm_"+base+"_"+encodeURIComponent(loc).replace(/[^A-Za-z0-9]/g,"x")}
 function tpTime(base){var m=/^(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})(\d{2})/.exec(base); return m?new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6]).getTime():Date.now()}
@@ -106,7 +106,7 @@ function tpSync(force){
   if(tp.busy||!proj||!c||!c.listUrl||!online()||S.plist.indexOf(proj)<0||(typeof pnPending==="function"&&pnPending(proj))) return;
   if(!force&&typeof remStau==="function"&&remStau()) return;
   if(!force&&tp.proj===proj&&Date.now()-tp.last<tpGap()) return;
-  var full=!!force||tp.fullProj!==proj||Date.now()-tp.full>120000*(typeof remCalm==="function"?Math.min(remCalm(),10):1); if(full){ tp.full=Date.now(); tp.fullProj=proj }
+  var full=(!!force&&Date.now()-tp.full>45000)||tp.fullProj!==proj||Date.now()-tp.full>600000*(typeof remCalm==="function"?Math.min(remCalm(),6):1); if(full){ tp.full=Date.now(); tp.fullProj=proj }
   tp.busy=true; tp.proj=proj;
   var have={}, found=[], failed=0, idx=0, changed=false;
   ((full&&Date.now()-(tp.roomsT||0)>600000)?(tp.roomsT=Date.now(),tpRooms(proj)):Promise.resolve()).then(function(){
