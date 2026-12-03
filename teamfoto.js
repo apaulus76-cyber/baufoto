@@ -36,21 +36,19 @@ function tpMeta(proj,loc,e){
 /* Foto samt Anmerkung aus Teams holen und in ein lokales Foto-Objekt schreiben */
 function tpLoad(proj,loc,base,e,p){
   var isNew=!p;
-  return tpFetch(proj,loc,e.jpg.name).then(function(jpg){
-    return (e.ann?tpFetch(proj,loc,e.ann.name):Promise.resolve(null)).then(function(ann){
-      return tpMeta(proj,loc,e).then(function(meta){
-        return blobToImage(jpg).then(function(img){
-          var thumb=scaledCanvas(img,360).toDataURL("image/jpeg",0.7);
-          return (ann?blobToImage(ann).then(function(ai){return scaledCanvas(ai,360).toDataURL("image/jpeg",0.7)}):Promise.resolve(null)).then(function(thumbAnn){
-            var q=p||{id:tpId(base,loc),project:proj,loc:loc,time:(meta&&meta.taken&&Date.parse(meta.taken))||tpTime(base),base:base,dims:[],dimScale:1};
-            q.blob=jpg; q.annBlob=ann; q.thumb=thumb; q.thumbAnn=thumbAnn;
-            q.jrev=e.jpg.rev>1?e.jpg.rev:0; q.rev=ann?e.ann.rev:Math.max(q.rev||1,1);
-            if(meta&&typeof meta.comment==="string"&&(isNew||!pendingParts(q).length)) q.note=meta.comment; else if(q.note==null) q.note="";
-            q.up={jpg:true,ann:!!ann,json:true}; q.vk={jpg:true}; q.fail=null; q.imported=true; q.jsonRev=e.json?e.json.rev:(q.rev||1);
-            if(isNew){ if(tpLocal(proj,loc,base)) return q; S.photos.push(q) }
-            return savePhoto(q).then(function(){return q});
-          });
-        });
+  /* Bild, Anmerkung und Notiz gleichzeitig holen (statt nacheinander) */
+  return Promise.all([tpFetch(proj,loc,e.jpg.name), e.ann?tpFetch(proj,loc,e.ann.name):Promise.resolve(null), tpMeta(proj,loc,e)]).then(function(r){
+    var jpg=r[0], ann=r[1], meta=r[2];
+    return blobToImage(jpg).then(function(img){
+      var thumb=scaledCanvas(img,360).toDataURL("image/jpeg",0.7);
+      return (ann?blobToImage(ann).then(function(ai){return scaledCanvas(ai,360).toDataURL("image/jpeg",0.7)}):Promise.resolve(null)).then(function(thumbAnn){
+        var q=p||{id:tpId(base,loc),project:proj,loc:loc,time:(meta&&meta.taken&&Date.parse(meta.taken))||tpTime(base),base:base,dims:[],dimScale:1};
+        q.blob=jpg; q.annBlob=ann; q.thumb=thumb; q.thumbAnn=thumbAnn;
+        q.jrev=e.jpg.rev>1?e.jpg.rev:0; q.rev=ann?e.ann.rev:Math.max(q.rev||1,1);
+        if(meta&&typeof meta.comment==="string"&&(isNew||!pendingParts(q).length)) q.note=meta.comment; else if(q.note==null) q.note="";
+        q.up={jpg:true,ann:!!ann,json:true}; q.vk={jpg:true}; q.fail=null; q.imported=true; q.jsonRev=e.json?e.json.rev:(q.rev||1);
+        if(isNew){ if(tpLocal(proj,loc,base)) return q; S.photos.push(q) }
+        return savePhoto(q).then(function(){return q});
       });
     });
   });
@@ -134,15 +132,16 @@ function tpSync(force){
       else if(tpNewer(p,it.e)) todo.push({it:it,p:p});
       else if(tpNoteNewer(p,it.e)) todo.push({it:it,p:p,noteOnly:true});
     });
-    var i=0, n=todo.length;
+    var i=0, n=todo.length, done=0;
+    /* drei Fotos gleichzeitig laden (der Abfrage-Flow erlaubt höchstens 4 parallele Aufrufe) */
     function next(){
       if(i>=todo.length||S.project!==proj){ return Promise.resolve() }
-      var t=todo[i++]; tpSetMsg("Lade Foto "+i+" von "+n+" aus Teams …");
+      var t=todo[i++]; if(!done) tpSetMsg("Lade Fotos aus Teams: 0 von "+n+" …");
       var go;
       if(t.noteOnly) go=tpNoteOnly(t.p,t.it.e); else if(t.p&&pendingParts(t.p).length) go=tpAsk(t.p,t.it.e); else go=tpLoad(proj,t.it.loc,t.it.base,t.it.e,t.p);
-      return go.then(function(){ changed=true; if(i%3===0) renderAll() },function(){}).then(next);
+      return go.then(function(){ changed=true },function(){}).then(function(){ done++; tpSetMsg("Lade Fotos aus Teams: "+done+" von "+n+" …"); if(n<=12||done%3===0) renderAll() }).then(next);
     }
-    return next().then(function(){ tpSetMsg(""); if(changed) renderAll() });
+    return Promise.all([next(),next(),next()]).then(function(){ tpSetMsg(""); if(changed) renderAll() });
   }).then(function(){ tp.busy=false; tp.last=Date.now() },function(){ tp.busy=false; tpSetMsg("") });
 }
 setInterval(function(){ if(document.visibilityState!=="hidden") tpSync(false) },5000);
