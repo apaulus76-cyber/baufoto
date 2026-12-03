@@ -126,7 +126,7 @@ function pmPoll(){
 /* Grundriss offen: im Takt des Live-Abgleichs (WLAN 5 s, Mobilfunk 15 s), sonst jede Minute */
 var pmLast=0;
 setInterval(function(){
-  var open=pmVisible("floors")||pmVisible("floorView"), gap=open&&typeof syTakt==="function"?syTakt():60000*(typeof remCalm==="function"?Math.min(remCalm(),3):1);
+  var open=pmVisible("floors")||pmVisible("floorView"), gap=open&&typeof syTakt==="function"?syTakt():60000*(typeof remCalm==="function"?Math.min(remCalm(),5):1);
   if(Date.now()-pmLast>=gap-500){ pmLast=Date.now(); pmPoll() }
 },4000);
 document.addEventListener("visibilitychange",function(){ if(!document.hidden) setTimeout(pmPoll,800) });

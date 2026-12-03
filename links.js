@@ -195,7 +195,7 @@ function lkMerge(d,R){
 function lkSync(force){
   var pr=S.project; if(lk.busy||typeof syOk!=="function"||!syOk(pr)) return Promise.resolve();
   var d=lkData(pr), dirty=d.up!==lkHash(d);
-  if(!force&&((typeof remStau==="function"&&remStau())||Date.now()-lk.last<(dirty?4000:60000*(typeof remCalm==="function"?Math.min(remCalm(),3):1)))) return Promise.resolve();
+  if(!force&&((typeof remStau==="function"&&remStau())||Date.now()-lk.last<(dirty?4000:60000*(typeof remCalm==="function"?Math.min(remCalm(),5):1)))) return Promise.resolve();
   lk.busy=true; lk.last=Date.now();
   return syFiles(pr,SY_LOC,SY_AREA).then(function(fl){
     var mine=fl.filter(function(f){return LK_RE.test(f.name||"")}).sort(function(a,b){ return parseInt(LK_RE.exec(b.name)[1],36)-parseInt(LK_RE.exec(a.name)[1],36) });

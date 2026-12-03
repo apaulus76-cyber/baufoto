@@ -17,14 +17,19 @@ function remCall(body){
 /* Laufzeit der Flow-Aufrufe (gleitender Mittelwert) und letzte Bedienung: daraus ergibt sich der Takt des Abgleichs */
 var remLatMs=0, remAct=Date.now();
 function remLat(ms){ remLatMs=remLatMs?remLatMs*0.7+ms*0.3:ms }
-["pointerdown","keydown","touchstart"].forEach(function(ev){ document.addEventListener(ev,function(){ remAct=Date.now() },{passive:true,capture:true}) });
+["keydown","touchstart"].forEach(function(ev){ document.addEventListener(ev,function(){ remAct=Date.now() },{passive:true,capture:true}) });
 /* Faktor >=1: Flow langsam (>4 s) oder niemand bedient die App -> seltener abfragen */
 function remCalm(){
   var f=1, idle=Date.now()-remAct;
   if(remLatMs>8000) f=4; else if(remLatMs>4000) f=2;
-  if(idle>600000) f*=6; else if(idle>120000) f*=3;
+  if(idle>300000) f*=30; else if(idle>90000) f*=6;   /* Power Automate drosselt bei zu vielen Läufen: ohne Bedienung kaum noch abfragen */
   return f;
 }
+/* Erste Berührung nach längerer Ruhe: sofort abgleichen */
+document.addEventListener("pointerdown",function(){
+  var was=remAct; remAct=Date.now();
+  if(Date.now()-was>300000) setTimeout(function(){ try{ if(typeof tpSync==="function") tpSync(true); if(typeof sySync==="function") sySync(true) }catch(e){} },600);
+},{passive:true,capture:true});
 function remStau(){ return remQ.run>=3||remQ.wait.length>4 }
 function remPump(){
   var now=Date.now(); remQ.t=remQ.t.filter(function(x){return now-x<60000});
