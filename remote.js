@@ -14,11 +14,24 @@ function remCall(body){
   if(rd){ remQ.fly[k]=p; var clr=function(){ delete remQ.fly[k] }; p.then(clr,clr) }
   return p;
 }
+/* Laufzeit der Flow-Aufrufe (gleitender Mittelwert) und letzte Bedienung: daraus ergibt sich der Takt des Abgleichs */
+var remLatMs=0, remAct=Date.now();
+function remLat(ms){ remLatMs=remLatMs?remLatMs*0.7+ms*0.3:ms }
+["pointerdown","keydown","touchstart"].forEach(function(ev){ document.addEventListener(ev,function(){ remAct=Date.now() },{passive:true,capture:true}) });
+/* Faktor >=1: Flow langsam (>4 s) oder niemand bedient die App -> seltener abfragen */
+function remCalm(){
+  var f=1, idle=Date.now()-remAct;
+  if(remLatMs>8000) f=4; else if(remLatMs>4000) f=2;
+  if(idle>600000) f*=6; else if(idle>120000) f*=3;
+  return f;
+}
+function remStau(){ return remQ.run>=3||remQ.wait.length>4 }
 function remPump(){
   var now=Date.now(); remQ.t=remQ.t.filter(function(x){return now-x<60000});
   while(remQ.wait.length&&remQ.run<4&&remQ.t.length<90){
     var j=remQ.wait.shift(); remQ.run++; remQ.t.push(now);
-    remCall0(j.body).then(j.ok,j.no).then(function(){ remQ.run--; remPump() });
+    (function(j){ var t0=Date.now();
+      remCall0(j.body).then(function(r){ remLat(Date.now()-t0); j.ok(r) },function(e){ remLat(Date.now()-t0); j.no(e) }).then(function(){ remQ.run--; remPump() }) })(j);
   }
   if(remQ.wait.length&&!remQ.tm) remQ.tm=setTimeout(function(){ remQ.tm=0; remPump() },2000);
 }

@@ -114,6 +114,7 @@ function pmRefreshUi(){
 window.addEventListener("bf-remote",function(ev){ toast("Änderungen von einem anderen Gerät übernommen."); pmRefreshUi() });
 function pmPoll(){
   if(document.hidden||pm.busy) return;
+  if(typeof remStau==="function"&&remStau()) return;
   var cfg=getCfg(); if(!cfg||!cfg.listUrl||!online()||!S.project) return;
   pm.busy=true;
   var p=tkSync(false);
@@ -125,7 +126,7 @@ function pmPoll(){
 /* Grundriss offen: im Takt des Live-Abgleichs (WLAN 5 s, Mobilfunk 15 s), sonst jede Minute */
 var pmLast=0;
 setInterval(function(){
-  var open=pmVisible("floors")||pmVisible("floorView"), gap=open&&typeof syTakt==="function"?syTakt():60000;
+  var open=pmVisible("floors")||pmVisible("floorView"), gap=open&&typeof syTakt==="function"?syTakt():60000*(typeof remCalm==="function"?Math.min(remCalm(),3):1);
   if(Date.now()-pmLast>=gap-500){ pmLast=Date.now(); pmPoll() }
 },4000);
 document.addEventListener("visibilitychange",function(){ if(!document.hidden) setTimeout(pmPoll,800) });

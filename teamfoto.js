@@ -104,8 +104,9 @@ function tpAsk(p,e){
 function tpSync(force){
   var c=getCfg(), proj=S.project;
   if(tp.busy||!proj||!c||!c.listUrl||!online()||S.plist.indexOf(proj)<0||(typeof pnPending==="function"&&pnPending(proj))) return;
+  if(!force&&typeof remStau==="function"&&remStau()) return;
   if(!force&&tp.proj===proj&&Date.now()-tp.last<tpGap()) return;
-  var full=!!force||tp.fullProj!==proj||Date.now()-tp.full>120000; if(full){ tp.full=Date.now(); tp.fullProj=proj }
+  var full=!!force||tp.fullProj!==proj||Date.now()-tp.full>120000*(typeof remCalm==="function"?remCalm():1); if(full){ tp.full=Date.now(); tp.fullProj=proj }
   tp.busy=true; tp.proj=proj;
   var have={}, found=[], failed=0, idx=0, changed=false;
   (full?tpRooms(proj):Promise.resolve()).then(function(){

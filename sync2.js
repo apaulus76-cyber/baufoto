@@ -11,7 +11,8 @@ var sy={busy:false,last:0,del:{},msg:""};
 function syDev(){ var d=store.get("bf_dev",""); if(!d){ d="d"+Math.random().toString(36).slice(2,8); store.set("bf_dev",d) } return d }
 function syOk(pr){ var c=getCfg(); return !!(pr&&c&&c.listUrl&&c.url&&online()&&S.plist.indexOf(pr)>=0&&!(typeof pnPending==="function"&&pnPending(pr))) }
 /* Takt: WLAN 5 s, Mobilfunk 15 s, unbekannt 10 s (iPad-Safari verrät die Verbindungsart nicht). Einstellbar: bf_synctakt = auto|5|15 */
-function syTakt(){
+function syTakt(){ var b=syTakt0(), f=typeof remCalm==="function"?remCalm():1; return Math.min(60000,b*f) }
+function syTakt0(){
   var m=store.get("bf_synctakt","auto"); if(m==="5") return 5000; if(m==="15") return 15000;
   var c=navigator.connection||{};
   if(c.type==="wifi"||c.type==="ethernet") return 5000;
@@ -255,8 +256,9 @@ function lvLoop(){ clearTimeout(lv.timer); lv.timer=setTimeout(function(){ if(!$
 /* ---------- allgemeine Schleife (Notizen, Anhänge, Aufräumen) ---------- */
 function sySync(force){
   var pr=S.project; if(sy.busy||!syOk(pr)) return;
+  if(!force&&typeof remStau==="function"&&remStau()) return;
   var dirty=false; try{ dirty=S.notes.some(function(n){return n.project===pr&&!n.deleted&&n.pages&&n.pages.length&&syNoteHash(n)!==n.syH})||Object.keys(syNoteTomb()).some(function(k){return k.indexOf(pr+"|")===0&&!(sy.tombDone||{})[k]}) }catch(e){}
-  if(!force&&Date.now()-sy.last<(dirty?4000:60000)) return;
+  if(!force&&Date.now()-sy.last<(dirty?4000:60000*(typeof remCalm==='function'?Math.min(remCalm(),3):1))) return;
   sy.busy=true; sy.last=Date.now();
   syNotesSync(pr).catch(function(){}).then(function(){ return syAttachUp(pr) }).catch(function(){}).then(function(){ return syAttach(pr) }).catch(function(){}).then(function(){ return syClean(pr) }).catch(function(){}).then(function(){ sy.busy=false });
 }
