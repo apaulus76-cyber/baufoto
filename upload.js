@@ -137,14 +137,20 @@ function vrRecheck(){
         else if(vrHas(fl,jname(p))){ p.vk=p.vk||{}; p.vk.jpg=true; saves.push(savePhoto(p)) }
       });
       return Promise.all(saves);
-    },function(){});
+    },function(){ vrRetry() });
   }) },Promise.resolve()).then(function(){
     renderStatus(); renderList();
     if(n){ toast(n+" Foto(s) waren als „im Team“ markiert, liegen aber nicht im Teams-Ordner. Sie werden jetzt erneut hochgeladen."); pump() }
   });
 }
 /* Einmal je Ordner prüfen, ob die eben hochgeladenen Fotos wirklich in Teams liegen (ersetzt die Prüfung nach jeder Datei) */
+var vrTries=0;
+function vrRetry(){   /* Abfrage-Flow langsam oder nicht erreichbar: später nochmal prüfen (1, 2, 3 … Minuten, höchstens 8 Mal) */
+  if(vrTries>=8) return; vrTries++;
+  clearTimeout(S.vrTimer); S.vrTimer=setTimeout(function(){ try{ vrRecheck() }catch(e){} },Math.min(60000*vrTries,300000));
+}
 function vrBatch(){
+  vrTries=0;
   var t=S.vrTouched||{}; S.vrTouched={};
   Object.keys(t).forEach(function(k){ delete vrDone[k] });
   setTimeout(function(){ try{ vrRecheck() }catch(e){} },6000);   /* SharePoint braucht manchmal einige Sekunden, bis die Datei gelistet wird */
