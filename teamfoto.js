@@ -109,8 +109,11 @@ function tpSync(force){
   var full=!!force||tp.fullProj!==proj||Date.now()-tp.full>120000*(typeof remCalm==="function"?remCalm():1); if(full){ tp.full=Date.now(); tp.fullProj=proj }
   tp.busy=true; tp.proj=proj;
   var have={}, found=[], failed=0, idx=0, changed=false;
-  (full?tpRooms(proj):Promise.resolve()).then(function(){
+  ((full&&Date.now()-(tp.roomsT||0)>600000)?(tp.roomsT=Date.now(),tpRooms(proj)):Promise.resolve()).then(function(){
     var locs=allLocs().slice();
+    /* Orte, die in Teams (noch) nicht existieren, nur alle 5 Minuten prüfen: spart etwa zwei Drittel der Abfragen */
+    tp.none=tp.none||{}; var nowT=Date.now();
+    if(full) locs=locs.filter(function(l){ return l===S.loc||!(tp.none[proj+"|"+l]>nowT-300000) });
     if(!full){ var all=locs; locs=[S.loc]; for(var q=0;q<1&&all.length;q++){ var l2=all[tp.rr++%all.length]; if(locs.indexOf(l2)<0) locs.push(l2) } }
     function worker(){
       if(idx>=locs.length) return Promise.resolve();
@@ -119,7 +122,8 @@ function tpSync(force){
         var fl=(j&&j.files)||[]; have[loc]=fl.length<250?fl.map(function(f){return f.name}):null;
         var g=tpGroup(fl);
         Object.keys(g).forEach(function(b){ if(g[b].jpg) found.push({loc:loc,base:b,e:g[b]}) });
-      },function(e){ if(e&&e.code===404) have[loc]=null; else failed++ }).then(worker);
+      if(fl.length) delete tp.none[proj+"|"+loc]; else tp.none[proj+"|"+loc]=Date.now();
+      },function(e){ if(e&&e.code===404){ have[loc]=null; tp.none[proj+"|"+loc]=Date.now() } else failed++ }).then(worker);
     }
     return Promise.all([worker(),worker(),worker()]);
   }).then(function(){
