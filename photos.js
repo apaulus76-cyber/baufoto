@@ -213,7 +213,7 @@ function saveModal(){
   var v=$("mNote").value.trim();
   if(v!==(cur.note||"")){ cur.note=v; bumpRev(cur); }
   var nl=$("mLoc").value;
-  if(nl && nl!==cur.loc){ cur.loc=nl; cur.up={jpg:false,ann:false,json:false}; cur.fail=null; }
+  if(nl && nl!==cur.loc){ if(typeof fmMove==="function") fmMove(cur,nl); cur.loc=nl; cur.up={jpg:false,ann:false,json:false}; cur.vk={}; cur.vchk=false; cur.fail=null; }
   savePhoto(cur).then(function(){closeModal();renderStatus();renderList();pump()});
 }
 function deleteCur(){

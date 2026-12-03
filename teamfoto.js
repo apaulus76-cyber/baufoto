@@ -2,7 +2,9 @@
 /* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
 /* BauLog: Fotos von anderen Geräten aus Teams als echte Raum-Fotos laden (gleiche Daten auf allen Geräten).
    Der Raum ist der Ordner unter „02 Fotos“. Spätere Änderungen (Maße, Drehung) werden nachgezogen, in Teams gelöschte Fotos hier entfernt. */
-var tp={proj:"",busy:false,last:0,msg:"",asked:{}};
+var tp={proj:"",busy:false,last:0,msg:"",asked:{},full:0,fullProj:"",rr:0};
+/* Live-Abgleich: der gewählte Ort wird im Takt der Verbindung (5 bis 15 s) geprüft, alle Orte etwa alle 2 Minuten, dazu ein weiterer Ort reihum (schont das Abfrage-Limit des Flows). */
+function tpGap(){ var g=(typeof syTakt==="function")?syTakt():10000; return Math.max(5000,g) }
 var TP_RE=/^(\d{4}-\d{2}-\d{2}_\d{6}_\d{3})(?:_r(\d+))?(_bemasst(?:_r(\d+))?)?\.(jpg|json)$/i;
 function tpId(base,loc){return "tm_"+base+"_"+encodeURIComponent(loc).replace(/[^A-Za-z0-9]/g,"x")}
 function tpTime(base){var m=/^(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})(\d{2})/.exec(base); return m?new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6]).getTime():Date.now()}
@@ -104,11 +106,13 @@ function tpAsk(p,e){
 function tpSync(force){
   var c=getCfg(), proj=S.project;
   if(tp.busy||!proj||!c||!c.listUrl||!online()||S.plist.indexOf(proj)<0||(typeof pnPending==="function"&&pnPending(proj))) return;
-  if(!force&&tp.proj===proj&&Date.now()-tp.last<120000) return;
+  if(!force&&tp.proj===proj&&Date.now()-tp.last<tpGap()) return;
+  var full=!!force||tp.fullProj!==proj||Date.now()-tp.full>120000; if(full){ tp.full=Date.now(); tp.fullProj=proj }
   tp.busy=true; tp.proj=proj;
   var have={}, found=[], failed=0, idx=0, changed=false;
-  tpRooms(proj).then(function(){
+  (full?tpRooms(proj):Promise.resolve()).then(function(){
     var locs=allLocs().slice();
+    if(!full){ var all=locs; locs=[S.loc]; for(var q=0;q<1&&all.length;q++){ var l2=all[tp.rr++%all.length]; if(locs.indexOf(l2)<0) locs.push(l2) } }
     function worker(){
       if(idx>=locs.length) return Promise.resolve();
       var loc=locs[idx++];
@@ -143,4 +147,5 @@ function tpSync(force){
 }
 setInterval(function(){ if(document.visibilityState!=="hidden") tpSync(false) },5000);
 window.addEventListener("online",function(){ setTimeout(function(){tpSync(true)},1500) });
+document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") setTimeout(function(){tpSync(true)},800) });
 setTimeout(function(){tpSync(true)},3000);
