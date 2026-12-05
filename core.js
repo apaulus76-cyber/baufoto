@@ -1,7 +1,7 @@
 "use strict";
 /* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
 /* BauLog: Grundlagen: Hilfen, Zustand, Datenbank, Konfiguration (klassisches Skript, gemeinsamer Scope mit den anderen Dateien) */
-var VERSION="6.2";
+var VERSION="6.3";
 var DEFAULT_LOCS = ["Behandlung 1","Behandlung 2","Behandlung 3","Behandlung 4","Behandlung 5","Aufzug","Parksituation","Hygiene","Technik","Labor","Flur","Treppenhaus"];
 var NOTE_AREA = "03 Notizen";
 var MAX_SIDE = 2400;                 // längste Bildkante gespeichert und hochgeladen
@@ -57,7 +57,7 @@ function openDB(){
   if(dbp) return dbp;
   dbp = new Promise(function(res,rej){
     if(!window.indexedDB){rej(new Error("no idb"));return}
-    var r=indexedDB.open("baufoto",7);
+    var r=indexedDB.open("baufoto",8);
     r.onupgradeneeded=function(){
       var d=r.result;
       if(!d.objectStoreNames.contains("photos")) d.createObjectStore("photos",{keyPath:"id"});
@@ -67,6 +67,7 @@ function openDB(){
       if(!d.objectStoreNames.contains("floors")) d.createObjectStore("floors",{keyPath:"id"});
       if(!d.objectStoreNames.contains("docs")) d.createObjectStore("docs",{keyPath:"id"});
       if(!d.objectStoreNames.contains("snap")) d.createObjectStore("snap",{keyPath:"id"});
+      if(!d.objectStoreNames.contains("trash")) d.createObjectStore("trash",{keyPath:"id"});
     };
     r.onblocked=function(){toast("Bitte die App in anderen Fenstern oder Tabs schließen und neu öffnen.")};
     r.onsuccess=function(){ r.result.onversionchange=function(){r.result.close()}; res(r.result)};

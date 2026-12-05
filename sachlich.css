@@ -137,3 +137,7 @@ html[data-design="d"] #notesBtn{display:none}
 .mtnrow{display:flex;gap:8px;align-items:center;margin:6px 0}
 .mtnrow img{width:56px;height:56px;object-fit:cover;border-radius:6px}
 .mtnrow input{flex:1}
+
+#ptBar{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:80;background:#1f2a37;color:#fff;border-radius:10px;padding:8px 8px 8px 14px;display:flex;gap:12px;align-items:center;font-size:15px}
+#ptBar button{min-height:40px;padding:0 12px}
+#ptDlg{z-index:75}

@@ -113,8 +113,8 @@ $("tkList").addEventListener("click",function(e){
   var t=tkData(S.project).list.filter(function(x){return x.id===id})[0]; if(!t) return;
   if(b.getAttribute("data-act")==="edit"){ tk.edit=id; $("tkWas").value=t.was; $("tkWer").value=t.wer||""; $("tkBis").value=/^\d{4}-\d{2}-\d{2}$/.test(t.bis||"")?t.bis:""; tkRender(); $("tkWas").focus(); return }
   if(b.getAttribute("data-act")==="del"){
-    if(b.getAttribute("data-sure")!=="1"){b.setAttribute("data-sure","1");b.textContent="Löschen?";setTimeout(function(){if(b.isConnected){b.removeAttribute("data-sure");b.textContent="✕"}},3500);return}
     tkUpdate(S.project,id,{del:true}); tkRender();
+    if(typeof ptUndo==="function") ptUndo("Aufgabe gelöscht",function(){ ptRestore("task:"+id) });
   }
 });
 $("tkList").addEventListener("change",function(e){

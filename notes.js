@@ -383,9 +383,9 @@ $("ntBack").addEventListener("click",closeNote);
 $("ntDone").addEventListener("click",finishNote);
 $("ntDel").addEventListener("click",function(){
   var b=$("ntDel"), n=nt.n; if(!n) return;
-  if(b.getAttribute("data-sure")!=="1"){b.setAttribute("data-sure","1");b.textContent="Wirklich löschen? Nochmal tippen";setTimeout(function(){b.removeAttribute("data-sure");b.textContent="Notiz löschen"},4000);return}
+  if(typeof ptSnap==="function") ptSnap("note",n);
   n.deleted=true; clearTimeout(nt.saveT); S.notes=S.notes.filter(function(x){return x!==n}); nt.n=null; $("noteEd").hidden=true;
-  removeNote(n.id).then(function(){renderNoteList();renderStatus();refreshModalNotes();toast("Notiz gelöscht."+(Object.keys(n.up).length?" Dateien im Teams-Ordner bleiben bestehen.":""))});
+  removeNote(n.id).then(function(){renderNoteList();renderStatus();refreshModalNotes(); if(typeof ptUndo==="function") ptUndo("Notiz gelöscht"+(Object.keys(n.up).length?" (Dateien im Teams-Ordner bleiben)":""),function(){ ptRestore("note:"+n.id) }); else toast("Notiz gelöscht.")});
 });
 window.addEventListener("resize",function(){if(nt.n&&!$("noteEd").hidden) sizeNote()});
 $("notesBtn").addEventListener("click",function(){$("notes").hidden=false;renderNoteList()});
