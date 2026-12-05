@@ -103,6 +103,7 @@ function tpAsk(p,e){
 }
 function tpSync(force){
   var c=getCfg(), proj=S.project;
+  if(typeof gdOff==="function"&&gdOff(proj,"photos")) return;   /* Fotos auf diesem Gerät bewusst entfernt: nicht automatisch neu laden */
   if(tp.busy||!proj||!c||!c.listUrl||!online()||S.plist.indexOf(proj)<0||(typeof pnPending==="function"&&pnPending(proj))) return;
   if(!force&&typeof remStau==="function"&&remStau()) return;
   if(!force&&tp.proj===proj&&Date.now()-tp.last<tpGap()) return;

@@ -72,8 +72,7 @@ function ezStatus(){
     var el=$("pnWait"); if(!el){ el=document.createElement("div"); el.id="pnWait"; el.className="result warn"; var info=$("projInfo"); if(info) info.parentNode.insertBefore(el,info.nextSibling); else return }
     var qn=q.map(function(x){return x.name});
     var loc=(S.projects||[]).filter(function(p){ return S.plist.length&&S.plist.indexOf(p)<0&&qn.indexOf(p)<0&&p!=="Mein Projekt" });
-    el.hidden=!q.length&&!loc.length; var h="";
-    if(q.length) h+="Noch nicht in Teams angelegt: <b>"+esc(qn.join(", "))+"</b>. BauLog versucht es jede Minute erneut. <button type=\"button\" class=\"small\" id=\"pnWaitGo\">Jetzt versuchen</button>";
+    el.hidden=!loc.length; var h="";
     if(loc.length) h+=(h?"<br>":"")+"Nur auf diesem Gerät: "+loc.map(function(p){ return "<b>"+esc(p)+"</b> <button type=\"button\" class=\"small\" data-pnmake=\""+esc(p)+"\">In Teams anlegen</button>" }).join(" ");
     el.innerHTML=h;
   }
@@ -101,7 +100,7 @@ function ezStatus(){
       if(!pnMake(mk)) return;
       toast("„"+mk+"“ wird in Teams angelegt …"); try{ pnRetry() }catch(x){} setTimeout(waitInfo,300); setTimeout(function(){ try{ refreshList(true) }catch(x){} waitInfo() },15000); return;
     }
-    if(e.target&&e.target.id==="pnWaitGo"){ try{ pnRetry() }catch(x){} toast("Wird erneut versucht …"); setTimeout(waitInfo,4000) } });
+    if(e.target&&e.target.id==="pnWaitGo"){ try{ pnRetry(true) }catch(x){} toast("Wird erneut versucht …"); setTimeout(waitInfo,4000) } });
   new MutationObserver(function(){ if(!$("projModal").hidden) waitInfo() }).observe($("projModal"),{attributes:true,attributeFilter:["hidden"]});
   setInterval(function(){ if(!$("projModal").hidden) waitInfo() },15000);
 })();

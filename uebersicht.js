@@ -317,15 +317,32 @@ function pnDone(name){
   store.set("bf_pnew",pnQueue().filter(function(x){return x.name!==name}));
 }
 var pnBusy=false;
-function pnRetry(){
-  var q=pnQueue(), cfg=getCfg(); if(pnBusy||!q.length||!online()||!cfg) return; pnBusy=true;
-  var it=q[0]; it.body.key=cfg.key;
-  pnSend(it.url,it.body).then(function(r){
-    pnBusy=false;
-    if(r==="ok"||r==="dup"){ pnDone(it.name); toast("Projekt „"+it.name+"“ ist jetzt in Teams angelegt. Wartende Fotos und Dateien werden gesendet."); try{ pump() }catch(e){} if(typeof renderAll==="function") renderAll(); pnRetry() }
-  });
+/* Warteliste: jedes Projekt wird einzeln versucht, der Grund des letzten Fehlschlags wird gemerkt (it.err) */
+var PN_WHY={nourl:"Die Adresse zum Anlegen von Projekten fehlt auf diesem Gerät. Am PC: Optionen → „Code erzeugen und kopieren“, hier „Code übernehmen“.",nocfg:"Adresse oder Schlüssel fehlen in den Optionen.",offline:"Kein Internet.",auth:"Der Schlüssel wurde abgelehnt (passt nicht zum Flow).",fail:"Der Flow hat nicht geantwortet oder meldet einen Fehler. Es wird automatisch weiter versucht.",name:"Der Projektname ist für Teams nicht zulässig (Sonderzeichen oder länger als 50 Zeichen)."};
+function pnTry(it){
+  var cfg=getCfg();
+  it.url=it.url||ovNewUrl();
+  if(!ovNameOk(it.name)) return Promise.resolve("name");
+  if(!cfg) return Promise.resolve("nocfg");
+  if(!it.url) return Promise.resolve("nourl");
+  if(!online()) return Promise.resolve("offline");
+  it.body.key=cfg.key;
+  return pnSend(it.url,it.body);
 }
-setInterval(pnRetry,60000); window.addEventListener("online",function(){ setTimeout(pnRetry,2000) }); setTimeout(pnRetry,6000);
+function pnRetry(force){
+  var cfg=getCfg(); if(pnBusy||!pnQueue().length) return Promise.resolve(); pnBusy=true;
+  var names=pnQueue().map(function(x){return x.name});
+  return names.reduce(function(ch,nm){ return ch.then(function(){
+    var q=pnQueue(), it=q.filter(function(x){return x.name===nm})[0]; if(!it) return;
+    if(!force&&it.next&&it.next>Date.now()) return;
+    return pnTry(it).then(function(r){
+      q=pnQueue(); it=q.filter(function(x){return x.name===nm})[0]; if(!it) return;   /* inzwischen entfernt */
+      if(r==="ok"||r==="dup"){ pnDone(nm); toast("Projekt „"+nm+"“ ist jetzt in Teams angelegt. Wartende Fotos und Dateien werden gesendet."); try{ pump() }catch(e){} return }
+      it.err=r; it.n=(it.n||0)+1; it.last=Date.now(); it.next=Date.now()+Math.min(60000*it.n,600000); store.set("bf_pnew",q);
+    });
+  }) },Promise.resolve()).then(function(){ pnBusy=false; try{ if(typeof renderAll==="function") renderAll(); if(typeof pnWaitRender==="function") pnWaitRender() }catch(e){} },function(){ pnBusy=false });
+}
+setInterval(function(){ pnRetry() },60000); window.addEventListener("online",function(){ setTimeout(function(){ pnRetry(true) },2000) }); setTimeout(function(){ pnRetry() },6000);
 /* Hinweis, wenn das gewählte Projekt noch nicht in der Teams-Projektliste steht */
 var ovWarned={};
 function ovNotInTeam(){

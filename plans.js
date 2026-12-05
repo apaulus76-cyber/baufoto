@@ -393,6 +393,7 @@ function plMergePins(local,remote){
 function plSync(manual){
   var cfg=getCfg();
   if(!cfg||!cfg.listUrl){ if(manual) plMsg("Der Abfrage-Flow ist nicht eingerichtet (Einstellungen). Ohne ihn werden Pläne nur gesichert, nicht geholt.","warn"); return Promise.resolve() }
+  if(typeof gdOff==="function"&&gdOff(S.project,"plans")) return Promise.resolve();
   if(!online()){ if(manual) plMsg("Offline. Der Abgleich läuft, sobald du online bist.","warn"); return Promise.resolve() }
   if(pv.syncing) return Promise.resolve();
   pv.syncing=true; var proj=S.project, gone=plDeleted(), nNew=0, nUpd=0; plDelFlush();
