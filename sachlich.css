@@ -124,3 +124,14 @@ html[data-design="d"] #notesBtn{display:none}
 #prtTabs{display:flex;gap:4px;margin:8px 0 4px;border-bottom:2px solid #DDE1E6;position:sticky;top:0;background:inherit;z-index:3}
 #prtTabs button{flex:1;min-height:44px;border:0;background:transparent;font-weight:600;border-radius:8px 8px 0 0;color:#4b5563}
 #prtTabs button[aria-selected=true]{background:#1F2933;color:#fff}
+
+#mtBar{position:fixed;top:0;left:0;right:0;z-index:60;background:var(--bg,#fff);border-bottom:1px solid #8884;padding:6px 8px;font-size:14px}
+#mtBar .mtinfo{font-weight:500;margin-bottom:4px}
+#mtBar .mtbtns{display:flex;flex-wrap:wrap;gap:6px}
+#mtBar .mtbtns button{min-height:44px;padding:0 12px}
+#mtLog .mtrow{font-size:12px;opacity:.8;padding:2px 0}
+#mtLog .mtrow span{display:inline-block;width:42px}
+#mtDlg,#mtTkDlg,#mtNameDlg{z-index:70}
+.mtnrow{display:flex;gap:8px;align-items:center;margin:6px 0}
+.mtnrow img{width:56px;height:56px;object-fit:cover;border-radius:6px}
+.mtnrow input{flex:1}
