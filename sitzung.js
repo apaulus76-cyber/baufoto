@@ -4,7 +4,7 @@
    Start: Knopf „Besprechung starten“ (Protokoll-Fenster), Teilnehmer und Anlass.
    Läuft: Schnellleiste oben (Foto-Serie, Notiz, Aufgabe, Grundriss, Termin) und ein Verlauf.
    Ende: Entwurf fürs Protokoll aus dem Verlauf (Teilnehmer, Fotos, Aufgaben), du prüfst und sendest wie gewohnt. */
-var mt={log:[],on:false,start:0,anlass:"",teiln:[],ser:[]};
+var mt={peek:false,logOpen:false,log:[],on:false,start:0,anlass:"",teiln:[],ser:[]};
 function mtKey(){ return "bf_mt|"+(S.project||"") }
 function mtLoad(){
   var d=null; try{ d=JSON.parse(store.get(mtKey(),"")||"null") }catch(e){}
@@ -18,11 +18,14 @@ function mtEsc(s){ return typeof esc==="function"?esc(s):String(s).replace(/[&<>
 var MT_ICO={foto:"Foto",notiz:"Notiz",aufgabe:"Aufgabe",grund:"Grundriss",termin:"Termin"};
 function mtRender(){
   var bar=$("mtBar"); if(!bar) return;
-  bar.hidden=!mt.on||!S.project; if(bar.hidden) return;
+  var tab=$("mtTab"); bar.hidden=!mt.on||!S.project; if(tab) tab.hidden=bar.hidden; if(bar.hidden) return;
+  var min=mtPanelOpen()&&!mt.peek; bar.classList.toggle("mtmin",min); if(tab) tab.hidden=!min; if(min) return;
   var mins=Math.max(0,Math.round((Date.now()-mt.start)/60000));
   $("mtInfo").textContent=(mt.anlass||"Besprechung")+" · seit "+mtHM(mt.start)+" ("+mins+" min) · "+mt.log.length+" Einträge";
-  var l=$("mtLog"); l.innerHTML=mt.log.slice(-6).reverse().map(function(e){ return '<div class="mtrow"><span>'+mtHM(e.t)+'</span><b>'+mtEsc(MT_ICO[e.k]||e.k)+'</b> '+mtEsc(e.txt)+'</div>' }).join("");
+  var l=$("mtLog"); l.hidden=!mt.logOpen; l.innerHTML=mt.log.slice(-6).reverse().map(function(e){ return '<div class="mtrow"><span>'+mtHM(e.t)+'</span><b>'+mtEsc(MT_ICO[e.k]||e.k)+'</b> '+mtEsc(e.txt)+'</div>' }).join("");
 }
+var MT_PANELS=["notes","noteEd","protModal","plans","floors","tasks","sched","stats","overview","projSet","search","settings","modal","docs","it","chat"];
+function mtPanelOpen(){ return MT_PANELS.some(function(id){ var e=document.getElementById(id); return e&&!e.hidden&&e.getClientRects().length>0 }) }
 function mtNames(){ return (mt.teiln||[]).map(function(n){return n.trim()}).filter(Boolean) }
 /* ---------- Start ---------- */
 function mtOpenStart(){
@@ -114,7 +117,7 @@ function mtEnd(){
 (function(){
   if(!$("protModal")) return;
   var host=document.createElement("div"); host.innerHTML=
-   '<div id="mtBar" hidden><div class="mtinfo" id="mtInfo"></div><div class="mtbtns">'+
+   '<div id="mtTab" hidden>Besprechung</div><div id="mtBar" hidden><div class="mtinfo" id="mtInfo"></div><div class="mtbtns">'+
    '<button type="button" id="mtFoto">Foto-Serie</button><button type="button" id="mtNameBtn" hidden>Fotos benennen</button>'+
    '<button type="button" id="mtNote">Notiz</button><button type="button" id="mtTk">Aufgabe</button>'+
    '<button type="button" id="mtGr">Grundriss</button><button type="button" id="mtTm">Termin</button>'+
@@ -138,13 +141,16 @@ function mtEnd(){
   $("mtCam").addEventListener("change",function(e){ var f=e.target.files; mtShot(f); e.target.value="" });
   $("mtNameBtn").addEventListener("click",mtNameOpen); $("mtNameOk").addEventListener("click",mtNameSave); $("mtNameX").addEventListener("click",function(){ $("mtNameDlg").hidden=true });
   $("mtNames").addEventListener("click",function(e){ var b=e.target.closest("[data-mic]"); if(b) mtMic(b) });
-  $("mtNote").addEventListener("click",function(){ var b=$("notesBtn"); if(b) b.click(); mtAdd("notiz","Notiz geöffnet") });
-  $("mtGr").addEventListener("click",function(){ var b=$("floorBtn"); if(b) b.click(); mtAdd("grund","Grundriss geöffnet") });
-  $("mtTm").addEventListener("click",function(){ var b=$("schedBtn"); if(b) b.click(); mtAdd("termin","Terminplan geöffnet") });
+  $("mtNote").addEventListener("click",function(){ mt.peek=false; var b=$("notesBtn"); if(b) b.click(); mtAdd("notiz","Notiz geöffnet") });
+  $("mtGr").addEventListener("click",function(){ mt.peek=false; var b=$("floorBtn"); if(b) b.click(); mtAdd("grund","Grundriss geöffnet") });
+  $("mtTm").addEventListener("click",function(){ mt.peek=false; var b=$("schedBtn"); if(b) b.click(); mtAdd("termin","Terminplan geöffnet") });
   $("mtTk").addEventListener("click",function(){ $("mtTkDlg").hidden=false; setTimeout(function(){ $("mtTkWas").focus() },50) });
   $("mtTkOk").addEventListener("click",mtTask); $("mtTkX").addEventListener("click",function(){ $("mtTkDlg").hidden=true });
   $("mtEnd").addEventListener("click",mtEnd);
-  mtLoad(); mtRender(); setInterval(function(){ if(mt.on) mtRender() },30000);
+  $("mtTab").addEventListener("click",function(){ mt.peek=true; mtRender() });
+  $("mtInfo").addEventListener("click",function(){ mt.logOpen=!mt.logOpen; mtRender() });
+  setInterval(function(){ if(mt.peek&&!mtPanelOpen()) mt.peek=false; if(mt.on) mtRender() },500);
+  mtLoad(); mtRender(); 
   var lastP=S.project;
   setInterval(function(){ if(S.project!==lastP){ lastP=S.project; mtLoad(); mt.ser=[]; mtSerBar(); mtRender() } },1000);
 })();
