@@ -147,11 +147,15 @@ html[data-design="d"] #protTkList{overflow:visible !important;max-height:none !i
 /* Grundriss: Symbolleiste in Gruppen */
 #floorView>.edtools>.fvgh{display:none}
 @media (orientation:landscape) and (min-width:700px){
-#floorView>.edtools.fvgrp>.fvzrow #fvZoom{min-width:0 !important;flex:1;font-size:10px;text-align:center}
+#floorView>.edtools.fvgrp>.fvzrow{flex-wrap:wrap}
+#floorView>.edtools.fvgrp>.fvzrow #fvZoom{min-width:0 !important;flex:1 1 100%;order:3;font-size:10px;text-align:center;white-space:nowrap}
+#floorView>.edtools.fvgrp>.fvzrow button{flex:1}
+#floorView>.edtools.fvgrp{scrollbar-width:thin}
+#floorView>.edtools.fvgrp>.fvgh{overflow:hidden;white-space:nowrap}
 #floorView>.edtools.fvgrp>.fvzrow button{min-width:36px;padding:0 6px}
 #floorView>.edtools.fvgrp>button.fvic{word-break:normal;overflow-wrap:normal}
 #floorView>.edtools.fvgrp{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-content:start;overflow-y:auto}
-#floorView>.edtools.fvgrp>button.fvic{flex-direction:column;display:flex;align-items:center;justify-content:center;gap:3px;min-height:56px !important;padding:6px 0 !important;font-size:10.5px !important;line-height:1.15;white-space:normal !important;overflow:hidden;word-break:break-word;text-align:center;width:100%}
+#floorView>.edtools.fvgrp>button.fvic{flex-direction:column;display:flex;align-items:center;justify-content:center;gap:3px;min-height:56px !important;padding:6px 0 !important;font-size:10px !important;line-height:1.15;white-space:normal !important;overflow:hidden;word-break:break-word;text-align:center;width:100%}
 #floorView>.edtools.fvgrp>button.fvic::before{content:"";width:22px;height:22px;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
 #floorView>.edtools.fvgrp>.fvgh{display:flex;grid-column:1/-1;min-height:28px !important;font-size:11px !important;text-transform:uppercase;letter-spacing:.06em;background:transparent;border:0;border-bottom:1px solid var(--line,#dde1e6);border-radius:0;text-align:left;padding:6px 2px 2px !important;color:var(--muted,#667085);display:flex;justify-content:space-between;align-items:center}
 #floorView>.edtools.fvgrp>.fvgh::after{content:"▾"}
@@ -159,7 +163,7 @@ html[data-design="d"] #protTkList{overflow:visible !important;max-height:none !i
 #floorView>.edtools.fvgrp>.fvzrow{grid-column:1/-1;display:flex;gap:6px;align-items:center;justify-content:center}
 #floorView>.edtools.fvgrp>.fvzrow button{min-height:44px;min-width:44px}
 #floorView>.edtools.fvgrp[data-closed~=g1]>[data-grp=g1],#floorView>.edtools.fvgrp[data-closed~=g2]>[data-grp=g2],#floorView>.edtools.fvgrp[data-closed~=g3]>[data-grp=g3],#floorView>.edtools.fvgrp[data-closed~=g4]>[data-grp=g4],#floorView>.edtools.fvgrp[data-closed~=g5]>[data-grp=g5],#floorView>.edtools.fvgrp[data-closed~=g6]>[data-grp=g6]{display:none !important}
-#floorView:has(.edtools.fvgrp){grid-template-columns:calc(138px + env(safe-area-inset-left)) minmax(0,1fr)}
+#floorView:has(.edtools.fvgrp){grid-template-columns:calc(158px + env(safe-area-inset-left)) minmax(0,1fr)}
 }
 /* Grundriss: Eigenschaften-Fenster */
 .fvdlg{position:fixed;right:14px;top:150px;width:min(400px,62vw);max-height:calc(100vh - 190px);overflow:auto;z-index:40;background:#fff;border:1px solid var(--line,#cfd5db);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.22);-webkit-overflow-scrolling:touch}

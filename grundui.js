@@ -41,7 +41,7 @@
   var GR=[["g1","Auswahl",["fvSel","fvMultiB","fvAreaB","fvMvB"]],
           ["g2","Zeichnen",["fvDrawB","fvRoomB","fvObjB","fvPipeB","fvShB","fvTxB"]],
           ["g3","Ansicht",["#zoom","fvFitB","fvCadB","fvStyB","fvLeg"]],
-          ["g4","Maße und Prüfen",["fvDimB","fvMkB","fvGdB","fvAngB","fvMeasB","fvCalB","fvCheckB","fvListB"]],
+          ["g4","Maße",["fvDimB","fvMkB","fvGdB","fvAngB","fvMeasB","fvCalB","fvCheckB","fvListB"]],
           ["g5","Einfügen",["fvPinB","fvBgB","fvSheetB"]],
           ["g6","Plan",["fvDupB","fvDelB"]]];
   var closed=[]; try{ closed=JSON.parse(localStorage.getItem("bf_fvgrp")||"[]") }catch(e){}
