@@ -6,6 +6,7 @@
    2. Eigenschaften-Fenster: wird ein Bauteil gewählt, öffnet sich ein Fenster (verschiebbar, ✕ schließt) mit Skizze und den bekannten Feldern. */
 (function(){
   var tl=document.querySelector("#floorView .edtools"); if(!tl||!window.fvPanelHtml) return;
+  tl.classList.add("fvgrp");
   var IC={
     fvSel:'<path d="M5 3l14 8-6 2-2 6z"/>',
     fvMultiB:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
