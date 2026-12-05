@@ -35,7 +35,7 @@ function bsTake(files){
   var row=document.createElement("div"); row.className="row"; row.id="bsRow"; row.style.cssText="margin:8px 0;flex-wrap:wrap;gap:8px";
   row.innerHTML='<button type="button" class="small primary" id="bsNote">Notiz / Gespräch (Schreiben, Kritzeln)</button><button type="button" class="small primary" id="bsFoto">Foto aufnehmen</button><input type="file" id="bsCam" accept="image/*" capture="environment" hidden>';
   anchor.parentNode.insertBefore(row,anchor.nextSibling);
-  $("bsNote").addEventListener("click",function(){ var b=$("notesBtn"); if(b) b.click() });
+  $("bsNote").addEventListener("click",function(){ pm.hidden=true; var b=$("notesBtn"); if(b) b.click() });
   $("bsFoto").addEventListener("click",function(){ $("bsCam").click() });
   $("bsCam").addEventListener("change",function(e){ var f=e.target.files; bsTake(f); e.target.value="" });
   /* Doppeltipp auf ein Foto im Protokoll: Zusatzangaben (Anmerkung, Ort, Maße) */

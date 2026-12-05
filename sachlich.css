@@ -119,3 +119,8 @@ html[data-design="d"] #notesBtn{display:none}
 .dkst-off{background:#DFF3E4;color:#1d5a2c}.dkst-on{background:#FFF1CC;color:#6b4a00}.dkst-wait{background:#E3EEFB;color:#1b4f8a}.dkst-dl{background:#E3EEFB;color:#1b4f8a}
 .dkvbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
 #noteEd.v6live #bsMode{right:392px}
+.pncard{border:1px solid #E0B34A;background:#FFF8E5;border-radius:10px;padding:10px 12px;margin:8px 0}
+.pncard b{font-size:15px}
+#prtTabs{display:flex;gap:4px;margin:8px 0 4px;border-bottom:2px solid #DDE1E6;position:sticky;top:0;background:inherit;z-index:3}
+#prtTabs button{flex:1;min-height:44px;border:0;background:transparent;font-weight:600;border-radius:8px 8px 0 0;color:#4b5563}
+#prtTabs button[aria-selected=true]{background:#1F2933;color:#fff}
