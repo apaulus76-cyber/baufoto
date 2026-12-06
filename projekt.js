@@ -34,6 +34,7 @@ function pjNorm(p){
   var o={stl:stl,ppl:{l:ppl},chat:ch};
   PJ_LISTS.forEach(function(k){ o[k]={l:pjCleanList(p[k]&&p[k].l)} });
   o.lf=pjCleanObj(p.lf);
+  o.kd=pjCleanObj(p.kd);   /* Objekt: Kunde und Einsatzadresse (Montagebrief), optional */
   return o;
 }
 /* weitere Listen des Projekts (Räume, Dokumente, Betriebsurlaub, Kollegen, Besprechungen, Erstbegehung, Planrückläufer):
@@ -69,12 +70,13 @@ function pjMerge(a,b){
   var o={stl:{l:st,m:Math.max(a.stl.m,b.stl.m)},ppl:{l:pp},chat:(b.chat.m>a.chat.m?b.chat:a.chat)};
   PJ_LISTS.forEach(function(k){ o[k]={l:tkMerge(a[k].l,b[k].l)} });
   o.lf=(b.lf.m>a.lf.m?b.lf:a.lf);
+  o.kd=(b.kd.m>a.kd.m?b.kd:a.kd);
   return o;
 }
 function pjSig(p){
   p=pjNorm(p); var ex=PJ_LISTS.map(function(k){return plSig(p[k].l)}).join("|");
-  if(!p.stl.l.length&&!p.ppl.l.length&&!p.chat.u&&!p.chat.m&&!p.lf.m&&!/[^|\[\]]/.test(ex)) return "";
-  return plSig(p.stl.l)+"|"+plSig(p.ppl.l)+"|"+p.chat.u+"|"+p.chat.m+"|"+ex+"|"+p.lf.m;
+  if(!p.stl.l.length&&!p.ppl.l.length&&!p.chat.u&&!p.chat.m&&!p.lf.m&&!p.kd.m&&!/[^|\[\]]/.test(ex)) return "";
+  return plSig(p.stl.l)+"|"+plSig(p.ppl.l)+"|"+p.chat.u+"|"+p.chat.m+"|"+ex+"|"+p.lf.m+(p.kd.m?"|"+p.kd.m:"");
 }
 /* aktive Status eines Projekts (ohne eigene Liste: die Standardliste) */
 function pjStatuses(pr){
