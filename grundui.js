@@ -22,6 +22,7 @@
     fvRedoB:'<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
     fvFitB:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
     fvCadB:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+    fvColB:'<circle cx="8" cy="9" r="2"/><circle cx="14" cy="7" r="2"/><circle cx="17" cy="12" r="2"/><path d="M12 21a9 9 0 1 1 9-9c0 2-1.5 3-3.5 3H15a2 2 0 0 0-1.5 3.3c.7.8.2 2.7-1.5 2.7z"/>',
     fvStyB:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>',
     fvLeg:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>',
     fvDimB:'<path d="M3 8v8M21 8v8M3 12h18M7 10l-4 2 4 2M17 10l4 2-4 2"/>',
@@ -40,7 +41,7 @@
   };
   var GR=[["g1","Auswahl",["fvSel","fvMultiB","fvAreaB","fvMvB"]],
           ["g2","Zeichnen",["fvDrawB","fvRoomB","fvObjB","fvPipeB","fvShB","fvTxB"]],
-          ["g3","Ansicht",["#zoom","fvFitB","fvCadB","fvStyB","fvLeg"]],
+          ["g3","Ansicht",["#zoom","fvFitB","fvCadB","fvStyB","fvColB","fvLeg"]],
           ["g4","Maße",["fvDimB","fvMkB","fvGdB","fvAngB","fvMeasB","fvCalB","fvCheckB","fvListB"]],
           ["g5","Einfügen",["fvPinB","fvBgB","fvSheetB"]],
           ["g6","Plan",["fvDupB","fvDelB"]]];

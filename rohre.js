@@ -76,7 +76,7 @@
   /* ---------- Zeichnen ---------- */
   function path(x,q,r){ x.beginPath(); x.moveTo(q[0].x,q[0].y); for(var i=1;i<q.length-1;i++){ var rr=Math.min(r,Math.hypot(q[i].x-q[i-1].x,q[i].y-q[i-1].y)/2,Math.hypot(q[i+1].x-q[i].x,q[i+1].y-q[i].y)/2); x.arcTo(q[i].x,q[i].y,q[i+1].x,q[i+1].y,rr) } x.lineTo(q[q.length-1].x,q[q.length-1].y) }
   function drawPipe(x,p,P2,s,fs,sel){
-    var q=p.pts.map(P2),lw=lwpx(p.dn,fs),col=(ART[p.art]||ART.so).c,dsh=(STY[p.st]||STY.solid)[1];
+    var q=p.pts.map(P2),lw=lwpx(p.dn,fs),col=(window.fvPipeCol?fvPipeCol((ART[p.art]||ART.so).c):(ART[p.art]||ART.so).c),dsh=(STY[p.st]||STY.solid)[1];
     if(sel){ x.save(); x.strokeStyle="#ffb020"; x.lineWidth=lw+7; x.lineCap="round"; x.lineJoin="round"; path(x,q,lw*1.6); x.stroke(); x.restore() }
     x.save(); x.strokeStyle=col; x.lineWidth=lw; x.lineCap=dsh.length?"butt":"round"; x.lineJoin="round"; x.setLineDash(dsh.map(function(v){ return v*Math.max(lw,2.2)/2.2 })); path(x,q,lw*1.6); x.stroke(); x.setLineDash([]); x.restore();
     /* Beschriftung: längste Strecke */
@@ -202,5 +202,8 @@
     else if(/^pnE/.test(id)&&P.sel){ var p=pipe(P.sel); if(!p) return; fvPush(); if(id==="pnEArt") p.art=t.value; else if(id==="pnEDn") p.dn=+t.value; else p.st=t.value; fvTouch() }
     redraw();
   });
+  /* Leitung im normalen Auswahlmodus antippen: öffnet das Rohr-Werkzeug im Bearbeiten-Modus mit gewählter Leitung */
+  window.rohrPick=function(w){ var f=window.fv&&fv.f; if(!f||!f.pipes||!f.pipes.length) return null; var best=null,tl=12/(fv.s||1); f.pipes.forEach(function(p){ for(var i=0;i<p.pts.length-1;i++){ var r=segDist(w,p.pts[i],p.pts[i+1]); if(r.d<tl&&(!best||r.d<best.d)) best={d:r.d,id:p.id} } }); return best?best.id:null };
+  window.rohrEdit=function(id){ setOn(true); P.sub="edit"; P.sel=id; P.selV=null; P.ins=false; redraw() };
   window.rohrP=P; window.rohrTap=tap; window.rohrFinish=finish; window.rohrConstrain=constrain;
 })();
