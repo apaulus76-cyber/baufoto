@@ -228,3 +228,27 @@ html[data-design="d"] #protTkList{overflow:visible !important;max-height:none !i
 #qkTab .qk-b{display:flex;flex-direction:column;gap:6px;background:#fff;border:1px solid #c5ccd3;border-radius:12px 0 0 12px;padding:8px;box-shadow:0 6px 20px rgba(20,32,43,.2)}
 #qkTab .qk-b[hidden]{display:none}
 #qkTab .qk-b button{min-height:44px;min-width:92px;font-size:14px}
+
+/* Mehrfachauswahl */
+.mf-tog{margin:4px 0 8px;min-height:40px}
+#mfBar{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:80;display:flex;gap:8px;align-items:center;background:#1f2a37;color:#fff;border-radius:14px;padding:8px 10px;box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:96vw;flex-wrap:wrap}
+#mfBar[hidden]{display:none}
+#mfBar button{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #5b6b7b;background:#2c3a4a;color:#fff;font-size:14px}
+#mfBar button:disabled{opacity:.4}
+#mfBar .mf-del{background:#b3261e;border-color:#b3261e}
+#mfN{font-weight:600;padding:0 6px}
+.mf-on #list .ph{outline:2px dashed #9aa4ae;outline-offset:-3px}
+.mf-on #list .ph.mf-sel{outline:4px solid #0b6bcb;outline-offset:-4px}
+.mf-on #list .ph.mf-sel::after{content:"✓";position:absolute;top:6px;left:6px;width:26px;height:26px;border-radius:13px;background:#0b6bcb;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+.mf-on #qkTab{display:none!important}
+.mf-dlg{position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
+.mf-box{background:#fff;border-radius:14px;padding:14px;max-width:92vw;width:420px;max-height:80vh;overflow:auto}
+.mf-box h3{margin:0 0 10px;font-size:16px}
+.mf-locs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.mf-locs button,.mf-x{min-height:46px;border-radius:10px;border:1px solid #c5ccd3;background:#f4f6f8;font-size:14px}
+.mf-x{width:100%}
+
+/* Speicher-Balken */
+.sp2bar{height:10px;border-radius:5px;background:#e3e8ed;overflow:hidden;margin:6px 0}
+.sp2bar i{display:block;height:100%}
+.sp2bar i.ok{background:#2e8b57}.sp2bar i.warn{background:#e08a00}.sp2bar i.bad{background:#c62828}

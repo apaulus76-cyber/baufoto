@@ -24,17 +24,19 @@
   function extra(){
     var pr=S.project; if(!pr) return "";
     var h='<section class="v6-card tg-card" id="tgX"><h2>Heute im Blick</h2>';
+    try{ if(window.vsHtml) h+=vsHtml() }catch(e){}
     var pend=[]; S.photos.forEach(function(p){ if(p.project===pr&&!p.deleted&&photoState(p)!=="u") pend.push(p) });
     var pn=0; S.notes.forEach(function(n){ if(n.project===pr&&!n.deleted&&!noteEmpty(n)&&(!n.ready||!noteAllUp(n))) pn++ });
     h+='<div class="tg-sec"><div class="v6-lbl">Noch nicht übertragen</div>';
     if(pend.length||pn){ h+='<button type="button" class="v6-rowi" data-v6a="upl"><div><b>'+pend.length+' Foto'+(pend.length===1?"":"s")+(pn?' und '+pn+' Notiz'+(pn===1?"":"en"):"")+'</b><span>'+(online()?"Antippen: Liste ansehen und jetzt senden":"Offline: wird gesendet, sobald Netz da ist")+'</span></div></button>' }
     else h+='<div class="v6-sub">Alles ist im Team.</div>';
     h+='</div>';
+    try{ if(window.sp2Warn&&sp2Warn()) h+='<div class="tg-sec"><button type="button" class="v6-rowi tg-late" data-tg="spei"><div><b>Speicher auf dem Gerät wird knapp</b><span>Antippen: Übersicht und Aufräumen</span></div></button></div>' }catch(e){}
     var dates=[]; try{ schLive(schGet(pr)).forEach(function(i){ if(i.ph||!/^\d{4}-\d{2}-\d{2}$/.test(i.s||"")||i.s<today()) return; dates.push(i) }) }catch(e){}
     dates.sort(function(a,b){ return a.s<b.s?-1:a.s>b.s?1:0 });
-    h+='<div class="tg-sec"><div class="v6-lbl">Nächste Termine</div>'+(dates.length?dates.slice(0,3).map(function(i){ return '<button type="button" class="v6-rowi" data-v6a="termin"><div><b>'+E(i.n||"Termin")+'</b><span>'+E(fmt(i.s))+(i.s===today()?" · heute":"")+'</span></div></button>' }).join(""):'<div class="v6-sub">Keine kommenden Termine.</div>')+'</div>';
+    h+='<div class="tg-sec"><div class="v6-lbl">Nächste Termine</div>'+(dates.length?dates.slice(0,3).map(function(i){ return '<button type="button" class="v6-rowi" data-tg="cal"><div><b>'+E(i.n||"Termin")+'</b><span>'+E(fmt(i.s))+(i.s===today()?" · heute":"")+'</span></div></button>' }).join(""):'<div class="v6-sub">Keine kommenden Termine.</div>')+'</div>';
     var tk=tkOpenList(pr).filter(function(t){ return /^\d{4}-\d{2}-\d{2}$/.test(t.bis||"") }).sort(function(a,b){ return a.bis<b.bis?-1:1 });
-    h+='<div class="tg-sec"><div class="v6-lbl">Offene Aufgaben mit Frist</div>'+(tk.length?tk.slice(0,5).map(function(t){ var late=tkIsoLate(t.bis); return '<button type="button" class="v6-rowi'+(late?' tg-late':'')+'" data-v6a="taskrow" data-id="'+E(t.id)+'"><div><b>'+E(t.was.length>60?t.was.slice(0,58)+"…":t.was)+'</b><span>'+(late?"überfällig seit ":"bis ")+E(tkDate(t.bis))+(t.wer?" · "+E(t.wer):"")+'</span></div></button>' }).join(""):'<div class="v6-sub">Keine offenen Aufgaben mit Frist.</div>')+'</div>';
+    h+='<div class="tg-sec"><div class="v6-lbl">Offene Aufgaben mit Frist</div>'+(tk.length?tk.slice(0,5).map(function(t){ var late=tkIsoLate(t.bis); return '<button type="button" class="v6-rowi'+(late?' tg-late':'')+'" data-tg="task" data-id="'+E(t.id)+'"><div><b>'+E(t.was.length>60?t.was.slice(0,58)+"…":t.was)+'</b><span>'+(late?"überfällig seit ":"bis ")+E(tkDate(t.bis))+(t.wer?" · "+E(t.wer):"")+'</span></div></button>' }).join(""):'<div class="v6-sub">Keine offenen Aufgaben mit Frist.</div>')+'</div>';
     return h+'</section>';
   }
   var o=window.v6Start;
@@ -43,9 +45,14 @@
     var h=""; try{ h=extra() }catch(e){}
     var x=document.getElementById("tgX");
     if(!h){ if(x) x.remove(); return r }
-    if(!x||x._h!==h){ var w=document.createElement("div"); w.innerHTML=h; var n=w.firstChild; n._h=h; if(x) x.replaceWith(n); else el.insertBefore(n,el.firstChild.nextSibling||null) }
+    if(!x||x._h!==h){ var w=document.createElement("div"); w.innerHTML=h; var n=w.firstChild; n._h=h; if(x) x.replaceWith(n); else el.insertBefore(n,el.firstChild?el.firstChild.nextSibling:null) }
     return r;
   };
+  document.addEventListener("click",function(e){
+    var b=e.target.closest("#tgX [data-tg]"); if(!b) return; var k=b.getAttribute("data-tg");
+    if(k==="spei"||k==="cal") ovOpen(k);
+    else if(k==="task"){ try{ v6.tk.sel=b.getAttribute("data-id"); v6.tk.m="list" }catch(x){} document.getElementById("tasksBtn").click() }
+  });
   /* ---------- Randreiter ---------- */
   function tab(){
     var t=document.getElementById("qkTab"); if(t) return t;
@@ -58,7 +65,7 @@
       var a=e.target.closest("[data-qk]"); if(!a) return; var k=a.getAttribute("data-qk");
       if(k==="cam"){ var c=document.getElementById("cam"); if(c) c.click(); if(!S.project) toast("Wähle zuerst ein Projekt."); }
       else if(k==="task"){ if(!S.project){ toast("Wähle zuerst ein Projekt."); return } try{ v6.tk.pre="new" }catch(x){} document.getElementById("tasksBtn").click() }
-      else if(k==="note"||k==="mic"){ if(!S.project){ toast("Wähle zuerst ein Projekt."); return } navCloseAll(function(){ newNote(S.loc||""); if(k==="mic") setTimeout(function(){ var d=document.getElementById("ntDict"); if(d&&!d.hidden) d.click(); else toast("Diktieren ist auf diesem Gerät nicht verfügbar. Nutze die Tastatur-Mikrofontaste.") },350) }) }
+      else if(k==="note"||k==="mic"){ if(!S.project){ toast("Wähle zuerst ein Projekt."); return } navCloseAll(function(){ newNote(S.loc||""); if(k==="mic") setTimeout(function(){ var d=document.getElementById("ntDict"),t=document.getElementById("ntText"); if(d&&!d.hidden){ d.click(); return } if(t){ try{ t.focus() }catch(x){} } toast("Tippe ins Textfeld und dann auf das Mikrofon der Tastatur, um zu sprechen.") },350) }) }
       else if(k==="start"){ navCloseAll(function(){ v6Go("start") }) }
       document.getElementById("qkB").hidden=true; document.getElementById("qkH").setAttribute("aria-expanded","false");
     });
