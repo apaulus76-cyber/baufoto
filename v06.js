@@ -94,7 +94,7 @@ document.addEventListener("click",function(e){
 
 /* ---------- Start ---------- */
 function v6NextDate(pr){
-  var out=null, today=new Date().toISOString().slice(0,10);
+  var out=null, today=isoToday();
   try{ schLive(schGet(pr)).forEach(function(i){ if(i.ph||!/^\d{4}-\d{2}-\d{2}$/.test(i.s||"")||i.s<today) return; var k=(i.ms?"0":"1")+i.s; if(!out||k<out.k) out={k:k,s:i.s,n:i.n||"Termin",ms:!!i.ms} }) }catch(e){}
   return out;
 }

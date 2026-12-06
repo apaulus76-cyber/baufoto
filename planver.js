@@ -152,7 +152,7 @@ function pvPassOpen(p,canvas,blob,name){
   var img0=new Image(), u0=URL.createObjectURL(p.blob);
   img0.onload=function(){ URL.revokeObjectURL(u0);
     pvv.pp={p:p,ia:img0,ib:canvas,blob:blob,ow:p.w,oh:p.h,nw:canvas.width,nh:canvas.height,pts:[]};
-    $("pvPassNm").value=name||"Neue Fassung"; $("pvPassSt").value=new Date().toISOString().slice(0,10);
+    $("pvPassNm").value=name||"Neue Fassung"; $("pvPassSt").value=isoToday();
     m.hidden=false; setTimeout(pvPassDraw,30) };
   img0.src=u0;
 }

@@ -1,7 +1,7 @@
 "use strict";
 /* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
 /* BauLog: Grundlagen: Hilfen, Zustand, Datenbank, Konfiguration (klassisches Skript, gemeinsamer Scope mit den anderen Dateien) */
-var VERSION="6.8";
+var VERSION="6.8b";
 var DEFAULT_LOCS = ["Behandlung 1","Behandlung 2","Behandlung 3","Behandlung 4","Behandlung 5","Aufzug","Parksituation","Hygiene","Technik","Labor","Flur","Treppenhaus"];
 var NOTE_AREA = "03 Notizen";
 var MAX_SIDE = 2400;                 // längste Bildkante gespeichert und hochgeladen
@@ -15,6 +15,7 @@ var store = {
 };
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function pad(n,l){n=String(n);while(n.length<(l||2))n="0"+n;return n}
+function isoToday(){var d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}   /* heutiges Datum in Ortszeit (nicht UTC) */
 function stamp(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"_"+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds())}
 // Ordner- und Dateinamen: verbotene Zeichen ersetzen (der Flow lehnt sie ab)
 function safeName(s,max){

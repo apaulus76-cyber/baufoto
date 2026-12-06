@@ -180,7 +180,7 @@ function itnWriteDir(dir,files){
 function itnMakeStick(mode){
   itnToolFiles().then(function(files){
     if(!files){ itn.tmsg="Noch kein Werkzeug eingelesen."; itnPaint(); return }
-    if(mode==="zip"){ deliver(itnZipStick(files),"HS-Netzwerkcheck-Stick_"+new Date().toISOString().slice(0,10)+".zip","application/zip"); itn.tmsg="ZIP erstellt. Auf dem Laptop entpacken (Rechtsklick, Alle extrahieren), den Inhalt des Ordners HS-Netzwerkcheck auf den Stick kopieren."; itnPaint(); return }
+    if(mode==="zip"){ deliver(itnZipStick(files),"HS-Netzwerkcheck-Stick_"+isoToday()+".zip","application/zip"); itn.tmsg="ZIP erstellt. Auf dem Laptop entpacken (Rechtsklick, Alle extrahieren), den Inhalt des Ordners HS-Netzwerkcheck auf den Stick kopieren."; itnPaint(); return }
     if(!window.showDirectoryPicker){ itn.tmsg="Direktes Schreiben auf den Stick geht nur in Chrome oder Edge am PC/Laptop. Nimm die ZIP-Datei."; itnPaint(); return }
     return window.showDirectoryPicker({mode:"readwrite"}).then(function(dir){ itn.tmsg="Schreibe auf „"+dir.name+"“ ..."; itnPaint(); return itnWriteDir(dir,files).then(function(n){ itn.tmsg=n+" Dateien auf „"+dir.name+"“ geschrieben (Ordner „tool“, Start-Datei, Ergebnisse). Stick am Kunden-PC einstecken und Start-Netzwerkcheck.cmd doppelklicken."; itnPaint() }) },function(e){ if(e&&e.name==="AbortError") return; itn.tmsg="Schreiben nicht möglich: "+((e&&e.message)||"Zugriff verweigert"); itnPaint() });
   }).catch(function(e){ itn.tmsg=e.message; itnPaint() });

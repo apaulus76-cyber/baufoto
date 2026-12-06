@@ -315,7 +315,7 @@ RM_EXT.it=function(pr,p){ return itRender(pr,p) };
 /* ---------- Bedienung ---------- */
 function itDeliver(lines,name){ deliver(rmTextPdf(rmPaginate([lines])),name,"application/pdf") }
 function itParts(){ var o={}; document.querySelectorAll("[data-itp]").forEach(function(c){ if(c.checked) o[c.getAttribute("data-itp")]=1 }); return o }
-function itFileName(pr,w){ return (typeof safeName==="function"?safeName(pr):pr.replace(/[^\w\-]+/g,"_"))+"_"+w+"_"+new Date().toISOString().slice(0,10)+".pdf" }
+function itFileName(pr,w){ return (typeof safeName==="function"?safeName(pr):pr.replace(/[^\w\-]+/g,"_"))+"_"+w+"_"+isoToday()+".pdf" }
 $("pjBody").addEventListener("input",function(e){
   var t=e.target.closest("[data-itf]"); if(!t||pj.tab!=="it"||!it.kv) return;
   if(t.type==="checkbox") return;

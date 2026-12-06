@@ -3,7 +3,7 @@
    (2) Randreiter am rechten Rand auf allen Seiten: Foto, Aufgabe, Notiz, zurück zur Startseite. */
 (function(){
   function E(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c] }) }
-  function today(){ return new Date().toISOString().slice(0,10) }
+  function today(){ return isoToday() }
   function fmt(s){ var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||""); return m?m[3]+"."+m[2]+".":(s||"") }
   /* ---------- Status-Punkt ---------- */
   function counts(){

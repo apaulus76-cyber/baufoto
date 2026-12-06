@@ -14,7 +14,7 @@ function tkWrite(pr,d){
 function tkList(pr){return tkData(pr).list.filter(function(t){return !t.del})}
 function tkOpenList(pr){return tkList(pr).filter(function(t){return t.status!=="erledigt"})}
 function tkNewId(){return "t"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
-function tkIsoLate(b){return /^\d{4}-\d{2}-\d{2}$/.test(b||"")&&b<new Date().toISOString().slice(0,10)}
+function tkIsoLate(b){return /^\d{4}-\d{2}-\d{2}$/.test(b||"")&&b<isoToday()}
 function tkDate(b){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(b||""); return m?m[3]+"."+m[2]+"."+m[1]:(b||"")}
 function tkFind(list,was,wer){
   var n=tkNorm(was), a=list.filter(function(t){return !t.del&&tkNorm(t.was)===n});

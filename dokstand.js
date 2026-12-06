@@ -9,6 +9,8 @@
   if(typeof dkUpload!=="function") return;
   function iso(t){ var d=new Date(t||Date.now()); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()) }
   function de(s){ var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||""); return m?m[3]+"."+m[2]+"."+m[1]:"" }
+  function toIso(s){ var m=/^(\d{2})\.(\d{2})\.(\d{4})$/.exec(String(s||"").trim()); return m?m[3]+"-"+m[2]+"-"+m[1]:"" }
+  var ISO=/^\d{4}-\d{2}-\d{2}$/;
   function clean(raw){
     var n=String(raw||"").replace(/\.[^.]+$/,"").replace(/_/g," ").replace(/\s+/g," ").trim();
     if(!n||/^(img|dsc|dscn|scan|image|bild|foto|photo|dokument|document|pxl|screenshot)[\s-]*[\d\s-]*$/i.test(n)||/^\d+$/.test(n)){ var d=new Date(); n="Dokument vom "+pad(d.getDate())+"."+pad(d.getMonth()+1)+"."+d.getFullYear()+" "+pad(d.getHours())+"."+pad(d.getMinutes()) }
@@ -21,6 +23,17 @@
       .replace(/[^a-z0-9äöüß]+/g," ").trim();
   }
   function docs(){ return dkDocs(S.project) }
+  /* Version 6.8 hat das Stand-Datum im Feld "st" gespeichert. Dort steht aber die Auswahl für den Einsatzbrief (mon/dem/both).
+     Das Datum gehört in "sd" (Stand, Freitext, wie im Dokumentformular). Alte Einträge werden hier umgezogen. */
+  function mig(pr){
+    try{ dkDocs(pr).forEach(function(d){ if(ISO.test(d.st||"")){ if(!d.sd) d.sd=de(d.st); delete d.st; pjSet(pr,"dc",d) } }) }catch(e){}
+  }
+  function migAll(){
+    try{ for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(k&&k.indexOf("bf_tasks|")===0) mig(k.slice(9)) } }catch(e){}
+  }
+  setTimeout(migAll,2500);
+  var rsel=window.rmDocSel;
+  if(typeof rsel==="function") window.rmDocSel=function(){ return rsel.apply(this,arguments).filter(function(d){ return !ISO.test(d.st||"") }) };
   function ver(d){ return d.v||1 }
   function found(name){ var r=root(name); if(!r) return null; var l=docs().filter(function(d){ return !d.sup&&root(d.n)===r }); l.sort(function(a,b){ return ver(b)-ver(a) }); return l[0]||null }
   function ask(old,nm){
@@ -46,14 +59,14 @@
       });
     }
     function mk(n){ try{ return new File([file],n+ext,{type:file.type}) }catch(e){ return file } }
-    if(!old) return go(mk(nm)).then(function(o){ if(o.nd){ o.nd.st=iso(); pjSet(pr,"dc",o.nd); try{ dkRender() }catch(e){} } return o.r });
+    if(!old) return go(mk(nm)).then(function(o){ if(o.nd){ o.nd.sd=de(iso()); pjSet(pr,"dc",o.nd); try{ dkRender() }catch(e){} } return o.r });
     return ask(old,nm).then(function(a){
       if(a==="x") return;
-      if(a==="n") return go(mk(nm)).then(function(o){ if(o.nd){ o.nd.st=iso(); pjSet(pr,"dc",o.nd); try{ dkRender() }catch(e){} } return o.r });
+      if(a==="n") return go(mk(nm)).then(function(o){ if(o.nd){ o.nd.sd=de(iso()); pjSet(pr,"dc",o.nd); try{ dkRender() }catch(e){} } return o.r });
       var v=ver(old)+1, nn=base(old)+" V"+v, ord=old.tf&&old.tf.o||old.tq||"";
       return go(mk(nn),ord).then(function(o){
         var nd=o.nd; if(!nd) return o.r;
-        nd.v=v; nd.vor=old.id; nd.st=iso(); nd.n=nn; nd.m=Date.now(); pjSet(pr,"dc",nd);
+        nd.v=v; nd.vor=old.id; nd.sd=de(iso()); nd.n=nn; nd.m=Date.now(); pjSet(pr,"dc",nd);
         old.sup=nd.id; old.m=Date.now(); pjSet(pr,"dc",old);
         toast("„"+nn+"“ ist jetzt die aktuelle Fassung."); try{ dkRender() }catch(e){} return o.r;
       });
@@ -62,9 +75,9 @@
   /* Liste: überholte Fassungen ausblenden, Fassung und Stand anzeigen */
   var di=window.dkItems;
   window.dkItems=function(){
-    var pr=S.project, out=di.apply(this,arguments), m={}; docs().forEach(function(d){ m[d.id]=d });
+    var pr=S.project; if(pr) mig(pr); var out=di.apply(this,arguments), m={}; docs().forEach(function(d){ m[d.id]=d });
     out=out.filter(function(x){ return !(x.kind==="dc"&&m[x.id]&&m[x.id].sup) });
-    out.forEach(function(x){ var d=x.kind==="dc"&&m[x.id]; if(!d) return; var a=[]; if(ver(d)>1) a.push("Fassung "+ver(d)); if(d.st) a.push("Stand "+de(d.st)); if(a.length) x.sub=[x.sub,a.join(" · ")].filter(Boolean).join(" · ") });
+    out.forEach(function(x){ var d=x.kind==="dc"&&m[x.id]; if(!d) return; var a=[]; if(ver(d)>1) a.push("Fassung "+ver(d)); if(d.sd) a.push("Stand "+d.sd); if(a.length) x.sub=[x.sub,a.join(" · ")].filter(Boolean).join(" · ") });
     return out;
   };
   /* Dokumentansicht: Stand und frühere Fassungen */
@@ -86,16 +99,16 @@
         toast("„"+d.n+"“ ist jetzt die aktuelle Fassung."); dkView(d.id); dkRender() }
     });
     b.addEventListener("change",function(e){ if(e.target.id!=="dkvStand") return;
-      var d=docs().filter(function(x){ return x.id===dk.open })[0]; if(!d) return; d.st=e.target.value||iso(); d.m=Date.now(); pjSet(S.project,"dc",d); dkRender() });
+      var d=docs().filter(function(x){ return x.id===dk.open })[0]; if(!d) return; d.sd=de(e.target.value||iso()); d.m=Date.now(); pjSet(S.project,"dc",d); dkRender() });
     return b;
   }
   function paint(id){
     var b=box(); if(!b) return; var d=docs().filter(function(x){ return x.id===id })[0]; if(!d){ b.innerHTML=""; return }
-    var ch=chain(d), h='<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><label for="dkvStand" class="sub" style="margin:0">Stand</label><input type="date" id="dkvStand" value="'+esc(d.st||iso(d.t||d.m))+'">'+(ver(d)>1?'<b>Fassung '+ver(d)+'</b>':"")+(d.sup?'<span class="help" style="margin:0">überholt</span><button type="button" class="small" data-dkcur="1">Zur aktuellen Fassung machen</button>':"")+'</div>';
+    var ch=chain(d), h='<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><label for="dkvStand" class="sub" style="margin:0">Stand</label><input type="date" id="dkvStand" value="'+esc(toIso(d.sd)||iso(d.t||d.m))+'">'+(ver(d)>1?'<b>Fassung '+ver(d)+'</b>':"")+(d.sup?'<span class="help" style="margin:0">überholt</span><button type="button" class="small" data-dkcur="1">Zur aktuellen Fassung machen</button>':"")+'</div>';
     var oth=ch.filter(function(x){ return x.id!==d.id });
-    if(oth.length) h+='<div class="help" style="margin:6px 0 2px">Fassungen:</div><div class="row" style="gap:6px;flex-wrap:wrap">'+oth.map(function(x){ return '<button type="button" class="small" data-dkver="'+esc(x.id)+'">'+esc(x.n)+(x.st?" · "+de(x.st):"")+(x.sup?"":" (aktuell)")+'</button>' }).join("")+'</div>';
+    if(oth.length) h+='<div class="help" style="margin:6px 0 2px">Fassungen:</div><div class="row" style="gap:6px;flex-wrap:wrap">'+oth.map(function(x){ return '<button type="button" class="small" data-dkver="'+esc(x.id)+'">'+esc(x.n)+(x.sd?" · "+x.sd:"")+(x.sup?"":" (aktuell)")+'</button>' }).join("")+'</div>';
     b.innerHTML=h;
   }
   var dv=window.dkView;
-  window.dkView=function(id){ var r=dv.apply(this,arguments); paint(id); return r };
+  window.dkView=function(id){ if(S.project) mig(S.project); var r=dv.apply(this,arguments); paint(id); return r };
 })();

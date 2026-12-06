@@ -205,7 +205,7 @@ $("pjBody").addEventListener("click",function(e){
   if(a==="make"){
     var kinds=[]; document.querySelectorAll("[data-ifk]").forEach(function(c){ if(c.checked) kinds.push(c.getAttribute("data-ifk")) });
     if(!kinds.length){ ifs.msg="Bitte mindestens ein Formular wählen."; pjRender(); return }
-    kinds.forEach(function(k,i){ setTimeout(function(){ deliver(ifBuild(pr,k),(typeof safeName==="function"?safeName(pr):pr.replace(/[^\w\-]+/g,"_"))+"_Formular_"+IF_FORMS[k].t.replace(/[^\wÄÖÜäöüß]+/g,"_")+"_"+new Date().toISOString().slice(0,10)+".docx","application/vnd.openxmlformats-officedocument.wordprocessingml.document") },i*700) });
+    kinds.forEach(function(k,i){ setTimeout(function(){ deliver(ifBuild(pr,k),(typeof safeName==="function"?safeName(pr):pr.replace(/[^\w\-]+/g,"_"))+"_Formular_"+IF_FORMS[k].t.replace(/[^\wÄÖÜäöüß]+/g,"_")+"_"+isoToday()+".docx","application/vnd.openxmlformats-officedocument.wordprocessingml.document") },i*700) });
     ifs.msg=kinds.length+" Formular(e) erstellt."; var m=$("ifMsg"); if(m) m.textContent=ifs.msg; return;
   }
   if(a==="drop"){ ifs.rev=null; ifs.msg="Verworfen."; pjRender(); return }

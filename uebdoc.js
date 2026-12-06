@@ -213,7 +213,7 @@ function odTeamPut(blob,name){
 }
 function odRun(kind){
   if(od.busy) return; var sel=od.sel||[]; if(!sel.length){ odMsg("Bitte mindestens ein Projekt wählen."); return }
-  od.busy=true; odMsg("Erstelle ..."); var day=new Date().toISOString().slice(0,10), base="Uebersicht_offene_Projekte_"+day;
+  od.busy=true; odMsg("Erstelle ..."); var day=isoToday(), base="Uebersicht_offene_Projekte_"+day;
   odCollect(sel).then(function(data){
     data.sort(function(a,b){ return ({R:0,Y:1,G:2})[a.amp]-({R:0,Y:1,G:2})[b.amp]||a.pr.localeCompare(b.pr,"de") });
     var outs=[], note="";

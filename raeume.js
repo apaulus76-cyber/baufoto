@@ -67,7 +67,7 @@ function rmList(pr,k){
   }
   var dcLast=null;
   h+=l.map(function(x){
-    var late=(k==="rl"&&x.st==="zur Freigabe"&&x.fr&&x.fr<new Date().toISOString().slice(0,10));
+    var late=(k==="rl"&&x.st==="zur Freigabe"&&x.fr&&x.fr<isoToday());
     var extra="";
     if(k==="rm") extra='<div class="row"><button type="button" data-r="brief">Einsatzbrief (PDF)</button><button type="button" data-r="geraete">Geräte aus Grundriss übernehmen</button></div>';
     if(k==="cr"){ var rs=rmRooms(pr).filter(function(r){return (r.tech||"").toLowerCase().split(",").map(function(s){return s.trim()}).indexOf((x.n||"").toLowerCase())>=0}).map(function(r){return r.n}); extra='<div class="help">Zugeordnete Räume: '+(rs.length?esc(rs.join(", ")):"keine")+'</div>' }
@@ -321,10 +321,10 @@ $("pjBody").addEventListener("click",function(e){
     if(pjLive(p,"cr").some(function(x){return x.n===s1.n})){ toast("Ist schon im Projekt."); return }
     pjSet(pr,"cr",{id:rmId("cr"),n:s1.n,f:s1.f,reg:s1.reg,q:s1.q}); pjRender(); return;
   }
-  if(a==="bsNew"){ rm.bsNew={ty:RM_BT[0],d:new Date().toISOString().slice(0,10)}; rm.out=""; pjRender(); return }
+  if(a==="bsNew"){ rm.bsNew={ty:RM_BT[0],d:isoToday()}; rm.out=""; pjRender(); return }
   if(a==="bsCancel"){ rm.bsNew=null; pjRender(); return }
   if(a==="bsCreate"){
-    var ty=$("bsTy").value, d=$("bsD").value||new Date().toISOString().slice(0,10);
+    var ty=$("bsTy").value, d=$("bsD").value||isoToday();
     var prev=rmBsList(pr).filter(function(b){return b.ty===ty})[0], carry=prev?(prev.p||[]).filter(function(q){return q.st!=="erledigt"}):[], pts=[];
     var boxes=$("pjBody").querySelectorAll("[data-cq]"); [].forEach.call(boxes,function(c){ if(c.checked){ var q=carry[+c.getAttribute("data-cq")]; if(q) pts.push({t:q.t,w:q.w||"",bis:q.bis||"",st:q.st==="entschieden"?"entschieden":"offen"}) } });
     pjSet(pr,"bs",{id:rmId("bs"),ty:ty,d:d,tn:prev?prev.tn:"",p:pts}); rm.bsNew=null; pjRender(); return;

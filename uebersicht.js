@@ -7,7 +7,7 @@ var ov={tab:"dash",view:"month",ref:0,mine:false,scope:"auto"};
 var OV_TABS=[["dash","Dashboard"],["cal","Kalender"],["mg","Mängel"],["rep","Bericht"],["bak","Sicherung"],["help","Hilfe"]];
 function ovMe(){return store.get("bf_me","")}
 function ovHas(s,me){return !!me&&String(s||"").toLowerCase().indexOf(me.toLowerCase())>=0}
-function ovToday(){return new Date().toISOString().slice(0,10)}
+function ovToday(){return isoToday()}
 
 /* ---------- Daten über alle Projekte ---------- */
 function ovProjects(){return tkProjects().filter(function(p){var d=tkData(p); return !d.del}).sort(function(a,b){return a.localeCompare(b,"de")})}
