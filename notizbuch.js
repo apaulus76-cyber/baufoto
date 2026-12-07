@@ -34,6 +34,7 @@
   window.nbCount=function(){ return open().length };
   window.nbRueckrufe=function(){ return rc() };
   window.nbAll=function(){ return live() };
+  window.nbRcDone=function(i){ upd(i,{callbackDone:true}); try{ if(!document.getElementById("nbModal").hidden) render() }catch(e){} };
 
   /* ---- Geräteabgleich: verschlüsselte Datei Notizbuch_rN.json im Ordner „Aufgaben“ eines Projekts (wie bei der Arbeitszeit) ---- */
   function pw(){ return store.get("bf_nbookpw","")||store.get("bf_ztpw","")||"" }
@@ -104,7 +105,7 @@
     b=document.createElement("button"); b.type="button"; b.id="nbFab"; b.setAttribute("aria-label","Schnellnotiz: Notizbuch öffnen"); b.innerHTML='<span aria-hidden="true">✎</span><i id="nbBadge" hidden></i>';
     b.addEventListener("click",show); document.body.appendChild(b); return b;
   }
-  function badge(){ var e=document.getElementById("nbBadge"); if(!e) return; var n=open().length; e.hidden=!n; e.textContent=n>99?"99+":String(n) }
+  function badge(){ var e=document.getElementById("nbBadge"); if(e){ var n=open().length; e.hidden=!n; e.textContent=n>99?"99+":String(n) } try{ document.dispatchEvent(new Event("nbchange")) }catch(x){} }
   function panel(){
     var m=document.getElementById("nbModal"); if(m) return m;
     m=document.createElement("div"); m.id="nbModal"; m.className="modal"; m.hidden=true; m.style.zIndex="92";

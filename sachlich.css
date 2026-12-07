@@ -277,3 +277,40 @@ html[data-design="d"] #protTkList{overflow:visible !important;max-height:none !i
 #nbFab{position:fixed;right:14px;bottom:150px;z-index:19;width:54px;height:54px;border-radius:50%;border:0;background:var(--ink,#1f2a44);color:#fff;font-size:24px;line-height:1;box-shadow:0 4px 14px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center;padding:0}
 #nbFab i{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:10px;background:#B3261E;color:#fff;font:700 12px/20px system-ui,sans-serif;font-style:normal;text-align:center;padding:0 5px}
 #nbFab[hidden]{display:none}
+
+/* Cockpit (cockpit.js) */
+.cp{margin:0 0 16px}
+.cp-head{display:flex;align-items:baseline;gap:10px;margin:4px 0 8px}
+.cp-head h1{font-size:22px;margin:0}.cp-head span{color:var(--muted)}
+.cp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.cp-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;min-width:0}
+.cp-card.cp-wide{grid-column:1/-1}
+.cp-card h2{font-size:16px;margin:0 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cp-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.cp-chip{display:inline-block;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:600;color:#fff;background:#667085}
+.cp-chip.r{background:#B3261E}.cp-chip.o{background:#C2570C}.cp-chip.g{background:#1E7A3C}.cp-chip.y{background:#9A6B00}
+.cp-row{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-left:5px solid #667085;border-radius:10px;margin:6px 0;padding:2px 6px 2px 4px;background:var(--bg);width:100%;text-align:left;color:var(--ink);min-height:48px}
+.cp-main{flex:1;min-width:0;display:flex;flex-direction:column;background:none;border:0;text-align:left;padding:6px 4px;color:inherit;font:inherit;min-height:44px;justify-content:center}
+.cp-main b{overflow-wrap:anywhere}.cp-main span{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.cp-ok,.cp-star,.cp-btn{min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:16px;padding:0 10px}
+.cp-ok{color:#1E7A3C;font-weight:700}.cp-star.on{color:#C2570C}.cp-btn{font-size:13px}
+.cp-t .cp-cat{color:#fff;border-radius:8px;padding:2px 8px;font-size:12px;white-space:nowrap}
+.cp-empty,.cp-more{color:var(--muted);font-size:13px;padding:4px 2px}
+.cp-mine{display:flex;gap:8px;align-items:center;min-height:36px;font-size:13px;margin-bottom:4px}
+.cp-tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.cp-tab{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px}
+.cp-tab.on{background:var(--ink);color:var(--inv,#fff)}
+.cp-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.cp-pc{display:flex;gap:4px;align-items:stretch;border:1px solid var(--line);border-radius:12px;background:var(--bg);border-left:6px solid #1E7A3C}
+.cp-pc.cr{border-left-color:#B3261E}.cp-pc.cy{border-left-color:#C99A00}.cp-pc.cg{border-left-color:#1E7A3C}
+.cp-pmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;text-align:left;background:none;border:0;color:var(--ink);font:inherit;padding:10px;min-height:56px}
+.cp-pmain span{font-size:12px;color:var(--muted)}.cp-pmain .cp-why{color:var(--ink)}
+.cp-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#1E7A3C;margin-right:6px}
+.cr .cp-dot{background:#B3261E}.cy .cp-dot{background:#C99A00}
+.cp-jump{display:flex;flex-wrap:wrap;gap:8px}
+.cp-j{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px;font:inherit}
+.cp-leg{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--muted);margin-top:8px}.cp-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px}
+.cp-phases{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.cp-ph{border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg)}.cp-ph.d{background:#1E7A3C;color:#fff;border-color:#1E7A3C}.cp-ph.r{border-color:#C2570C}
+.cp .cp-main,.cp .cp-pmain,.cp .cp-j{border:0 !important;background:transparent !important;box-shadow:none !important}
+.cp .cp-j{border:1px solid var(--line) !important;background:var(--bg) !important}
