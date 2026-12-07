@@ -272,3 +272,8 @@ html[data-design="d"] #protTkList{overflow:visible !important;max-height:none !i
 #tfViewer.bfzv-on[hidden]{display:none !important}
 #tfViewer.bfzv-on>div:first-child{position:static !important;flex:none;flex-wrap:wrap}
 #tfViewer.bfzv-on #tfVBody{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+
+/* Notizbuch (notizbuch.js): runder Schnellzugriff */
+#nbFab{position:fixed;right:14px;bottom:150px;z-index:19;width:54px;height:54px;border-radius:50%;border:0;background:var(--ink,#1f2a44);color:#fff;font-size:24px;line-height:1;box-shadow:0 4px 14px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center;padding:0}
+#nbFab i{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:10px;background:#B3261E;color:#fff;font:700 12px/20px system-ui,sans-serif;font-style:normal;text-align:center;padding:0 5px}
+#nbFab[hidden]{display:none}
