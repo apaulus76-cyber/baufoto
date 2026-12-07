@@ -1,5 +1,5 @@
 {
-"cache": "baufoto-v144",
+"cache": "baufoto-v145",
 "files": {
 "assistent.js": "017e5eb9784674d953dcefff07aab26345cf8797764d2b3881f0e9180c112cef",
 "ausschnitt.js": "e3eabcd6d17ee1b1f32390f83a0a1ef2ae7e8ebfd6d57e06d47b60ea315ae895",
@@ -78,6 +78,7 @@
 "dokalle.js": "f2740fbbd79600eaac35d48b48ea3c516fd6a5d999a4e29d6cad9c53df82441c",
 "dokretter.js": "f97c9bf7bff4d05db33722865a8bba57dae337d0b8b6e0f3b47ccc99068a9ea6",
 "dokstand.js": "574d89df99e7a94f798d73dea7f0bda36a188296cf86955e0aaf66a99ab3ac5c",
+"dokstart.js": "ccdb08c0e2ea283f9466fc25b76fb09c3caa8627e2d421c2b224718af76f4da6",
 "dokteams.js": "943306956ce383d0efb4fb477a754fb67f88834de7a5afb12331df35adc4e161",
 "dokumente.js": "761b1272ff5d55f4bc5fbb1f757f695f6280c7470c255561b0f7aafc54356f7c",
 "editor2.js": "b9820f33251316063cd3efd885eb21344f638a724ce37bac290e9561535025c2",
@@ -95,7 +96,7 @@
 "icon-baulog-192.png": "652578f9c3eac81943a1b96633616ef02151a773788024c0e68964da555e1441",
 "icon-baulog-512.png": "19ff229833353ec40f67e526ceb7ec784f425acd66749fe240f2c986b5f5b177",
 "import.js": "6f6e5477acf2738c5fcd21f5e62cd8873901f221558bb7ef885ef65136f6b8c1",
-"index.html": "0caf8c6ff5a6efe67ea5b1b1cabbf0d7459d4f5698b551217fa289a30e194323",
+"index.html": "c96105c2c7865354cabcc2a2e5d556f988858882b43f15edabe9d9fccb5e38be",
 "itcheck.js": "43a16bfa91dc475fd1ce92c4a33fe47edb07c057de842f6cc45444d9c0edbb47",
 "itform.js": "769c64061c050aae0225e2eb3b1b3df83ed9085179fbe2806c6ff2d9b843a20e",
 "itnet.js": "148081a4a35b127bb6508ecef232846ff6c4e1981c31a49816afaad97a74f6a1",
