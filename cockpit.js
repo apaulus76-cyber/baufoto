@@ -213,5 +213,5 @@
     }catch(x){}
     return r;
   };
-  window.cpBuild=build; window.cpPaint=paint;
+  window.cpBuild=build; window.cpPaint=paint; window.cpLast=lastChange;
 })();
