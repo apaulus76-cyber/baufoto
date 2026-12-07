@@ -21,6 +21,29 @@
   function me(){ return store.get("bf_me","") }
   function mineF(t){ return !cp.mine||!me()||String(t.wer||"").toLowerCase().indexOf(me().toLowerCase())>=0 }
 
+  /* ---- Erweiterte Ampel (7.1): Inaktivität und überfällige Planrückläufer. Abschalten: localStorage bf_cpext = false ---- */
+  function ext(){ return store.get("bf_cpext",true)!==false }
+  function thr(){ var t=store.get("bf_cpth",null), d={inaktivGelb:7,inaktivRot:30,rlRot:14}; if(t&&typeof t==="object") Object.keys(d).forEach(function(k){ var v=parseInt(t[k],10); if(v>=1&&v<=999) d[k]=v }); if(d.inaktivRot<d.inaktivGelb) d.inaktivRot=d.inaktivGelb; return d }
+  function lastChange(pr){
+    var mx=0; function up(m){ m=+m||0; if(m>mx) mx=m }
+    try{ var d=tkData(pr); (d.list||[]).forEach(function(t){ up(t.m) });
+      var s=d.sch; if(s){ (s.items||[]).forEach(function(x){ up(x&&x.m) }); up(s.trm); if(s.bl) up(s.bl.m) }
+      var p=d.pj; if(p&&typeof p==="object"){ ["rm","dc","bu","cr","bs","eb","rl","ax","bg"].forEach(function(k){ if(p[k]&&Array.isArray(p[k].l)) p[k].l.forEach(function(x){ up(x&&x.m) }) }); if(p.lf) up(p.lf.m); if(p.kd) up(p.kd.m) }
+    }catch(e){}
+    try{ (S.photos||[]).forEach(function(f){ if(f&&f.project===pr) up(f.time) }) }catch(e){}
+    return mx;
+  }
+  function daysSince(iso){ var a=Date.parse(iso+"T00:00:00Z"), b=Date.parse(isoToday()+"T00:00:00Z"); return isNaN(a)?null:Math.floor((b-a)/864e5) }
+  function extSignals(pr,red,yel){
+    var th=thr(), last=lastChange(pr), note="";
+    if(last>0){ var days=Math.floor((Date.now()-last)/864e5);
+      if(days>=th.inaktivRot) red.push(days+" Tage ohne Änderung"); else if(days>=th.inaktivGelb) yel.push(days+" Tage ohne Änderung") }
+    else note="Keine Daten auf diesem Gerät";
+    try{ if(typeof pjGet==="function"){ var late=pjLive(pjGet(pr),"rl").filter(function(x){ return x.st==="zur Freigabe"&&/^\d{4}-\d{2}-\d{2}$/.test(x.fr||"")&&x.fr<isoToday() });
+      if(late.length){ var mxd=0; late.forEach(function(x){ var n=daysSince(x.fr); if(n>mxd) mxd=n }); var t=late.length+" Planrückläufer überfällig"; if(mxd>=th.rlRot) red.push(t); else yel.push(t) } } }catch(e){}
+    return note;
+  }
+
   /* ---- Daten ---- */
   function projects(){ return tkProjects().filter(function(p){ try{ return !tkData(p).del }catch(e){ return false } }).sort(function(a,b){ return a.localeCompare(b,"de") }) }
   function stat(pr){
@@ -42,8 +65,9 @@
     var ot=tkOpenList(pr), crit=ot.filter(function(t){ return t.pri }), od=ot.filter(function(t){ return !t.pri&&lateT(t) });
     if(crit.length) red.push(crit.length+" offene kritische Aufgabe"+(crit.length===1?"":"n"));
     if(od.length) yel.push(od.length+" überfällige Aufgabe"+(od.length===1?"":"n"));
+    var note=ext()?extSignals(pr,red,yel):"";
     phases.sort(function(a,b){ return a.o-b.o }); mss.sort(function(a,b){ return a.s-b.s });
-    return {pr:pr,c:red.length?"r":yel.length?"y":"g",why:red.concat(yel),verz:verz,next:next,items:items,phases:phases,mss:mss,open:ot};
+    return {pr:pr,c:red.length?"r":yel.length?"y":"g",why:red.concat(yel).concat(note&&!red.length&&!yel.length?[note]:[]),verz:verz,next:next,items:items,phases:phases,mss:mss,open:ot};
   }
   function build(){ var a={}; projects().forEach(function(p){ try{ a[p]=stat(p) }catch(e){} }); cp.all=a; return a }
 
@@ -91,7 +115,13 @@
         +'<button type="button" class="cp-star'+(fav?" on":"")+'" data-cp="fav" data-pr="'+esc(p.pr)+'" aria-label="Favorit" aria-pressed="'+fav+'">'+(fav?"★":"☆")+'</button></div>';
     }).join("");
     if(!ps.length) h+='<div class="cp-empty">Noch kein Projekt mit Daten auf diesem Gerät.</div>';
-    return h+'</div></section>';
+    h+='</div>';
+    if(ext()){ var th=thr();
+      h+='<div class="cp-more">Ampel nach den Daten auf diesem Gerät. Gelb ab '+th.inaktivGelb+', Rot ab '+th.inaktivRot+' Tagen ohne Änderung; Planrückläufer rot ab '+th.rlRot+' Tagen überfällig.</div>'
+        +'<details class="cp-more"><summary>Schwellen ändern</summary><div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">'
+        +[["inaktivGelb","Gelb ab (Tage)"],["inaktivRot","Rot ab (Tage)"],["rlRot","Rückläufer rot ab (Tage)"]].map(function(q){ return '<label class="sub" style="display:flex;gap:6px;align-items:center">'+q[1]+'<input type="number" min="1" max="999" inputmode="numeric" data-cpth="'+q[0]+'" value="'+th[q[0]]+'" style="width:72px"></label>' }).join("")+'</div></details>';
+    }
+    return h+'</section>';
   }
   function secJump(all){
     var m=cp.dj, list=[];
@@ -155,6 +185,10 @@
     if(a==="term"||a==="ms"){ go(pr); try{ schOpen(); sc.sel=id; schRender() }catch(x){ document.getElementById("schedBtn").click() } return }
     if(a==="rcdone"){ try{ nbRcDone(id) }catch(x){} paint(); toast("Rückruf erledigt."); return }
     if(a==="rcopen"){ try{ nbOpen(id) }catch(x){} return }
+  });
+  document.addEventListener("change",function(e){
+    var i=e.target&&e.target.getAttribute&&e.target.getAttribute("data-cpth"); if(!i||!e.target.closest("#cpX")) return;
+    var t=store.get("bf_cpth",null); if(!t||typeof t!=="object") t={}; var v=parseInt(e.target.value,10); if(v>=1&&v<=999) t[i]=v; else delete t[i]; store.set("bf_cpth",t); paint();
   });
   /* zuletzt geöffnete Projekte */
   function note(n){ if(!n) return; var r=recent().filter(function(x){ return x!==n }); r.unshift(n); store.set("bf_recent",r.slice(0,10)) }
