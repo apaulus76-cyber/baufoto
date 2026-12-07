@@ -141,8 +141,8 @@
     body.textContent="Word-Datei wird aufbereitet …";
     window.docxPreview(rec.blob).then(function(el){
       if(!body.isConnected) return;
-      body.innerHTML=""; var hint=document.createElement("div"); hint.style.cssText="font-size:12px;opacity:.8;margin:2px 0 6px;color:#fff"; hint.textContent="Vorschau: Seitenumbrüche, Kopf- und Fußzeilen sehen in Word etwas anders aus. Mit „Teilen“ öffnest du die Datei in Word.";
-      var pg=document.createElement("div"); pg.style.cssText="background:#fff;color:#111;padding:18px;max-width:860px;margin:0 auto;border-radius:6px;font:14px/1.45 system-ui,-apple-system,sans-serif;overflow-x:auto"; pg.appendChild(el);
+      body.innerHTML=""; var hint=document.createElement("div"); hint.className="dxhint"; hint.style.cssText="font-size:12px;opacity:.8;margin:2px 0 6px;color:#fff"; hint.textContent="Vorschau: Seitenumbrüche, Kopf- und Fußzeilen sehen in Word etwas anders aus. Mit „Teilen“ öffnest du die Datei in Word.";
+      var pg=document.createElement("div"); pg.className="dxpg"; pg.style.cssText="background:#fff;color:#111;padding:18px;max-width:860px;margin:0 auto;border-radius:6px;font:14px/1.45 system-ui,-apple-system,sans-serif;overflow-x:auto"; pg.appendChild(el);
       body.appendChild(hint); body.appendChild(pg);
     },function(e){ if(body.isConnected) body.textContent="Die Word-Datei lässt sich hier nicht anzeigen: "+(e&&e.message?e.message:"unbekannter Fehler")+". Mit „Teilen“ öffnest du sie in Word." });
     return r;

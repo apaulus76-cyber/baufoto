@@ -259,3 +259,16 @@ html[data-design="d"] #protTkList{overflow:visible !important;max-height:none !i
 .dkvbar .dkz{display:inline-flex;gap:6px;align-items:center;margin-left:auto}
 .dkvbar .dkz #dkvZv{min-width:46px;text-align:center;font-size:13px}
 #dkView .dkvbar{position:sticky;top:0;z-index:3;background:var(--bg,#fff);padding:6px 0}
+
+/* Zoomen und Verschieben (viewzoom.js): Foto-Detail, gemerkte Fotos, Dateivorschau */
+.bfzw{position:relative;margin-bottom:8px}
+.bfzbox{display:flex;overflow:auto;background:var(--line);border-radius:12px;touch-action:pan-x pan-y;overscroll-behavior:contain}
+.bfzbox img,.bfzbox .bfzimg{flex:none;margin:auto;max-width:none !important;max-height:none !important;width:auto;height:auto;object-fit:fill !important;border-radius:0 !important}
+.bfzbar{display:inline-flex;gap:6px;align-items:center;background:rgba(17,24,39,.82);color:#fff;border-radius:10px;padding:4px 6px}
+.bfzbar button{background:#fff;color:#111;border:0;border-radius:8px;min-width:34px;min-height:32px;font-size:15px;padding:0 8px}
+.bfzbar .bfzv{min-width:46px;text-align:center;font-size:12px}
+.bfzw>.bfzbar{position:absolute;right:8px;bottom:8px}
+#tfViewer.bfzv-on{display:flex !important;flex-direction:column;align-items:stretch;justify-content:flex-start;overflow:hidden !important;padding:8px !important}
+#tfViewer.bfzv-on[hidden]{display:none !important}
+#tfViewer.bfzv-on>div:first-child{position:static !important;flex:none;flex-wrap:wrap}
+#tfViewer.bfzv-on #tfVBody{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
