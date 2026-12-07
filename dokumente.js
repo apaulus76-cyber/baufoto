@@ -110,10 +110,11 @@ function dkView(id){
   $("dkvBody").innerHTML='<div class="help">Wird geladen …</div>';
   rmDocGet("d|"+pr+"|"+id).then(function(r){
     if(dk.open!==id) return;
-    var h=(r&&r.pages&&r.pages.length)?r.pages.map(function(pg,i){ return '<img class="dkpage" alt="Seite '+(i+1)+'" src="'+pg.u+'" data-zoom="0">' }).join(""):'<div class="help">Zu diesem Dokument ist hier noch keine Datei vorhanden.'+(d.at?' Sie wird gerade von einem anderen Gerät geholt, bitte gleich nochmal öffnen.':'')+'</div>';
+    var h=(r&&r.pages&&r.pages.length)?('<div id="dkvPages">'+r.pages.map(function(pg,i){ return '<img class="dkpage" alt="Seite '+(i+1)+'" src="'+pg.u+'" data-zoom="'+(dkZoomV()>100?"1":"0")+'" style="width:'+dkZoomV()+'%">' }).join("")+'</div>'):'<div class="help">Zu diesem Dokument ist hier noch keine Datei vorhanden.'+(d.at?' Sie wird gerade von einem anderen Gerät geholt, bitte gleich nochmal öffnen.':'')+'</div>';
     var have=!!(r&&r.pages&&r.pages.length), st=dkStatus(pr,d,have), key="d|"+pr+"|"+id;
     var bt=(d.at||have)?(have?'<button type="button" class="small" id="dkvOn">Nur online halten (Speicher freigeben)</button>':'<button type="button" class="small primary" id="dkvOff">Für offline laden</button>'):"";
-    h='<div class="dkvbar"><span class="dkst dkst-'+st.k+'">'+esc(st.t)+'</span> '+bt+'</div>'+h;
+    var zb=have?'<span class="dkz"><button type="button" class="small" data-dkz="-" aria-label="Verkleinern">−</button><span id="dkvZv">'+dkZoomV()+' %</span><button type="button" class="small" data-dkz="+" aria-label="Vergrößern">+</button><button type="button" class="small" data-dkz="0">Einpassen</button></span>':"";
+    h='<div class="dkvbar"><span class="dkst dkst-'+st.k+'">'+esc(st.t)+'</span> '+bt+zb+'</div>'+h;
     if(d.tf) h='<p class="help">Original liegt in Teams im Ordner „'+esc(d.tf.o)+'“.</p>'+h;
     if(d.u) h='<p><a href="'+esc(d.u)+'" target="_blank" rel="noopener noreferrer">Original in SharePoint öffnen</a></p>'+h;
     $("dkvBody").innerHTML=h;
@@ -126,6 +127,17 @@ function dkSaveMeta(){
   d.n=n; d.nt=$("dkvNote").value.slice(0,4000); d.m=Date.now();
   pjSet(pr,"dc",d); $("dkvSt").textContent="Gespeichert "+new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
   dkRender(); if(typeof sySync==="function") setTimeout(function(){ sySync(true) },300);
+}
+/* Zoom: ein Faktor für alle Seiten des Dokuments, bleibt beim Blättern und beim Öffnen anderer Dokumente erhalten */
+var DK_ZOOMS=[100,150,200,300,400];
+function dkZoomV(){ return DK_ZOOMS.indexOf(dk.zoom)>=0?dk.zoom:100 }
+function dkSetZoom(z){
+  z=DK_ZOOMS.indexOf(z)>=0?z:100; var sc=$("dkvPages"), sh=document.querySelector("#dkView .dksheet");
+  var rx=sc&&sc.scrollWidth?(sc.scrollLeft+sc.clientWidth/2)/sc.scrollWidth:0.5, ry=sh&&sh.scrollHeight?(sh.scrollTop+sh.clientHeight/2)/sh.scrollHeight:0;
+  dk.zoom=z; [].forEach.call(document.querySelectorAll("#dkvPages .dkpage"),function(im){ im.style.width=z+"%"; im.setAttribute("data-zoom",z>100?"1":"0") });
+  var v=$("dkvZv"); if(v) v.textContent=z+" %";
+  if(sc) sc.scrollLeft=Math.max(0,rx*sc.scrollWidth-sc.clientWidth/2);
+  if(sh) sh.scrollTop=Math.max(0,ry*sh.scrollHeight-sh.clientHeight/2);
 }
 function dkViewClose(){ dk.open=null; if($("dkView")) $("dkView").hidden=true }
 function dkUpload(file){
@@ -167,7 +179,8 @@ function dkUpload(file){
       if(navigator.onLine===false){ toast("Zum Laden brauchst du Internet."); return }
       dkSetOnline(key,false); e.target.disabled=true; e.target.textContent="Wird geladen …";
       (typeof shDownAtt==="function"?shDownAtt(pr):Promise.resolve()).then(function(){ dkView(id); dkRender() },function(){ toast("Laden hat nicht geklappt."); dkView(id) }); return }
-    var im=e.target.closest(".dkpage"); if(!im) return; var z=im.getAttribute("data-zoom")==="1"; im.setAttribute("data-zoom",z?"0":"1"); im.style.maxWidth=z?"100%":"none"; im.style.width=z?"100%":"220%" });
+    var zb=e.target.closest("[data-dkz]"); if(zb){ var a=zb.getAttribute("data-dkz"), i=DK_ZOOMS.indexOf(dkZoomV()); dkSetZoom(a==="0"?100:DK_ZOOMS[Math.max(0,Math.min(DK_ZOOMS.length-1,i+(a==="+"?1:-1)))]); return }
+    if(e.target.closest(".dkpage")) dkSetZoom(dkZoomV()>100?100:200) });
   $("dkvEdit").addEventListener("click",function(){ dkViewClose(); dkClose(); if(typeof pjOpen==="function") pjOpen("dc") });
   $("dkQ").addEventListener("input",function(){ dk.q=this.value; dkRender() });
   $("dkFile").addEventListener("change",function(){ var fs=[].slice.call(this.files||[]); this.value=""; fs.reduce(function(ch,f){ return ch.then(function(){ return dkUpload(f) }) },Promise.resolve()) });

@@ -252,3 +252,10 @@ html[data-design="d"] #protTkList{overflow:visible !important;max-height:none !i
 .sp2bar{height:10px;border-radius:5px;background:#e3e8ed;overflow:hidden;margin:6px 0}
 .sp2bar i{display:block;height:100%}
 .sp2bar i.ok{background:#2e8b57}.sp2bar i.warn{background:#e08a00}.sp2bar i.bad{background:#c62828}
+
+/* Dokumentenviewer: Seitenbilder nicht durch die allgemeine Regel ".sheet img" (max. 40 % Höhe, object-fit) verkleinern. Zoom gilt für alle Seiten. */
+#dkvPages{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.sheet img.dkpage{max-width:none;max-height:none;height:auto;object-fit:fill;background:#fff;border-radius:0;cursor:zoom-in}
+.dkvbar .dkz{display:inline-flex;gap:6px;align-items:center;margin-left:auto}
+.dkvbar .dkz #dkvZv{min-width:46px;text-align:center;font-size:13px}
+#dkView .dkvbar{position:sticky;top:0;z-index:3;background:var(--bg,#fff);padding:6px 0}
