@@ -21,6 +21,19 @@
   function ownPut(l){ store.set("bf_ownev",l) }
   function cache(){ var c=store.get("bf_olcache",null); return c&&Array.isArray(c.ev)?c:{ev:[],t:0,v2:false} }
   var K={msg:"",busy:false,lastErr:0};
+  function rdUrl(){ var u=store.get("bf_calrdurl",""); return (typeof u==="string"&&/^https:\/\//.test(u))?u:"" }
+  function rdOn(){ var c=getCfg(); return !!((rdUrl()||kalUrl())&&c&&c.key&&online()) }
+  function rdPost(b){ var c=getCfg(); b.key=c.key;
+    return fetch(rdUrl()||kalUrl(),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}).then(function(r){ return r.text().then(function(t){ var j=null; try{ j=JSON.parse(t) }catch(e){} return {s:r.status,j:j} }) }) }
+  function locIso(x){ var d=new Date(String(x).slice(0,19)+"Z"); if(isNaN(d)) return String(x).slice(0,19); return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate())+"T"+pad2(d.getHours())+":"+pad2(d.getMinutes())+":00" }
+  /* Rohtermin aus Outlook (Flow Version 2) in das schlanke BauLog-Format bringen. Nur nötige Felder, kein Text und keine Teilnehmer. */
+  function norm(e,cal){
+    if(e&&e.subject!==undefined&&e.start&&typeof e.start==="string"&&e.allDay!==undefined&&e.isAllDay===undefined) return e; /* schon schlank */
+    var ad=!!e.isAllDay, st=ad?String(e.start).slice(0,10)+"T00:00:00":locIso(e.start), en=ad?String(e.end).slice(0,10)+"T00:00:00":locIso(e.end);
+    var m=/\[BL:own:([\w-]{3,24})\]/.exec(String(e.body||e.bodyPreview||"")), org=e.organizer; if(org&&typeof org==="object") org=(org.emailAddress&&org.emailAddress.name)||"";
+    var loc=e.location; if(loc&&typeof loc==="object") loc=loc.displayName||"";
+    return {id:String(e.id||""),cal:cal,subject:String(e.subject||""),start:st,end:en,allDay:ad,location:String(loc||""),organizer:String(org||""),categories:Array.isArray(e.categories)?e.categories.join(";"):String(e.categories||""),sensitivity:String(e.sensitivity||""),cancelled:!!e.isCancelled,bodyPreview:m?"[BL:own:"+m[1]+"]":""};
+  }
   function pad2(n){ return (n<10?"0":"")+n }
   function nid(){ return "o"+Date.now().toString(36)+Math.random().toString(36).slice(2,5) }
   function cat(e){ var s=((e.subject||"")+" "+(e.location||"")+" "+(e.organizer||"")).toLowerCase(), r=rules();
@@ -58,7 +71,7 @@
       +'<div class="sub" id="k2Msg" style="margin-top:4px">'+esc(K.msg||statusText())+'</div></div>';
     return bar+h;
   };
-  function statusText(){ var c=cache(); if(!kalOn()) return "Outlook nicht verbunden (Adresse „BauLog-Kalender“ in den Einstellungen)."; if(!c.t) return "Outlook-Termine werden geladen …"; if(!c.v2) return "Outlook lesen ist noch nicht freigeschaltet (Flow Version 2, siehe Flow_Kalender_v2.md)."; var d=new Date(c.t); return "Outlook gelesen: "+c.ev.length+" Termine, Stand "+pad2(d.getHours())+":"+pad2(d.getMinutes())+"." }
+  function statusText(){ var c=cache(); if(!rdOn()) return "Outlook nicht verbunden: Adresse des Lese-Flows unter „Regeln“ eintragen."; if(!c.t) return "Outlook-Termine werden geladen …"; if(!c.v2) return "Outlook lesen nicht möglich. Adresse des Lese-Flows prüfen („Regeln“)."; var d=new Date(c.t); return "Outlook gelesen: "+c.ev.length+" Termine, Stand "+pad2(d.getHours())+":"+pad2(d.getMinutes())+"." }
   function rerender(){ try{ var o=document.getElementById("overview"); if(o&&!o.hidden&&ov.tab==="cal") ovRender() }catch(e){} }
   /* ---------- Outlook lesen / eigene Termine schreiben ---------- */
   function payload(o){
@@ -77,13 +90,14 @@
     }) },Promise.resolve()).catch(function(){}).then(function(){ ownPut(l.filter(function(o){ return !(o.del&&o.ol&&o.ol.x) })); return n });
   }
   function refresh(force){
-    if(off()||K.busy||!kalOn()) return Promise.resolve(); var c=cache();
+    if(off()||K.busy||!rdOn()) return Promise.resolve(); var c=cache();
     if(!force&&Date.now()-(c.t||0)<600000) return Promise.resolve(); if(!force&&!c.v2&&Date.now()-K.lastErr<1800000&&c.t) return Promise.resolve();
     K.busy=true; var today=sdToday(), from=sdStr(today-14), to=sdStr(today+150);
-    return kalPost({op:"list",from:from,to:to}).then(function(r){
-      if(r.s===200&&r.j&&Array.isArray(r.j.events)){ var ev=r.j.events.slice(0,1500).map(function(e){ return {id:String(e.id||"").slice(0,300),cal:e.cal==="baulog"?"baulog":"main",subject:String(e.subject||"").slice(0,200),start:String(e.start||"").slice(0,19),end:String(e.end||"").slice(0,19),allDay:!!e.allDay,location:String(e.location||"").slice(0,120),organizer:String(e.organizer||"").slice(0,120),categories:String(e.categories||"").slice(0,120),sensitivity:String(e.sensitivity||"").slice(0,20),cancelled:!!e.cancelled,bodyPreview:String(e.bodyPreview||"").slice(0,300)} });
+    return rdPost({op:"list",from:from,to:to}).then(function(r){
+      var J=r.j, raw=null; if(r.s===200&&J){ if(Array.isArray(J.events)) raw=J.events.map(function(e){ return norm(e,e.cal==="baulog"?"baulog":"main") }); else if(Array.isArray(J.main)||Array.isArray(J.baulog)) raw=(J.main||[]).map(function(e){ return norm(e,"main") }).concat((J.baulog||[]).map(function(e){ return norm(e,"baulog") })) }
+      if(raw){ var ev=raw.slice(0,1500).map(function(e){ return {id:e.id.slice(0,300),cal:e.cal,subject:e.subject.slice(0,200),start:e.start,end:e.end,allDay:e.allDay,location:e.location.slice(0,120),organizer:e.organizer.slice(0,120),categories:e.categories.slice(0,120),sensitivity:e.sensitivity.slice(0,20),cancelled:e.cancelled,bodyPreview:e.bodyPreview} });
         store.set("bf_olcache",{t:Date.now(),v2:true,from:from,to:to,ev:ev}); K.msg=""; sync2own(ev,from,to); return push() }
-      K.lastErr=Date.now(); var cc=cache(); cc.t=Date.now(); cc.v2=false; store.set("bf_olcache",cc); K.msg="Outlook lesen nicht möglich (Antwort "+r.s+"). Der Flow muss Version 2 sein."; return 0;
+      K.lastErr=Date.now(); var cc=cache(); cc.t=Date.now(); cc.v2=false; store.set("bf_olcache",cc); K.msg="Outlook lesen nicht möglich (Antwort "+r.s+"). Adresse des Lese-Flows prüfen („Regeln“)."; return 0;
     }).catch(function(){ K.lastErr=Date.now(); K.msg="Outlook nicht erreichbar."; }).then(function(){ K.busy=false; rerender() });
   }
   /* Eigene Termine von anderen Geräten übernehmen, in Outlook gelöschte entfernen */
@@ -159,15 +173,16 @@
   function rulesDlg(){
     closeDlg(); var el=document.createElement("div"); el.id="oeDlg"; el.dataset.id=""; el.style.cssText="position:fixed;inset:0;z-index:9200;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center";
     el.innerHTML='<div role="dialog" style="background:var(--surface,#fff);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px 14px 22px"><h2 style="margin:0 0 6px;font-size:18px">Regeln für Outlook-Termine</h2><div class="sub">Ein Termin kommt in die erste Gruppe, deren Stichwort im Betreff, Ort oder Veranstalter vorkommt. Stichwörter mit Komma trennen.</div>'
+      +'<label style="display:block;font-size:13px;font-weight:600;margin:10px 0 3px">Adresse des Lese-Flows (Outlook lesen)</label><input id="k2Rd" type="password" autocomplete="off" value="'+esc(rdUrl())+'" placeholder="https://…" style="width:100%;min-height:44px;font:inherit"><div class="sub">Vertraulich, wie die Adresse des Kalender-Flows. Wird nur auf diesem Gerät gespeichert.</div>'
       +rules().map(function(r,i){ return '<label style="display:block;font-size:13px;font-weight:600;margin:8px 0 3px">'+esc(r.n)+'</label><input data-rk="'+i+'" type="text" value="'+esc(r.kw)+'" maxlength="300" style="width:100%;min-height:44px;font:inherit">' }).join("")
       +'<div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="small primary" data-rs="save">Speichern</button><button type="button" class="small" data-rs="def">Standard</button><button type="button" class="small" data-rs="x">Abbrechen</button></div></div>';
     document.body.appendChild(el);
   }
   document.addEventListener("click",function(e){ var b=e.target.closest&&e.target.closest("#oeDlg [data-rs]"); if(!b) return; var a=b.getAttribute("data-rs");
-    if(a==="save"){ var r=rules().map(function(x){ return Object.assign({},x) }); [].forEach.call(document.querySelectorAll("#oeDlg [data-rk]"),function(i){ r[+i.getAttribute("data-rk")].kw=i.value }); store.set("bf_calrules",r) } else if(a==="def"){ store.del("bf_calrules"); store.del("bf_calhid") }
+    if(a==="save"){ var r=rules().map(function(x){ return Object.assign({},x) }); [].forEach.call(document.querySelectorAll("#oeDlg [data-rk]"),function(i){ r[+i.getAttribute("data-rk")].kw=i.value }); store.set("bf_calrules",r); var u=document.getElementById("k2Rd"); if(u){ var uv=u.value.trim(); if(!uv) store.del("bf_calrdurl"); else if(/^https:\/\//.test(uv)) { store.set("bf_calrdurl",uv); store.del("bf_olcache") } else toast("Die Adresse muss mit https:// beginnen.") } } else if(a==="def"){ store.del("bf_calrules"); store.del("bf_calhid") }
     closeDlg(); rerender() });
   /* Beim Start: Outlook lesen und eigene Termine hochladen */
   setTimeout(function(){ if(!off()) refresh(false).then(function(){ return push() }) },25000);
   setInterval(function(){ if(!off()&&document.visibilityState!=="hidden") refresh(false) },900000);
-  window.k2Open=openDlg; window.k2Own=own; window.k2Payload=payload; window.k2Refresh=refresh; window.k2Cat=cat; window.k2Link=meetLink; window.k2Ics=icsLines; window.k2Save=save; window.k2Push=push;
+  window.k2Norm=norm; window.k2Open=openDlg; window.k2Own=own; window.k2Payload=payload; window.k2Refresh=refresh; window.k2Cat=cat; window.k2Link=meetLink; window.k2Ics=icsLines; window.k2Save=save; window.k2Push=push;
 })();
