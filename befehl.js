@@ -29,6 +29,16 @@
     if((m=R(/\b(?:bis\s+)?heute\b/i))) return {iso:iso(addD(0)),rest:t};
     return {iso:"",rest:t};
   }
+  function timeOf(s){
+    var t=s, m, st="", en="";
+    function cut(x){ t=(t.slice(0,x.index)+" "+t.slice(x.index+x[0].length)).replace(/\s+/g," ").trim() }
+    function hh(a,b){ a=+a; b=b?+b:0; if(a>23||b>59) return ""; return pad(a)+":"+pad(b) }
+    if((m=/\bvon\s+(\d{1,2})(?:[:.](\d{2}))?\s*(?:uhr)?\s+bis\s+(\d{1,2})(?:[:.](\d{2}))?\s*(?:uhr)?/i.exec(t))){ st=hh(m[1],m[2]); en=hh(m[3],m[4]); cut(m) }
+    else if((m=/\b(?:um|ab|gegen)\s+(\d{1,2})(?:[:.](\d{2}))?\s*(?:uhr)?(?=\s|$|[,.])/i.exec(t))||(m=/\b(\d{1,2})[:.](\d{2})\s*uhr\b/i.exec(t))||(m=/\b(\d{1,2})\s*uhr\b/i.exec(t))){ st=hh(m[1],m[2]); cut(m) }
+    if(st&&!en&&(m=/\bfür\s+(\d+(?:[,.]\d)?|eine[nr]?|zwei|drei)\s*(stunden?|std\.?|minuten?|min\.?)\b/i.exec(t))){ var n={eine:1,einen:1,einer:1,zwei:2,drei:3}[m[1].toLowerCase()]||parseFloat(m[1].replace(",",".")), mins=/^m/i.test(m[2])?n:n*60, a=st.split(":"), tot=+a[0]*60+ +a[1]+Math.round(mins); if(tot<24*60) en=pad(Math.floor(tot/60))+":"+pad(tot%60); cut(m) }
+    if(st&&!en){ var b=st.split(":"), tt=+b[0]*60+ +b[1]+60; en=tt<24*60?pad(Math.floor(tt/60))+":"+pad(tt%60):"23:59" }
+    return {s:st,e:en,rest:t};
+  }
   function wasOf(s){ return s.replace(/^[\s:,\-–]+|[\s:,\-–]+$/g,"").replace(/\s+/g," ") }
   function werOf(s){
     var m=/\b(?:an|für|fuer|@)\s*(@?[A-ZÄÖÜ][\wäöüß.\-]*(?:\s+[A-ZÄÖÜ][\wäöüß.\-]*)?)(?=\s|$|[,.])/.exec(s); if(!m) return {wer:"",rest:s};
@@ -52,6 +62,11 @@
     if(/^(tagesabschluss|abschluss)\b/.test(low)) return {kind:"tag"};
     if(/^qr\b/.test(low)) return {kind:"qr"};
     if((m=/^behinderung\w*\s*(.*)$/i.exec(s))) return {kind:"behind",text:m[1]};
+    if((m=/^(?:neue[rn]?\s+)?(termin|besprechung|meeting|treffen)\b[:,\s\-–]*/i.exec(s))){
+      var tb=s.slice(m[0].length), pj0=projectOf(tb), pr0=pj0.pr; tb=pj0.rest; var tm=timeOf(tb); tb=tm.rest; var dd=dateOf(tb); tb=dd.rest; var lo="", ml=/\b(?:in|bei|im)\s+([A-ZÄÖÜ][\wäöüß.\-]*(?:\s+[A-ZÄÖÜ][\wäöüß.\-]*)?)\s*$/.exec(tb); if(ml){ lo=ml[1]; tb=tb.slice(0,ml.index) }
+      var gr=wasOf(tb); if(!gr) gr=m[1].charAt(0).toUpperCase()+m[1].slice(1).toLowerCase(); else if(/^(besprechung|meeting)$/i.test(m[1])&&!/besprechung|meeting/i.test(gr)) gr=m[1].charAt(0).toUpperCase()+m[1].slice(1).toLowerCase()+" "+gr;
+      return {kind:"termin",pr:pr0,t:gr.slice(0,200),d:dd.iso||iso(addD(0)),s:tm.s,e:tm.e,ad:!tm.s,loc:lo,meet:/^(besprechung|meeting)$/i.test(m[1])};
+    }
     var kind=null, body=s;
     if((m=/^(?:bitte\s+)?(?:neue[nr]?\s+|lege\s+(?:eine[ns]?\s+)?)?(aufgabe|todo|to-do|erinnerung|erinnere\s+mich(?:\s+(?:daran|an))?|mangel|mängel)\b[:,\s\-–]*/i.exec(s))){ kind=/mangel|mängel/i.test(m[1])?"mangel":"task"; body=s.slice(m[0].length) }
     if(!kind) return {kind:"ask",text:s};
@@ -69,7 +84,8 @@
       +(mic?'<button type="button" id="bfMic" class="small" aria-label="Diktieren">Diktieren</button>':'')
       +'<button type="button" class="small primary" data-bf="go">OK</button></div>'
       +(mic?'':'<div class="sub" style="margin-top:4px">Tipp: Auf iPhone und iPad das Mikrofon der Tastatur zum Sprechen nutzen.</div>');
-    if(st.prev){ var p=st.prev; h+='<div class="help" style="margin-top:8px"><b>'+(p.kind==="mangel"?"Mangel anlegen?":"Aufgabe anlegen?")+'</b><div>'+esc(p.was)+'</div><div class="sub">Projekt: '+esc(p.pr||"–")+' · Zuständig: '+esc(p.wer||"niemand")+' · Frist: '+esc(fmtD(p.bis))+'</div><div class="row" style="gap:8px;margin-top:6px"><button type="button" class="small primary" data-bf="ok">Anlegen</button><button type="button" class="small" data-bf="no">Verwerfen</button></div></div>' }
+    if(st.prev&&st.prev.kind==="termin"){ var q=st.prev; h+='<div class="help" style="margin-top:8px"><b>Termin eintragen?</b><div>'+esc(q.t)+'</div><div class="sub">'+esc(fmtD(q.d))+(q.ad?" · ganztägig":" · "+esc(q.s)+"–"+esc(q.e))+(q.loc?" · "+esc(q.loc):"")+'</div><div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button type="button" class="small primary" data-bf="ok">Eintragen</button>'+(q.meet?'<button type="button" class="small" data-bf="meet">In Outlook als Besprechung öffnen</button>':'')+'<button type="button" class="small" data-bf="no">Verwerfen</button></div></div>' }
+    else if(st.prev){ var p=st.prev; h+='<div class="help" style="margin-top:8px"><b>'+(p.kind==="mangel"?"Mangel anlegen?":"Aufgabe anlegen?")+'</b><div>'+esc(p.was)+'</div><div class="sub">Projekt: '+esc(p.pr||"–")+' · Zuständig: '+esc(p.wer||"niemand")+' · Frist: '+esc(fmtD(p.bis))+'</div><div class="row" style="gap:8px;margin-top:6px"><button type="button" class="small primary" data-bf="ok">Anlegen</button><button type="button" class="small" data-bf="no">Verwerfen</button></div></div>' }
     if(st.msg) h+='<div class="sub" style="margin-top:6px">'+esc(st.msg)+'</div>';
     h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px"><button type="button" class="small" data-bf="mg">Mängelliste (PDF)</button><button type="button" class="small" data-bf="bd">Behinderungsanzeige</button><button type="button" class="small" data-bf="qr">QR-Etiketten</button>'
       +'<label style="display:flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" id="bfSq"'+(store.get("bf_sqoff",false)===true?"":" checked")+'> Foto-Schnellmodus</label></div></section>';
@@ -92,6 +108,7 @@
     else if(p.kind==="qr"){ if(window.rqOpen) rqOpen(); else st.msg="QR-Etiketten nicht verfügbar." }
     else if(p.kind==="behind"){ if(window.bhOpen) bhOpen(p.text); else st.msg="Behinderungsanzeige nicht verfügbar." }
     else if(p.kind==="leer") st.msg="Es fehlt der Text der Aufgabe."
+    else if(p.kind==="termin"){ if(!window.k2Save) st.msg="Termine sind nicht verfügbar."; else st.prev=p }
     else if(p.kind==="task"||p.kind==="mangel"){ if(!p.pr){ st.msg="Wähle zuerst ein Projekt." } else st.prev=p }
     else if(p.kind==="ask"){ var a=document.getElementById("asQ"), g=document.querySelector('#asX [data-as="go"]'); if(a&&g){ a.value=p.text; g.click(); st.msg="Antwort im Assistenten darunter." } else st.msg="Nicht verstanden. Beginne mit „Aufgabe“ oder „Mangel“." }
     paint(true);
@@ -100,6 +117,9 @@
     var b=e.target.closest&&e.target.closest("#bfX [data-bf]"); if(!b) return; var a=b.getAttribute("data-bf");
     if(a==="go") run();
     else if(a==="no"){ st.prev=null; st.msg=""; paint(true) }
+    else if((a==="ok"||a==="meet")&&st.prev&&st.prev.kind==="termin"){ var q=st.prev; var o={t:q.t,d:q.d,s:q.s,e:q.e,ad:q.ad,c:"blau",loc:q.loc,pr:q.pr||"",nt:""};
+      if(a==="meet"){ o.id="n"; window.open(k2Link(o),"_blank","noopener"); return }
+      var sv=k2Save(o); st.prev=null; st.msg="Termin eingetragen: "+q.t; var i2=document.getElementById("bfQ"); if(i2) i2.value=""; paint(true); try{ k2Push() }catch(x){} }
     else if(a==="ok"&&st.prev){ var p=st.prev; st.prev=null; var t=tkAdd(p.pr,{was:p.was,wer:p.wer,bis:p.bis,src:"app"});
       if(t&&p.kind==="mangel") tkUpdate(p.pr,t.id,{mg:1,lc:p.lc});
       st.msg=t&&Date.now()-t.m<5000?(p.kind==="mangel"?"Mangel angelegt.":"Aufgabe angelegt."):"Gibt es schon (gleicher Text und Zuständiger).";
