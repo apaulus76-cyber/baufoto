@@ -62,6 +62,14 @@
     if(/^(tagesabschluss|abschluss)\b/.test(low)) return {kind:"tag"};
     if(/^qr\b/.test(low)) return {kind:"qr"};
     if((m=/^behinderung\w*\s*(.*)$/i.exec(s))) return {kind:"behind",text:m[1]};
+    if((m=/^(montage|anlieferung|lieferung)\b[:,\s\-–]*/i.exec(s))&&window.k2Save){
+      var kd=/^m/i.test(m[1])?"mo":"an", tb2=s.slice(m[0].length), pj1=projectOf(tb2); tb2=pj1.rest; var rm2=null, d2="", dd2="";
+      var rg=/(\d{1,2})\.(\d{1,2})\.?(\d{4})?\s*(?:bis|-|–)\s*(\d{1,2})\.(\d{1,2})\.?(\d{4})?/.exec(tb2);
+      if(rg&&kd==="mo"){ var yy=function(y){ y=y?+y:new Date().getFullYear(); return y<100?y+2000:y }; dd2=iso(new Date(yy(rg[3]),+rg[2]-1,+rg[1])); d2=iso(new Date(yy(rg[6]||rg[3]),+rg[5]-1,+rg[4])); tb2=(tb2.slice(0,rg.index)+" "+tb2.slice(rg.index+rg[0].length)).replace(/\s+/g," ").trim() }
+      var lc2=locOf(pj1.pr,tb2); tb2=lc2.rest; try{ rmRooms(pj1.pr).forEach(function(r){ if(lc2.lc&&(r.n||"")===lc2.lc) rm2=r }) }catch(e){}
+      var tm2=timeOf(tb2); tb2=tm2.rest; var dt2=dateOf(tb2); tb2=dt2.rest;
+      return {kind:"termin",k2:kd,pr:pj1.pr||"",rm:rm2?rm2.id:"",t:(kd==="mo"?"Montage":"Anlieferung")+" – "+(pj1.pr||""),d:dd2||dt2.iso||iso(addD(0)),d2:d2,s:tm2.s,e:kd==="mo"?tm2.e:"",ad:!tm2.s,loc:"",nt:wasOf(tb2).slice(0,300),db:/\b(ich\s+bin\s+dabei|dabei)\b/i.test(s)};
+    }
     if((m=/^(?:neue[rn]?\s+)?(termin|besprechung|meeting|treffen)\b[:,\s\-–]*/i.exec(s))){
       var tb=s.slice(m[0].length), pj0=projectOf(tb), pr0=pj0.pr; tb=pj0.rest; var tm=timeOf(tb); tb=tm.rest; var dd=dateOf(tb); tb=dd.rest; var lo="", ml=/\b(?:in|bei|im)\s+([A-ZÄÖÜ][\wäöüß.\-]*(?:\s+[A-ZÄÖÜ][\wäöüß.\-]*)?)\s*$/.exec(tb); if(ml){ lo=ml[1]; tb=tb.slice(0,ml.index) }
       var gr=wasOf(tb); if(!gr) gr=m[1].charAt(0).toUpperCase()+m[1].slice(1).toLowerCase(); else if(/^(besprechung|meeting)$/i.test(m[1])&&!/besprechung|meeting/i.test(gr)) gr=m[1].charAt(0).toUpperCase()+m[1].slice(1).toLowerCase()+" "+gr;
@@ -84,7 +92,7 @@
       +(mic?'<button type="button" id="bfMic" class="small" aria-label="Diktieren">Diktieren</button>':'')
       +'<button type="button" class="small primary" data-bf="go">OK</button></div>'
       +(mic?'':'<div class="sub" style="margin-top:4px">Tipp: Auf iPhone und iPad das Mikrofon der Tastatur zum Sprechen nutzen.</div>');
-    if(st.prev&&st.prev.kind==="termin"){ var q=st.prev; h+='<div class="help" style="margin-top:8px"><b>Termin eintragen?</b><div>'+esc(q.t)+'</div><div class="sub">'+esc(fmtD(q.d))+(q.ad?" · ganztägig":" · "+esc(q.s)+"–"+esc(q.e))+(q.loc?" · "+esc(q.loc):"")+'</div><div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button type="button" class="small primary" data-bf="ok">Eintragen</button>'+(q.meet?'<button type="button" class="small" data-bf="meet">In Outlook als Besprechung öffnen</button>':'')+'<button type="button" class="small" data-bf="no">Verwerfen</button></div></div>' }
+    if(st.prev&&st.prev.kind==="termin"){ var q=st.prev; h+='<div class="help" style="margin-top:8px"><b>Termin eintragen?</b><div>'+esc(q.t)+'</div><div class="sub">'+esc(fmtD(q.d))+(q.d2?" bis "+esc(fmtD(q.d2)):"")+(q.ad?" · ganztägig":" · "+esc(q.s)+"–"+esc(q.e))+(q.loc?" · "+esc(q.loc):"")+'</div><div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button type="button" class="small primary" data-bf="ok">Eintragen</button>'+(q.meet?'<button type="button" class="small" data-bf="meet">In Outlook als Besprechung öffnen</button>':'')+'<button type="button" class="small" data-bf="no">Verwerfen</button></div></div>' }
     else if(st.prev){ var p=st.prev; h+='<div class="help" style="margin-top:8px"><b>'+(p.kind==="mangel"?"Mangel anlegen?":"Aufgabe anlegen?")+'</b><div>'+esc(p.was)+'</div><div class="sub">Projekt: '+esc(p.pr||"–")+' · Zuständig: '+esc(p.wer||"niemand")+' · Frist: '+esc(fmtD(p.bis))+'</div><div class="row" style="gap:8px;margin-top:6px"><button type="button" class="small primary" data-bf="ok">Anlegen</button><button type="button" class="small" data-bf="no">Verwerfen</button></div></div>' }
     if(st.msg) h+='<div class="sub" style="margin-top:6px">'+esc(st.msg)+'</div>';
     h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px"><button type="button" class="small" data-bf="mg">Mängelliste (PDF)</button><button type="button" class="small" data-bf="bd">Behinderungsanzeige</button><button type="button" class="small" data-bf="qr">QR-Etiketten</button>'
@@ -117,7 +125,7 @@
     var b=e.target.closest&&e.target.closest("#bfX [data-bf]"); if(!b) return; var a=b.getAttribute("data-bf");
     if(a==="go") run();
     else if(a==="no"){ st.prev=null; st.msg=""; paint(true) }
-    else if((a==="ok"||a==="meet")&&st.prev&&st.prev.kind==="termin"){ var q=st.prev; var o={t:q.t,d:q.d,s:q.s,e:q.e,ad:q.ad,c:"blau",loc:q.loc,pr:q.pr||"",nt:""};
+    else if((a==="ok"||a==="meet")&&st.prev&&st.prev.kind==="termin"){ var q=st.prev; var o={t:q.t,d:q.d,s:q.s,e:q.e,ad:q.ad,c:"gruen",loc:q.loc,pr:q.pr||"",nt:q.nt||""}; if(q.k2){ o.k=q.k2; o.rm=q.rm||""; o.d2=q.d2||""; o.db=!!q.db; if(!o.pr) return toast("Bitte ein Projekt nennen oder wählen.") }
       if(a==="meet"){ o.id="n"; window.open(k2Link(o),"_blank","noopener"); return }
       var sv=k2Save(o); st.prev=null; st.msg="Termin eingetragen: "+q.t; var i2=document.getElementById("bfQ"); if(i2) i2.value=""; paint(true); try{ k2Push() }catch(x){} }
     else if(a==="ok"&&st.prev){ var p=st.prev; st.prev=null; var t=tkAdd(p.pr,{was:p.was,wer:p.wer,bis:p.bis,src:"app"});
