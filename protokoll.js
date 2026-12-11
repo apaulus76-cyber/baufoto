@@ -233,7 +233,7 @@ function protNextNumber(){
 }
 function protBtns(){
   $("protPrevBtn").disabled=!prot.ok; $("protDl").disabled=!prot.ok;
-  $("protUp").disabled=!(prot.ok&&prot.seen&&online());
+  $("protUp").disabled=!(prot.ok&&online());
   $("protPrevUp").disabled=!(prot.ok&&online());
   $("protUpHint").hidden=!prot.ok||prot.seen;
 }
@@ -303,7 +303,7 @@ $("protCheck").addEventListener("click",protCheck);
 $("protTk").addEventListener("change",function(){protChanged();protRenderInfo()});
 $("protNr").addEventListener("input",protChanged);
 $("protDl").addEventListener("click",protDownload);
-$("protUp").addEventListener("click",protUpload);
+$("protUp").addEventListener("click",function(){ if(!prot.seen){ protPreview(); return } protUpload() });   /* erst Vorschau zeigen, dort „In Teams ablegen“ */
 $("protJson").addEventListener("input",function(){pf.dirty=false;prot.ok=false;protChanged();store.set("bf_protdraft|"+S.project,$("protJson").value)});
 $("protPhotos").addEventListener("click",function(e){
   var b=e.target.closest(".rt"); if(!b) return; var id=b.getAttribute("data-id"), i=prot.sel.indexOf(id);
