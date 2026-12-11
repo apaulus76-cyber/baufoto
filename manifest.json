@@ -1,5 +1,5 @@
 {
-"cache": "baufoto-v151",
+"cache": "baufoto-v152",
 "files": {
 "assistent.js": "017e5eb9784674d953dcefff07aab26345cf8797764d2b3881f0e9180c112cef",
 "ausschnitt.js": "e3eabcd6d17ee1b1f32390f83a0a1ef2ae7e8ebfd6d57e06d47b60ea315ae895",
@@ -167,7 +167,7 @@
 "themes.css": "f134b7cd18845bf6ec690c18f8c0f21a5e0cde2f5d449e26dca005aee5bf4342",
 "uebdoc.js": "5da549e1effb6f82ec399ae4b1da4e8fe5013581b621b1b531947093e8bd81dc",
 "uebersicht.js": "b99c1dba396b410b5e4df82f183f4c7fa88e4fa2015670690cf925812000a664",
-"upload.js": "d93a12e0ce446a34b37583d135e6880b1cc43aaa0c7f7323509dafa958363ad8",
+"upload.js": "48ad3797c015dc4451a266f1ac3619d358825e27f0e641e6f84b8e53885240c1",
 "v06.css": "a3f7ab84ae96808b2df06c814ed59eb7b1c29d06ff52140a9ef1e6e539cb345e",
 "v06.js": "5e6971599e3304d05e1d57edd3df714657718fa203a43a4a0a808cdbb5b6cc35",
 "verknuepfung.js": "5aa831eea7344a70713edc0cd5b5336528c15b9da03cc55f5a4c0e1b22e44267",

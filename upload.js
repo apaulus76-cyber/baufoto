@@ -263,6 +263,15 @@ function refreshList(manual){
   var c=getCfg(); if(!c||!c.listUrl||!online()){ if(manual&&!$("projModal").hidden) $("projInfo").textContent=!c||!c.listUrl?"Keine Projektliste eingerichtet (Einstellungen).":"Offline. Es wird die zuletzt geladene Liste gezeigt."; return Promise.resolve(); }
   return fetchList(c.listUrl,c.key).then(function(l){
     S.plist=l; S.plistTime=Date.now(); store.set("bf_plist",l); store.set("bf_plist_t",S.plistTime);
+    /* Projekt wurde inzwischen von Hand in Teams angelegt: Warteschlange "Teams-Ordner folgt" aufheben, damit Fotos und Dateien hochgeladen werden */
+    try{
+      var hit=0, ln=l.map(function(x){return x.toLowerCase().replace(/\s+/g," ")});
+      pnQueue().forEach(function(x){
+        if(l.indexOf(x.name)>=0){ if(typeof pnDone==="function"){ pnDone(x.name); hit++ } }
+        else { var k=ln.indexOf(String(x.name).toLowerCase().replace(/\s+/g," ")); if(k>=0&&!S.nameHint) { S.nameHint=1; toast("Im Team heißt der Ordner „"+l[k]+"“, hier „"+x.name+"“. Die Schreibweise muss genau gleich sein: Projekt in der App mit genau diesem Namen neu wählen.") } }
+      });
+      if(hit){ toast("Projekt jetzt in Teams gefunden. Wartende Fotos und Dateien werden gesendet."); if(typeof pump==="function") pump() }
+    }catch(e){}
     if(!$("projModal").hidden) renderProjList();
   },function(e){ if(!$("projModal").hidden) $("projInfo").textContent="Liste konnte nicht aktualisiert werden: "+e.message });
 }
