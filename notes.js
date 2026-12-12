@@ -807,8 +807,8 @@ $("ntCopyTyped").addEventListener("click",function(){
 $("ntCopyTxt").addEventListener("click",function(){
   if(!nt.n) return; ntxClose(); var tx=ntTextForCopy();
   if(!tx){ntInfoMsg("Noch kein Text vorhanden. Schreibe im Textfeld (Scribble), nutze „Handschrift erkennen“ oder kopiere die Notiz als Bild.");return}
-  var t=PROT_PROMPT.replace("<hier die OneNote-Notizen einfügen>",tx);
-  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function(){ntInfoMsg("Anweisung und Text kopiert. In Copilot einfügen und senden.")},function(){ntInfoMsg("Kopieren nicht erlaubt.")}); else ntInfoMsg("Kopieren nicht möglich.");
+  var qz=(typeof qzPrompt==="function"&&!qzOff()), t=qz?qzPrompt(tx):PROT_PROMPT.replace("<hier die OneNote-Notizen einfügen>",tx);
+  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function(){ntInfoMsg(qz?"Anweisung und nummerierter Text kopiert. In Copilot einfügen und senden, die Antwort danach im Protokoll einfügen: Die App zeigt zu jedem Punkt die Quelle.":"Anweisung und Text kopiert. In Copilot einfügen und senden.")},function(){ntInfoMsg("Kopieren nicht erlaubt.")}); else ntInfoMsg("Kopieren nicht möglich.");
 });
 
 /* ---------- Nichts verlieren beim Wechseln ---------- */
