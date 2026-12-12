@@ -1,1 +1,4 @@
-Hochladen: app/* einzeln, manifest.json zuletzt. tests/ in den Ordner baufoto-tests (Dateien ersetzen). test_m2_ortedatei.py gehört zu M2 (noch nicht umgesetzt, laeuft deshalb rot).
+Diese Dateien einzeln ins Hauptverzeichnis des Repositorys hochladen (nicht die ZIP, nicht den Ordner).
+manifest.json zuletzt hochladen und separat committen.
+Cache: baufoto-v162  Version: 7.8
+Dateien (4): core.js, grund.js, sw.js, manifest.json

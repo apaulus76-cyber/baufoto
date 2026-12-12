@@ -679,7 +679,7 @@ function fvPaintDims(x,P,s,o){
       info.forEach(function(q){ var A=P({x:a.x+ux*q.sg[0],y:a.y+uy*q.sg[0]}),B=P({x:a.x+ux*q.sg[1],y:a.y+uy*q.sg[1]}); fvDimSeg(x,A,B,n,b0,off,q.txt,fs,q.row) });
       off+=fs*(1.45+rows*1.05)+6*fvDK; if(dc.mode==="chain") b0=Math.max(b0,off-fs*0.5);
     });
-    if(dc.wt){ var tA=P({x:a.x+ux*e0,y:a.y+uy*e0}),tB=P({x:b.x-ux*e0,y:b.y-uy*e0}); fvDimSeg(x,tA,tB,n,Math.max(b0,off-fs*0.5),off,fvFmt(L-2*e0),fs,0); off+=fs*1.45+6*fvDK; }
+    if(dc.wt&&!o.hideWl){ var tA=P({x:a.x+ux*e0,y:a.y+uy*e0}),tB=P({x:b.x-ux*e0,y:b.y-uy*e0}); fvDimSeg(x,tA,tB,n,Math.max(b0,off-fs*0.5),off,fvFmt(L-2*e0),fs,0); off+=fs*1.45+6*fvDK; }
     if(w.dmo&&t){ var ex=t-e0,oA=P({x:a.x-ux*ex,y:a.y-uy*ex}),oB=P({x:b.x+ux*ex,y:b.y+uy*ex}); fvDimSeg(x,oA,oB,n,Math.max(b0,off-fs*0.5),off,fvFmt(L+2*ex)+" a",fs,0) }   /* Außenmaß, je Wand aktivierbar */
   });
 }
