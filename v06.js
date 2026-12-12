@@ -58,6 +58,11 @@ function v6Pills(){
   S.photos.forEach(function(p){ if(!p.deleted&&photoState(p)==="f") fail++ });
   var nt=S.project?tkOpenList(S.project).length:0, late=S.project?tkOpenList(S.project).filter(function(t){return tkIsoLate(t.bis)}).length:0;
   var h='<span class="pill '+(on?"p-on":"p-off")+'"><i class="dot"></i>'+(on?"Online":"Offline")+'</span>';
+  var sb=true, old1=0; try{ sb=localStorage.getItem("bf_sbaroff")!=="1" }catch(e){}
+  if(sb){ try{ var uo=unsynced().oldest; if(uo) old1=Math.floor((Date.now()-uo)/864e5) }catch(e){}
+    var lab=fail?"⚠ "+fail+" Fehler"+(un?" · ↑ "+un+" warten":""):(un?"↑ "+un+" warten"+(old1>=1?" · seit "+old1+(old1===1?" Tag":" Tagen"):""):"✓ Alles in Teams");
+    h+='<button type="button" class="pill'+(fail||old1>=1?" p-bad":(un?" p-warn":" p-on"))+'" data-v6a="upl" title="Antippen: zeigt, was wartet und warum, mit Knopf „Jetzt senden“">'+lab+'</button>';
+  } else
   h+='<button type="button" class="pill'+(fail?" p-bad":"")+'" data-v6a="upl" title="'+(fail?"Mit Fehler: antippen für einen neuen Versuch":"Antippen, um den Upload anzustoßen")+'">Uploads: '+un+(fail?" · "+fail+" Fehler":"")+'</button>';
   h+='<button type="button" class="pill '+(nt?(late?"p-bad":"p-warn"):"")+'" data-v6a="tasks">'+(nt?nt+" offene Aufgabe"+(nt===1?"":"n")+(late?" · "+late+" überfällig":""):"Keine offenen Aufgaben")+'</button>';
   if(el._s!==h){ el._s=h; el.innerHTML=h }
@@ -141,7 +146,7 @@ function v6ZtTile(pr){
   else h+='<button type="button" data-v6a="ztstop">Dort stoppen</button>';
   return h+'</section>';
 }
-setInterval(function(){ var el=$("v6ZtT"), r=typeof ztRun==="function"?ztRun():null; if(el&&r&&r.pr===S.project){ el.textContent=v6ZtClock(Date.now()-r.s); var d=$("v6ZtD"); if(d) d.textContent=ztHm(v6ZtToday(r.pr)) } },1000);
+var v6ZtTk=bfTick("v6zt",function(){ var el=$("v6ZtT"), r=typeof ztRun==="function"?ztRun():null; if(el&&r&&r.pr===S.project){ el.textContent=v6ZtClock(Date.now()-r.s); var d=$("v6ZtD"); if(d) d.textContent=ztHm(v6ZtToday(r.pr)) } },1000,3000,function(){ var r=typeof ztRun==="function"?ztRun():null; return !!(r&&$("v6ZtT")) });   /* M3: Sekundentakt nur bei laufender Zeit */
 document.addEventListener("click",function(e){
   var b=e.target.closest("[data-v6a]"); if(!b) return;
   var za=b.getAttribute("data-v6a");
@@ -152,6 +157,7 @@ document.addEventListener("click",function(e){
     else if(za==="ztstop"){ ztStop(true); store.del("bf_ztpause") }
     else if(za==="ztend"){ store.del("bf_ztpause"); toast("Zeit beendet.") }
     try{ v6Start() }catch(x){} try{ renderAll() }catch(x){}
+    if(v6ZtTk) v6ZtTk.wake();
     return;
   }
 });
@@ -401,7 +407,7 @@ function v6lpShow(){
 }
 
 /* ---------- Anbindung an vorhandene Funktionen (ohne deren Dateien zu ändern) ---------- */
-function v6Render(){ v6Mode(); v6Pills(); v6Place(); v6Start(); v6Mark() }
+function v6Render(){ v6Mode(); v6Pills(); v6Place(); v6Start(); v6Mark(); if(typeof v6ZtTk!=="undefined"&&v6ZtTk) v6ZtTk.wake() }
 (function(){
   function wrap(name,after){ var f=window[name]; if(typeof f!=="function") return; window[name]=function(){ var r=f.apply(this,arguments); try{ after() }catch(e){ if(window.console) console.warn("v06",e) } return r } }
   wrap("renderStatus",function(){ v6Pills(); if(v6.view==="start") v6Start() });

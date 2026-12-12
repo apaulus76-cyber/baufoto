@@ -1,4 +1,4 @@
 Diese Dateien einzeln ins Hauptverzeichnis des Repositorys hochladen (nicht die ZIP, nicht den Ordner).
 manifest.json zuletzt hochladen und separat committen.
-Cache: baufoto-v163  Version: 7.8
-Dateien (3): wartend.js, sw.js, manifest.json
+Cache: baufoto-v164  Version: 7.8
+Dateien (4): v06.js, hilfe.js, sw.js, manifest.json
