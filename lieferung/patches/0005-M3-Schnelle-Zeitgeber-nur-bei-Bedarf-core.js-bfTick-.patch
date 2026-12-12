@@ -1,0 +1,218 @@
+From aa82a91828f5c6e1dc1cba0ee830723054910b9b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 12 Dec 2026 12:41:58 +0000
+Subject: [PATCH 5/6] M3: Schnelle Zeitgeber nur bei Bedarf (core.js bfTick,
+ sitzung.js, besprechung.js, tag.js, v06.js)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- core.js: bfTick(name, fn, fast, idle, act) läuft nur im schnellen Takt, solange act() wahr ist,
+  sonst prüft er alle idle ms; wake() prüft sofort (nach Start/Öffnen).
+- sitzung.js: 500 ms nur bei laufender Besprechung/Spickzettel (sonst 3 s); Projektwechsel 2 s statt 1 s.
+- besprechung.js: Umschalter Text/Stift nur noch nachführen, solange der Notiz-Editor offen ist
+  (MutationObserver statt 700-ms-Takt).
+- tag.js: Sichtbarkeit der Schnellzugriff-Kachel per MutationObserver auf hidden (60 ms) statt 700 ms;
+  5 s als Sicherung.
+- v06.js: Uhr auf der Startseite im Sekundentakt nur bei laufender Zeit (sonst 3 s); wake() beim Start.
+- Schalter je Zeitgeber: bf_tmsitzoff, bf_tmsitzpoff, bf_bstickoff, bf_tagvisoff, bf_v6ztoff = true
+  bringt den alten festen Takt zurück. Rücknahme: diesen Commit zurücknehmen.
+
+Messung m7 (Leerlauf Startseite, 20 s): setInterval-Aufrufe 174 -> 42. Wichtig: ein Teil davon ist
+nur auf setTimeout-Ketten verlagert; mit m7b (zählt Intervalle und Timeouts) 245 -> 153 (-37 %),
+rund 460/min. Das Ziel "unter 50/min" ist mit M3 allein nicht erreichbar: die übrigen Timer
+(parallel, fotoabgleich, teamfoto, links, dokumente, geraet, v06.js:50, dokstart, befehl,
+assistent, tagesabschluss) bleiben unverändert.
+Test neu: test_m3_zeitgeber. Grün: v06, besprechung, sitzung, tag, zeit_reset, zeitkachel,
+notizbuch, textfelder(+_touch), tagesmail, montagebrief, stift, protokoll, navigation, uebersicht.
+Rot wie vorher (nicht durch M3): test_zeit (Gerät 1 sieht Änderung vom PC), test_cockpit,
+test_selbstpruefung. Schwach abgedeckt: tag.js-Kachel (Test sieht die Kachel schon vor dem Öffnen verborgen).
+Nicht getestet: echtes iPad. Cache baufoto-v158.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01ANc3fWZsqGRP4GGbF1Xr2T
+---
+ besprechung.js |  6 +++++-
+ core.js        | 10 ++++++++++
+ manifest.json  | 12 ++++++------
+ sitzung.js     |  9 +++++----
+ sw.js          |  2 +-
+ tag.js         |  5 ++++-
+ v06.js         |  5 +++--
+ 7 files changed, 34 insertions(+), 15 deletions(-)
+
+diff --git a/besprechung.js b/besprechung.js
+index d48652b..6a24cfb 100644
+--- a/besprechung.js
++++ b/besprechung.js
+@@ -85,6 +85,10 @@ function bsTake(files){
+     var sx=0, sy=0, on=false;
+     bar.addEventListener("touchstart",function(e){ if(e.touches.length===1){ on=true; sx=e.touches[0].clientX; sy=e.touches[0].clientY } },{passive:true});
+     bar.addEventListener("touchend",function(e){ if(!on) return; on=false; var t=e.changedTouches[0], dx=t.clientX-sx, dy=t.clientY-sy; if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5) set(dx<0?"pen":"tx") },{passive:true});
+-    setInterval(function(){ if(!$("noteEd").hidden) sync() },700); sync();
++    /* M3: Umschalter nur nachführen, solange der Notiz-Editor offen ist (statt dauernd alle 700 ms) */
++    var ne=$("noteEd"), bsT=0, bsOff=false; try{ bsOff=store.get("bf_bstickoff",false)===true }catch(e){}
++    function bsRun(){ if(ne.hidden){ clearInterval(bsT); bsT=0 } else { sync(); if(!bsT) bsT=setInterval(function(){ if(ne.hidden){ clearInterval(bsT); bsT=0 } else sync() },700) } }
++    if(bsOff) setInterval(function(){ if(!ne.hidden) sync() },700); else { new MutationObserver(bsRun).observe(ne,{attributes:true,attributeFilter:["hidden"]}); bsRun() }
++    sync();
+   }
+ })();
+diff --git a/core.js b/core.js
+index 78499f0..c09d70d 100644
+--- a/core.js
++++ b/core.js
+@@ -13,6 +13,16 @@ var store = {
+   set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){ if(window.shQuota) window.shQuota(k,e) }},
+   del:function(k){try{localStorage.removeItem(k)}catch(e){}}
+ };
++/* M3: Zeitgeber, der nur im Takt "fast" läuft, solange act() wahr ist; sonst prüft er nur alle "idle" ms, ob er gebraucht wird.
++   Schalter je Zeitgeber: localStorage bf_<name>off=true bringt den alten festen Takt zurück. */
++function bfTick(name,fn,fast,idle,act){
++  var off=false; try{ off=store.get("bf_"+name+"off",false)===true }catch(e){}
++  if(off){ setInterval(fn,fast); return {wake:function(){}} }
++  var tm=0, busy=false;
++  function loop(){ tm=0; busy=true; var a=false; try{ a=!!act() }catch(e){ a=true } if(a){ try{ fn() }catch(e){} } busy=false; tm=setTimeout(loop,a?fast:idle) }
++  loop();
++  return {wake:function(){ if(busy) return; clearTimeout(tm); loop() }};   /* sofort prüfen, z. B. nach „Start“ (sonst bis zu "idle" ms Verzögerung) */
++}
+ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+ function pad(n,l){n=String(n);while(n.length<(l||2))n="0"+n;return n}
+ function isoToday(){var d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}   /* heutiges Datum in Ortszeit (nicht UTC) */
+diff --git a/manifest.json b/manifest.json
+index 96da288..4525e4e 100644
+--- a/manifest.json
++++ b/manifest.json
+@@ -1,5 +1,5 @@
+ {
+-"cache": "baufoto-v157",
++"cache": "baufoto-v158",
+ "files": {
+ "assistent.js": "017e5eb9784674d953dcefff07aab26345cf8797764d2b3881f0e9180c112cef",
+ "ausschnitt.js": "e3eabcd6d17ee1b1f32390f83a0a1ef2ae7e8ebfd6d57e06d47b60ea315ae895",
+@@ -7,11 +7,11 @@
+ "befehl.js": "d4e020d0844219754c0f1bd41c7833454ae96e814297bae89a8575db43a5df6a",
+ "behinderung.js": "73dc4c9c8cf9005517364cd2df7353699d682c2bc8487b30e0eea08bbef5973a",
+ "berichte.js": "bd83057dd15b4f76045e43ff5f117017cddf03c3ac8a1c81126f44add4ea4389",
+-"besprechung.js": "0ba374ab5c32668c7838ae010270e5d529d52e13f6e226aa70776b94ba7bd4e0",
++"besprechung.js": "56e632f585fbca3b9884525e0888ff9745a595a2dd4e16c2bd0cb7a49391ff76",
+ "blatt.js": "98b3f8eb845074df47485ed75070498be7c7163922d923e95169c305983dbd22",
+ "cadexport.js": "fb8ffd842de34a2dffc30bfd5aa98b38f024fb0ca39f20fcfc29b8bd334e02a9",
+ "cockpit.js": "1a6d3af81e10aecfd0b9628f8d0cb3997307095bb4beb7e1638d6d5c77f341b8",
+-"core.js": "50249d9d1769a206fa9ed24352e07705fd74dc3277eca0f3e3abe55d3f333307",
++"core.js": "3f2e14c34b978773a158a0878c7f01f0b0cfdc5c940a892d4520827b2ce4b66e",
+ "deckenspiegel.js": "7d7ee961fc8c762615b08a90614ba6758909cfd592c148d31dc44ffa2afb19c7",
+ "dev2d/d2_axa.js": "e5143fdbb3f64d04306ecd8a8e8c187152f5e26c766e299f24dd89d696696cca",
+ "dev2d/d2_axao.js": "f5206d9dc7e059672196cd022914e870e77d70877a00c91209cedc416e5696f1",
+@@ -148,14 +148,14 @@
+ "schutz.js": "e2ec4bca82fcdba56e2770deeac1bee5152a1da24c859422898ae524983d69be",
+ "search.js": "63bc178d0b93696951dbffce5cd90f7eeb549704895e330ff03afc0e0e941255",
+ "selbstpruefung.js": "4c6ff5b973f20a8e060461f514952a33bec70d0dc4edcbf293812b0b32e25f06",
+-"sitzung.js": "fa4d781334b657b03d418e29937562831b3ae8c198a39a949e5ea6c9f3a81909",
++"sitzung.js": "fec754c994f3a0bc92731899999692a9e95733906f9fc4d7bebfac9ab23037a0",
+ "speicher.js": "e9e4babd62eafec4858528e428f7b6b2dfe9ef4820da0b5b64ced409be02aade",
+ "speicher2.js": "7029c3e4ba3235410754f5be4f7fb8d2bb8356df9c64f84483f2a5aad44a9bfc",
+ "staenderwand.js": "43cbef3bd542854acac7f0cb66ecf61a1d1ae393550e5ca8b43078ea9f1038ff",
+ "strahlen.js": "86d0671ddd52cbb7fb242700a8daf3c40457c0a99fc7c1d0d704a9e4ff74f18a",
+ "style.css": "35e4b085af5aa4d8b0507d53d5ded3c096dac3274e2d524a572029d3fe24fcf2",
+ "sync2.js": "c80a682b88372f661977600d162a943f09e67999e8936901f8556f15cf01a9fe",
+-"tag.js": "ae6a31139545c66fa1a6a09bd435f1ddcf1f632d0392dcc1d6afd7715e91d271",
++"tag.js": "f017c4d8cae1a21a983d3b19de4f4fc7b3087e9e087f4ce15a36fde35908e966",
+ "tagesabschluss.js": "e48e490fb4ae2abeb72e8a1bc84c24ab4c039a33fcea45259b0840d9e6fcfa5b",
+ "tagesblick.js": "ac5cafe37348bcbb069266c6d73791541173571c2721f206837267898e893a70",
+ "tagesmail.js": "d01250756def3fc8b3d67cd4141afb0817a49093a0e90e9ea78090dbaa2e01c3",
+@@ -169,7 +169,7 @@
+ "uebersicht.js": "b99c1dba396b410b5e4df82f183f4c7fa88e4fa2015670690cf925812000a664",
+ "upload.js": "0a08317d95418380fc9b37ed46b401ae618b92640bee09c0b1d31365fb1d9975",
+ "v06.css": "a3f7ab84ae96808b2df06c814ed59eb7b1c29d06ff52140a9ef1e6e539cb345e",
+-"v06.js": "5e6971599e3304d05e1d57edd3df714657718fa203a43a4a0a808cdbb5b6cc35",
++"v06.js": "0609324e0be6178ae264be6017fc1cd9517f418fd250b78c1d1426b8cb5bbdce",
+ "verknuepfung.js": "5aa831eea7344a70713edc0cd5b5336528c15b9da03cc55f5a4c0e1b22e44267",
+ "verortung.js": "dea97b5da5c68916b851c5a9ecbcb3d08aba2477679b4d627de6d0e3521f90b1",
+ "versand.js": "45f4977909143866529a43318c0e080bd98f57f25c8d392f2e02da6785ff11a8",
+diff --git a/sitzung.js b/sitzung.js
+index a40ea69..f26a997 100644
+--- a/sitzung.js
++++ b/sitzung.js
+@@ -39,7 +39,7 @@ function mtOpenStart(){
+ function mtGo(){
+   mt.on=true; mt.start=Date.now(); mt.log=[]; mt.anlass=$("mtAnl").value.trim()||"Besprechung";
+   mt.teiln=$("mtTn").value.split(/[,;\n]/).map(function(s){return s.trim()}).filter(Boolean);
+-  $("mtDlg").hidden=true; mtSave(); mtRender(); toast("Besprechung läuft. Alles wird im Verlauf mitgeschrieben.");
++  $("mtDlg").hidden=true; mtSave(); mtRender(); if(window.mtWake) window.mtWake(); toast("Besprechung läuft. Alles wird im Verlauf mitgeschrieben.");
+ }
+ /* ---------- Foto-Serie ---------- */
+ function mtLoc(){ return typeof bsLoc==="function"?bsLoc():"Protokoll" }
+@@ -147,10 +147,11 @@ function mtEnd(){
+   $("mtTk").addEventListener("click",function(){ $("mtTkDlg").hidden=false; setTimeout(function(){ $("mtTkWas").focus() },50) });
+   $("mtTkOk").addEventListener("click",mtTask); $("mtTkX").addEventListener("click",function(){ $("mtTkDlg").hidden=true });
+   $("mtEnd").addEventListener("click",mtEnd);
+-  $("mtTab").addEventListener("click",function(){ mt.peek=true; mtRender() });
++  $("mtTab").addEventListener("click",function(){ mt.peek=true; mtRender(); mtTk.wake() });
+   $("mtInfo").addEventListener("click",function(){ mt.logOpen=!mt.logOpen; mtRender() });
+-  setInterval(function(){ if(mt.peek&&!mtPanelOpen()) mt.peek=false; if(mt.on) mtRender() },500);
++  var mtTk=bfTick("tmsitz",function(){ if(mt.peek&&!mtPanelOpen()) mt.peek=false; if(mt.on) mtRender() },500,3000,function(){ return mt.on||mt.peek });   /* M3: schnell nur bei laufender Besprechung */
++  window.mtWake=function(){ mtTk.wake() };
+   mtLoad(); mtRender(); 
+   var lastP=S.project;
+-  setInterval(function(){ if(S.project!==lastP){ lastP=S.project; mtLoad(); mt.ser=[]; mtSerBar(); mtRender() } },1000);
++  bfTick("tmsitzp",function(){ if(S.project!==lastP){ lastP=S.project; mtLoad(); mt.ser=[]; mtSerBar(); mtRender() } },1000,2000,function(){ return true });   /* M3: Projektwechsel alle 2 s statt 1 s */
+ })();
+diff --git a/sw.js b/sw.js
+index bdea1c4..b7d5282 100644
+--- a/sw.js
++++ b/sw.js
+@@ -1,6 +1,6 @@
+ /* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
+ // BauLog Service Worker: App-Dateien offline verfügbar machen. Anfragen an andere Server (Flow) werden nie angefasst.
+-var CACHE="baufoto-v157";
++var CACHE="baufoto-v158";
+ var FILES = ["./","index.html","style.css","themes.css","v06.css","sachlich.css","v06.js","kamera.js","itvorschlag.js","tagesblick.js","tagesmail.js","theme.js","core.js","photos.js","upload.js","dims.js","export.js","notes.js","remote.js","teamfoto.js","sync2.js","links.js","kalender.js","planver.js","mappe.js","termine2.js","ncstart.js","plans.js","grund.js","wandkennung.js","blatt.js","zeichnen2.js","din.js","ki.js","dokumente.js","einrichtung.js","editor2.js","fotoabgleich.js","besprechung.js","geraet.js","protreiter.js","sitzung.js","papierkorb.js","farben.js","grundui.js","tag.js","mehrfach.js","speicher2.js","versand.js","dokstand.js","montagebrief.js","dokretter.js","dokabgleich.js","planretter.js","notizretter.js","dokstart.js","qr.js","schnell.js","behinderung.js","raumqr.js","befehl.js","kalender2.js","cadexport.js","docxvorschau.js","xlsxvorschau.js","dokalle.js","dokteams.js","viewzoom.js","notizbuch.js","verortung.js","raumfotos.js","wiederholung.js","tagesabschluss.js","verknuepfung.js","projektvorlage.js","selbstpruefung.js","cockpit.js","assistent.js","vorschlag.js","import.js","katalog.js","geraete2d.js","kollision.js","strahlen.js","fenster.js","staenderwand.js","bauteile.js","deckenspiegel.js","rasterelektro.js","kopieren.js","rohre.js","wartend.js","dev2d/d2_axa.js","dev2d/x_vps.js","dev2d/x_vvx.js","dev2d/x_vvxb.js","dev2d/x_op3.js","dev2d/x_op3s.js","dev2d/x_op3c.js","dev2d/x_op3p.js","dev2d/x_op3ps.js","dev2d/x_op3pc.js","dev2d/x_opm.js","dev2d/x_opmd.js","dev2d/x_opmc.js","dev2d/x_k3d.js","dev2d/x_kpe.js","dev2d/x_k8c.js","dev2d/x_k81.js","dev2d/x_k813.js","dev2d/x_k813c.js","dev2d/x_k93.js","dev2d/x_k93s.js","dev2d/x_k93c.js","dev2d/x_paxs.js","dev2d/x_paxc.js","dev2d/x_pax3.js","dev2d/x_pax3s.js","dev2d/x_pax3f.js","dev2d/x_pax3fc.js","dev2d/x_pax3g.js","dev2d/x_pax3gc.js","dev2d/x_pro.js","dev2d/x_pm.js","dev2d/x_pmc.js","dev2d/x_pm3.js","dev2d/x_pm3c.js","dev2d/x_pmx.js","dev2d/x_pmxc.js","dev2d/x_gal.js","dev2d/x_galf.js","dev2d/x_oxg3.js","dev2d/x_oxg5.js","dev2d/x_oxg5c.js","dev2d/x_xg3d.js","dev2d/x_xg3dl.js","dev2d/x_xg3dr.js","dev2d/x_sl3.js","dev2d/x_sl3l.js","dev2d/x_sl3r.js","dev2d/x_k90.js","dev2d/x_k96.js","dev2d/d2_kv80.js","dev2d/d2_kv70.js","dev2d/d2_kvun.js","dev2d/d2_kvam.js","dev2d/d2_axao.js","dev2d/d2_sit.js","dev2d/d2_sic.js","dev2d/d2_int.js","dev2d/d2_inc.js","dev2d/d2_ipt.js","dev2d/d2_iac.js","tasks.js","schedule.js","projekt.js","raeume.js","search.js","uebersicht.js","hilfe.js","schutz.js","teamsdateien.js","offline.js","messen.js","zeit.js","logbuch.js","ausschnitt.js","parallel.js","speicher.js","itcheck.js","itform.js","itnet.js","kolsync.js","uebdoc.js","berichte.js","protokoll.js","main.js","manifest.webmanifest","icon-baulog-192.png","icon-baulog-180.png","icon-baulog-512.png","vorlage.js","LICENSE.txt"];
+ // Optional: PDF-Bibliothek und Schriften. Fehlen sie, funktioniert die App trotzdem (nur der PDF-Import nicht).
+ var OPT=["pdfjs/pdf.min.js","pdfjs/pdf.worker.min.js"].concat(["FoxitDingbats.pfb","FoxitFixed.pfb","FoxitFixedBold.pfb","FoxitFixedBoldItalic.pfb","FoxitFixedItalic.pfb","FoxitSerif.pfb","FoxitSerifBold.pfb","FoxitSerifBoldItalic.pfb","FoxitSerifItalic.pfb","FoxitSymbol.pfb","LiberationSans-Bold.ttf","LiberationSans-BoldItalic.ttf","LiberationSans-Italic.ttf","LiberationSans-Regular.ttf"].map(function(f){return "pdfjs/standard_fonts/"+f}));
+diff --git a/tag.js b/tag.js
+index 4a1677d..dc4ef27 100644
+--- a/tag.js
++++ b/tag.js
+@@ -80,5 +80,8 @@
+     var mb=document.getElementById("mtBar"); if(mb&&!mb.hidden&&mb.getClientRects().length) hide=true;
+     t.style.display=hide?"none":"";
+   }
+-  setInterval(vis,700); setTimeout(vis,500);
++  /* M3: Sichtbarkeit sofort, wenn sich ein hidden-Attribut ändert; sonst nur alle 5 s als Sicherung (statt alle 700 ms) */
++  var tagOff=false; try{ tagOff=store.get("bf_tagvisoff",false)===true }catch(e){}
++  if(tagOff) setInterval(vis,700); else { var tgT=0; new MutationObserver(function(){ clearTimeout(tgT); tgT=setTimeout(vis,60) }).observe(document.body,{subtree:true,attributes:true,attributeFilter:["hidden"]}); setInterval(vis,5000) }
++  setTimeout(vis,500);
+ })();
+diff --git a/v06.js b/v06.js
+index bba2bf3..a21c9d2 100644
+--- a/v06.js
++++ b/v06.js
+@@ -141,7 +141,7 @@ function v6ZtTile(pr){
+   else h+='<button type="button" data-v6a="ztstop">Dort stoppen</button>';
+   return h+'</section>';
+ }
+-setInterval(function(){ var el=$("v6ZtT"), r=typeof ztRun==="function"?ztRun():null; if(el&&r&&r.pr===S.project){ el.textContent=v6ZtClock(Date.now()-r.s); var d=$("v6ZtD"); if(d) d.textContent=ztHm(v6ZtToday(r.pr)) } },1000);
++var v6ZtTk=bfTick("v6zt",function(){ var el=$("v6ZtT"), r=typeof ztRun==="function"?ztRun():null; if(el&&r&&r.pr===S.project){ el.textContent=v6ZtClock(Date.now()-r.s); var d=$("v6ZtD"); if(d) d.textContent=ztHm(v6ZtToday(r.pr)) } },1000,3000,function(){ var r=typeof ztRun==="function"?ztRun():null; return !!(r&&$("v6ZtT")) });   /* M3: Sekundentakt nur bei laufender Zeit */
+ document.addEventListener("click",function(e){
+   var b=e.target.closest("[data-v6a]"); if(!b) return;
+   var za=b.getAttribute("data-v6a");
+@@ -152,6 +152,7 @@ document.addEventListener("click",function(e){
+     else if(za==="ztstop"){ ztStop(true); store.del("bf_ztpause") }
+     else if(za==="ztend"){ store.del("bf_ztpause"); toast("Zeit beendet.") }
+     try{ v6Start() }catch(x){} try{ renderAll() }catch(x){}
++    if(v6ZtTk) v6ZtTk.wake();
+     return;
+   }
+ });
+@@ -401,7 +402,7 @@ function v6lpShow(){
+ }
+ 
+ /* ---------- Anbindung an vorhandene Funktionen (ohne deren Dateien zu ändern) ---------- */
+-function v6Render(){ v6Mode(); v6Pills(); v6Place(); v6Start(); v6Mark() }
++function v6Render(){ v6Mode(); v6Pills(); v6Place(); v6Start(); v6Mark(); if(typeof v6ZtTk!=="undefined"&&v6ZtTk) v6ZtTk.wake() }
+ (function(){
+   function wrap(name,after){ var f=window[name]; if(typeof f!=="function") return; window[name]=function(){ var r=f.apply(this,arguments); try{ after() }catch(e){ if(window.console) console.warn("v06",e) } return r } }
+   wrap("renderStatus",function(){ v6Pills(); if(v6.view==="start") v6Start() });
+-- 
+2.43.0
+

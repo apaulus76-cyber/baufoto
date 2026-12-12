@@ -1,0 +1,90 @@
+From 092e84c8903ce207ccec5691f8029dafa47595ef Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 12 Dec 2026 12:31:18 +0000
+Subject: [PATCH 4/6] =?UTF-8?q?M2:=20Orte-Datei=20(Orte.json)=20nur=20bei?=
+ =?UTF-8?q?=20=C3=84nderung=20neu=20laden=20(fotoabgleich.js)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+fmRooms lud die Datei jede Minute. Jetzt wird sie nur geladen, wenn sich Größe oder
+Änderungsdatum der Datei in der Dateiliste geändert haben; spätestens nach 10 Minuten
+trotzdem (falls der Flow kein Datum liefert und die Größe gleich bleibt). Nach eigenem
+Hochladen der Datei wird sie beim nächsten Lauf einmal neu geladen.
+Schalter: localStorage bf_ortsigoff=true. Rücknahme: diesen Commit zurücknehmen.
+
+Messung m3 (10 simulierte Minuten, Flow-Nachbau): Leerlauf 48 -> 40 Aufrufe (-17 %),
+aktiv bedient 84 -> 74 (-12 %); die 9-10 Downloads der Orte-Datei entfallen.
+Test neu: test_m2_ortedatei (11 Prüfungen). Grün: test_dupfehler, test_refetch,
+test_leereorte, test_geloescht. test_fotoabgleich ist auch ohne M1/M2 rot (Live-Abgleich
+holt neues Foto nicht innerhalb von 30 s) und nicht untersucht.
+Nicht getestet: echtes iPad, echter Flow. Cache baufoto-v157.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01ANc3fWZsqGRP4GGbF1Xr2T
+---
+ fotoabgleich.js | 11 ++++++++---
+ manifest.json   |  4 ++--
+ sw.js           |  2 +-
+ 3 files changed, 11 insertions(+), 6 deletions(-)
+
+diff --git a/fotoabgleich.js b/fotoabgleich.js
+index fa2d9e0..4d3fd33 100644
+--- a/fotoabgleich.js
++++ b/fotoabgleich.js
+@@ -45,12 +45,17 @@ function fmRooms(pr){
+   if(!pr||!syOk(pr)||fm.rb) return; fm.rb=true; fm.rt=Date.now();
+   var mine=[]; S.photos.forEach(function(p){ if(p.project===pr&&DEFAULT_LOCS.indexOf(p.loc)<0&&fmOrtOk(p.loc)&&mine.indexOf(p.loc)<0) mine.push(p.loc) });
+   syFiles(pr,SY_LOC,SY_AREA).then(function(files){
+-    var has=files.some(function(f){ return f.name===FM_ORT });
+-    return (has?syGet(pr,SY_LOC,SY_AREA,FM_ORT).catch(function(){ return null }):Promise.resolve(null)).then(function(rem){
++    var ff=files.filter(function(f){ return f.name===FM_ORT })[0], has=!!ff;
++    /* M2: Die Orte-Datei wird nur neu geladen, wenn sich Größe oder Datum geändert haben (spätestens nach 10 Minuten trotzdem).
++       Abschalten: localStorage bf_ortsigoff=true. */
++    fm.ortC=fm.ortC||{};
++    var sig=has?[ff.size,ff.lastModified||ff.modified||""].join("|"):"", oc=fm.ortC[pr], sigOff=false; try{ sigOff=store.get("bf_ortsigoff",false)===true }catch(e){}
++    var reuse=has&&!sigOff&&oc&&oc.sig===sig&&Date.now()-oc.t<600000;
++    return (reuse?Promise.resolve(oc.rem):has?syGet(pr,SY_LOC,SY_AREA,FM_ORT).then(function(r){ fm.ortC[pr]={sig:sig,t:Date.now(),rem:r}; return r },function(){ return null }):Promise.resolve(null)).then(function(rem){
+       var rl=(rem&&Array.isArray(rem.custom))?rem.custom.filter(fmOrtOk):[], add=rl.filter(function(n){ return allLocs().indexOf(n)<0 });
+       if(add.length&&S.project===pr){ add.forEach(function(n){ S.custom.push(n) }); store.set("bf_custom",S.custom); renderAll(); if(typeof tpSync==="function") tpSync(true) }
+       var uni=rl.slice(); mine.forEach(function(n){ if(uni.indexOf(n)<0) uni.push(n) });
+-      if(!has||uni.length!==rl.length) return syUp(pr,SY_LOC,SY_AREA,FM_ORT,{v:1,custom:uni,m:Date.now()});
++      if(!has||uni.length!==rl.length){ fm.ortC[pr]=null; return syUp(pr,SY_LOC,SY_AREA,FM_ORT,{v:1,custom:uni,m:Date.now()}) }
+     });
+   }).catch(function(){}).then(function(){ fm.rb=false });
+ }
+diff --git a/manifest.json b/manifest.json
+index a184f10..96da288 100644
+--- a/manifest.json
++++ b/manifest.json
+@@ -1,5 +1,5 @@
+ {
+-"cache": "baufoto-v156",
++"cache": "baufoto-v157",
+ "files": {
+ "assistent.js": "017e5eb9784674d953dcefff07aab26345cf8797764d2b3881f0e9180c112cef",
+ "ausschnitt.js": "e3eabcd6d17ee1b1f32390f83a0a1ef2ae7e8ebfd6d57e06d47b60ea315ae895",
+@@ -89,7 +89,7 @@
+ "export.js": "860db8e36dbaeb4f7970895b8964c7df94277e4e2ea7133cbcf01417e713e0e9",
+ "farben.js": "a056e35b2bc3bc08e611ed84bda179a6258c2628a40d876507bbaa6781b8bd13",
+ "fenster.js": "8244dfbb68ce842cf81561b91147c78a23bfaaa46d9314a683b68132c27cb6e5",
+-"fotoabgleich.js": "bfba93f09858f236178b8d75b002b16a9bc150a7f66c4ad0feb57cd209c3f837",
++"fotoabgleich.js": "887cfb0f715cfadaa100d0b8c2007ace5603b14283375b0761ad2e02157fc47d",
+ "geraet.js": "456e49f971daa3a2a7c67232669e1ad9634544ec050a12b281178dbf51f0d48e",
+ "geraete2d.js": "f63c57a9d1a5aef30c6448e02153b6e3456eb54c072b9dc6626432353c29aef9",
+ "grund.js": "1b6a64a34befde73eb03fdbc7f7943475319a12b202ad682d4cf1b68bff58165",
+diff --git a/sw.js b/sw.js
+index f2eec51..bdea1c4 100644
+--- a/sw.js
++++ b/sw.js
+@@ -1,6 +1,6 @@
+ /* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
+ // BauLog Service Worker: App-Dateien offline verfügbar machen. Anfragen an andere Server (Flow) werden nie angefasst.
+-var CACHE="baufoto-v156";
++var CACHE="baufoto-v157";
+ var FILES = ["./","index.html","style.css","themes.css","v06.css","sachlich.css","v06.js","kamera.js","itvorschlag.js","tagesblick.js","tagesmail.js","theme.js","core.js","photos.js","upload.js","dims.js","export.js","notes.js","remote.js","teamfoto.js","sync2.js","links.js","kalender.js","planver.js","mappe.js","termine2.js","ncstart.js","plans.js","grund.js","wandkennung.js","blatt.js","zeichnen2.js","din.js","ki.js","dokumente.js","einrichtung.js","editor2.js","fotoabgleich.js","besprechung.js","geraet.js","protreiter.js","sitzung.js","papierkorb.js","farben.js","grundui.js","tag.js","mehrfach.js","speicher2.js","versand.js","dokstand.js","montagebrief.js","dokretter.js","dokabgleich.js","planretter.js","notizretter.js","dokstart.js","qr.js","schnell.js","behinderung.js","raumqr.js","befehl.js","kalender2.js","cadexport.js","docxvorschau.js","xlsxvorschau.js","dokalle.js","dokteams.js","viewzoom.js","notizbuch.js","verortung.js","raumfotos.js","wiederholung.js","tagesabschluss.js","verknuepfung.js","projektvorlage.js","selbstpruefung.js","cockpit.js","assistent.js","vorschlag.js","import.js","katalog.js","geraete2d.js","kollision.js","strahlen.js","fenster.js","staenderwand.js","bauteile.js","deckenspiegel.js","rasterelektro.js","kopieren.js","rohre.js","wartend.js","dev2d/d2_axa.js","dev2d/x_vps.js","dev2d/x_vvx.js","dev2d/x_vvxb.js","dev2d/x_op3.js","dev2d/x_op3s.js","dev2d/x_op3c.js","dev2d/x_op3p.js","dev2d/x_op3ps.js","dev2d/x_op3pc.js","dev2d/x_opm.js","dev2d/x_opmd.js","dev2d/x_opmc.js","dev2d/x_k3d.js","dev2d/x_kpe.js","dev2d/x_k8c.js","dev2d/x_k81.js","dev2d/x_k813.js","dev2d/x_k813c.js","dev2d/x_k93.js","dev2d/x_k93s.js","dev2d/x_k93c.js","dev2d/x_paxs.js","dev2d/x_paxc.js","dev2d/x_pax3.js","dev2d/x_pax3s.js","dev2d/x_pax3f.js","dev2d/x_pax3fc.js","dev2d/x_pax3g.js","dev2d/x_pax3gc.js","dev2d/x_pro.js","dev2d/x_pm.js","dev2d/x_pmc.js","dev2d/x_pm3.js","dev2d/x_pm3c.js","dev2d/x_pmx.js","dev2d/x_pmxc.js","dev2d/x_gal.js","dev2d/x_galf.js","dev2d/x_oxg3.js","dev2d/x_oxg5.js","dev2d/x_oxg5c.js","dev2d/x_xg3d.js","dev2d/x_xg3dl.js","dev2d/x_xg3dr.js","dev2d/x_sl3.js","dev2d/x_sl3l.js","dev2d/x_sl3r.js","dev2d/x_k90.js","dev2d/x_k96.js","dev2d/d2_kv80.js","dev2d/d2_kv70.js","dev2d/d2_kvun.js","dev2d/d2_kvam.js","dev2d/d2_axao.js","dev2d/d2_sit.js","dev2d/d2_sic.js","dev2d/d2_int.js","dev2d/d2_inc.js","dev2d/d2_ipt.js","dev2d/d2_iac.js","tasks.js","schedule.js","projekt.js","raeume.js","search.js","uebersicht.js","hilfe.js","schutz.js","teamsdateien.js","offline.js","messen.js","zeit.js","logbuch.js","ausschnitt.js","parallel.js","speicher.js","itcheck.js","itform.js","itnet.js","kolsync.js","uebdoc.js","berichte.js","protokoll.js","main.js","manifest.webmanifest","icon-baulog-192.png","icon-baulog-180.png","icon-baulog-512.png","vorlage.js","LICENSE.txt"];
+ // Optional: PDF-Bibliothek und Schriften. Fehlen sie, funktioniert die App trotzdem (nur der PDF-Import nicht).
+ var OPT=["pdfjs/pdf.min.js","pdfjs/pdf.worker.min.js"].concat(["FoxitDingbats.pfb","FoxitFixed.pfb","FoxitFixedBold.pfb","FoxitFixedBoldItalic.pfb","FoxitFixedItalic.pfb","FoxitSerif.pfb","FoxitSerifBold.pfb","FoxitSerifBoldItalic.pfb","FoxitSerifItalic.pfb","FoxitSymbol.pfb","LiberationSans-Bold.ttf","LiberationSans-BoldItalic.ttf","LiberationSans-Italic.ttf","LiberationSans-Regular.ttf"].map(function(f){return "pdfjs/standard_fonts/"+f}));
+-- 
+2.43.0
+

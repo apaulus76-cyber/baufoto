@@ -1,0 +1,89 @@
+From 13a0e77ef62bf39302c02f05668b1b2652a86271 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 12 Dec 2026 12:43:32 +0000
+Subject: [PATCH 6/6] M4: F1 behoben: fvRenderPanel nicht mehr verschachtelt
+ (grund.js)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Beim Ersetzen von #fvPanel.innerHTML verliert das fokussierte Feld den Fokus; der Browser löst
+dabei ein ausstehendes "change" aus, dessen Handler (fenster.js redraw) fvRenderPanel erneut aufruft.
+Das zweite innerHTML mitten im ersten warf "The node to be removed is no longer a child".
+Verschachtelte Aufrufe werden jetzt gemerkt und einmal nach dem laufenden Aufbau nachgeholt.
+Schalter: localStorage bf_panelguardoff=true. Rücknahme: diesen Commit zurücknehmen.
+
+Test neu: test_m4_panelschutz (auf altem Code: derselbe JS-Fehler; auf neuem grün).
+test_fenster ist grün. Der Lauf der Grundriss-Tests war beim Commit noch nicht fertig.
+Cache baufoto-v159.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01ANc3fWZsqGRP4GGbF1Xr2T
+---
+ grund.js      | 15 +++++++++++++++
+ manifest.json |  4 ++--
+ sw.js         |  2 +-
+ 3 files changed, 18 insertions(+), 3 deletions(-)
+
+diff --git a/grund.js b/grund.js
+index 0497b4c..adcd315 100644
+--- a/grund.js
++++ b/grund.js
+@@ -1174,7 +1174,22 @@ function fvCmdLine(){
+   else t="Befehl: Modus „"+(fv.mode||"sel")+"“ · Objekt antippen, um Eigenschaften und Maß zu sehen";
+   b.textContent=t;
+ }
++/* M4 (F1): Beim Ersetzen von #fvPanel.innerHTML verliert das fokussierte Feld den Fokus; der Browser löst dabei noch ein ausstehendes
++   "change" aus, dessen Handler fvRenderPanel erneut aufruft (verschachtelt: "node … is no longer a child"). Verschachtelte Aufrufe
++   werden gemerkt und einmal nach dem laufenden Aufbau nachgeholt. Abschalten: localStorage bf_panelguardoff=true. */
++var fvRPbusy=false, fvRPagain=false;
+ function fvRenderPanel(keepFocus){
++  var guardOff=false; try{ guardOff=store.get("bf_panelguardoff",false)===true }catch(e){}
++  if(!guardOff){
++    if(fvRPbusy){ fvRPagain=true; return }
++    fvRPbusy=true; var again=false;
++    try{ fvRenderPanel0(keepFocus) } finally{ fvRPbusy=false; again=fvRPagain; fvRPagain=false }
++    if(again) fvRenderPanel(keepFocus);
++    return;
++  }
++  fvRenderPanel0(keepFocus);
++}
++function fvRenderPanel0(keepFocus){
+   try{ fvCmdLine() }catch(e){}
+   var p=$("fvPanel"),ae=document.activeElement,id=ae&&ae.id,val=ae&&ae.value;
+   p.innerHTML=fvPanelHtml();
+diff --git a/manifest.json b/manifest.json
+index 4525e4e..534f72d 100644
+--- a/manifest.json
++++ b/manifest.json
+@@ -1,5 +1,5 @@
+ {
+-"cache": "baufoto-v158",
++"cache": "baufoto-v159",
+ "files": {
+ "assistent.js": "017e5eb9784674d953dcefff07aab26345cf8797764d2b3881f0e9180c112cef",
+ "ausschnitt.js": "e3eabcd6d17ee1b1f32390f83a0a1ef2ae7e8ebfd6d57e06d47b60ea315ae895",
+@@ -92,7 +92,7 @@
+ "fotoabgleich.js": "887cfb0f715cfadaa100d0b8c2007ace5603b14283375b0761ad2e02157fc47d",
+ "geraet.js": "456e49f971daa3a2a7c67232669e1ad9634544ec050a12b281178dbf51f0d48e",
+ "geraete2d.js": "f63c57a9d1a5aef30c6448e02153b6e3456eb54c072b9dc6626432353c29aef9",
+-"grund.js": "1b6a64a34befde73eb03fdbc7f7943475319a12b202ad682d4cf1b68bff58165",
++"grund.js": "e142ecf814a5e8a28235124c370db0af8acfff7ec49c325282de8e25c6e2b888",
+ "grundui.js": "c52474212a3c666759db31678c1c354e682f6acdb9de0753943cad521c462ea4",
+ "hilfe.js": "2de379276e115b874969f21835b2907cba64799bef7da5d61de5ac209f659372",
+ "icon-baulog-180.png": "522637cee8be9d4c95d1c48bb0217f4abc9ce34b0531386a584c2f74320a90f1",
+diff --git a/sw.js b/sw.js
+index b7d5282..95fa779 100644
+--- a/sw.js
++++ b/sw.js
+@@ -1,6 +1,6 @@
+ /* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
+ // BauLog Service Worker: App-Dateien offline verfügbar machen. Anfragen an andere Server (Flow) werden nie angefasst.
+-var CACHE="baufoto-v158";
++var CACHE="baufoto-v159";
+ var FILES = ["./","index.html","style.css","themes.css","v06.css","sachlich.css","v06.js","kamera.js","itvorschlag.js","tagesblick.js","tagesmail.js","theme.js","core.js","photos.js","upload.js","dims.js","export.js","notes.js","remote.js","teamfoto.js","sync2.js","links.js","kalender.js","planver.js","mappe.js","termine2.js","ncstart.js","plans.js","grund.js","wandkennung.js","blatt.js","zeichnen2.js","din.js","ki.js","dokumente.js","einrichtung.js","editor2.js","fotoabgleich.js","besprechung.js","geraet.js","protreiter.js","sitzung.js","papierkorb.js","farben.js","grundui.js","tag.js","mehrfach.js","speicher2.js","versand.js","dokstand.js","montagebrief.js","dokretter.js","dokabgleich.js","planretter.js","notizretter.js","dokstart.js","qr.js","schnell.js","behinderung.js","raumqr.js","befehl.js","kalender2.js","cadexport.js","docxvorschau.js","xlsxvorschau.js","dokalle.js","dokteams.js","viewzoom.js","notizbuch.js","verortung.js","raumfotos.js","wiederholung.js","tagesabschluss.js","verknuepfung.js","projektvorlage.js","selbstpruefung.js","cockpit.js","assistent.js","vorschlag.js","import.js","katalog.js","geraete2d.js","kollision.js","strahlen.js","fenster.js","staenderwand.js","bauteile.js","deckenspiegel.js","rasterelektro.js","kopieren.js","rohre.js","wartend.js","dev2d/d2_axa.js","dev2d/x_vps.js","dev2d/x_vvx.js","dev2d/x_vvxb.js","dev2d/x_op3.js","dev2d/x_op3s.js","dev2d/x_op3c.js","dev2d/x_op3p.js","dev2d/x_op3ps.js","dev2d/x_op3pc.js","dev2d/x_opm.js","dev2d/x_opmd.js","dev2d/x_opmc.js","dev2d/x_k3d.js","dev2d/x_kpe.js","dev2d/x_k8c.js","dev2d/x_k81.js","dev2d/x_k813.js","dev2d/x_k813c.js","dev2d/x_k93.js","dev2d/x_k93s.js","dev2d/x_k93c.js","dev2d/x_paxs.js","dev2d/x_paxc.js","dev2d/x_pax3.js","dev2d/x_pax3s.js","dev2d/x_pax3f.js","dev2d/x_pax3fc.js","dev2d/x_pax3g.js","dev2d/x_pax3gc.js","dev2d/x_pro.js","dev2d/x_pm.js","dev2d/x_pmc.js","dev2d/x_pm3.js","dev2d/x_pm3c.js","dev2d/x_pmx.js","dev2d/x_pmxc.js","dev2d/x_gal.js","dev2d/x_galf.js","dev2d/x_oxg3.js","dev2d/x_oxg5.js","dev2d/x_oxg5c.js","dev2d/x_xg3d.js","dev2d/x_xg3dl.js","dev2d/x_xg3dr.js","dev2d/x_sl3.js","dev2d/x_sl3l.js","dev2d/x_sl3r.js","dev2d/x_k90.js","dev2d/x_k96.js","dev2d/d2_kv80.js","dev2d/d2_kv70.js","dev2d/d2_kvun.js","dev2d/d2_kvam.js","dev2d/d2_axao.js","dev2d/d2_sit.js","dev2d/d2_sic.js","dev2d/d2_int.js","dev2d/d2_inc.js","dev2d/d2_ipt.js","dev2d/d2_iac.js","tasks.js","schedule.js","projekt.js","raeume.js","search.js","uebersicht.js","hilfe.js","schutz.js","teamsdateien.js","offline.js","messen.js","zeit.js","logbuch.js","ausschnitt.js","parallel.js","speicher.js","itcheck.js","itform.js","itnet.js","kolsync.js","uebdoc.js","berichte.js","protokoll.js","main.js","manifest.webmanifest","icon-baulog-192.png","icon-baulog-180.png","icon-baulog-512.png","vorlage.js","LICENSE.txt"];
+ // Optional: PDF-Bibliothek und Schriften. Fehlen sie, funktioniert die App trotzdem (nur der PDF-Import nicht).
+ var OPT=["pdfjs/pdf.min.js","pdfjs/pdf.worker.min.js"].concat(["FoxitDingbats.pfb","FoxitFixed.pfb","FoxitFixedBold.pfb","FoxitFixedBoldItalic.pfb","FoxitFixedItalic.pfb","FoxitSerif.pfb","FoxitSerifBold.pfb","FoxitSerifBoldItalic.pfb","FoxitSerifItalic.pfb","FoxitSymbol.pfb","LiberationSans-Bold.ttf","LiberationSans-BoldItalic.ttf","LiberationSans-Italic.ttf","LiberationSans-Regular.ttf"].map(function(f){return "pdfjs/standard_fonts/"+f}));
+-- 
+2.43.0
+

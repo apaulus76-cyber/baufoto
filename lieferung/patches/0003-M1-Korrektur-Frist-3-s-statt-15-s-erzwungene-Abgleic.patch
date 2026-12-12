@@ -1,0 +1,101 @@
+From a3fa23646f103c36ef39a1614e6e1d460fe6a1fd Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 12 Dec 2026 10:49:18 +0000
+Subject: [PATCH 3/6] M1 (Korrektur): Frist 3 s statt 15 s, erzwungene
+ Abgleiche lesen frisch
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Die 15-s-Frist machte test_sync2, test_teamfoto, test_kolsync und test_parallel rot
+(ohne M1 grün) und hätte den 5-s-Live-Takt des Grundriss-Abgleichs (parallel.js)
+verzögert. Der Speicher fängt jetzt nur noch gleichzeitige Doppelabfragen ab (3 s).
+sySync/tpSync/ksSync/lkSync/plSync/tkSync leeren ihn, wenn sie mit true aufgerufen werden
+(Hülle in remote.js nach dem Laden; die Sync-Dateien selbst sind unverändert).
+
+Messung m3 (10 simulierte Minuten): Leerlauf 48 -> 48 (0 %), aktiv 87 -> 84 (-3 %).
+Der frühere Gewinn (-18 %) kam nur vom längeren Abfrageintervall, nicht von echten
+Doppelabfragen. Nutzen von M1 ist damit gering; Rücknahme: diesen und den M1-Commit
+zurücknehmen oder bf_remcacheoff=true.
+Grün: test_m1_antwortspeicher, sync2, teamfoto, kolsync, parallel, teamloeschen, dokumente,
+notizbuch, speicher, dokabgleich, kanalnachholen, uploadtempo, teams_fotos, schutz, offline,
+texte_sync, refetch, tagesmail, zeit_reset, grundriss_team. Rot wie vorher: test_links.
+Nicht getestet: echtes iPad, echter Flow. Cache baufoto-v156.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01ANc3fWZsqGRP4GGbF1Xr2T
+---
+ manifest.json |  4 ++--
+ remote.js     | 13 +++++++++++--
+ sw.js         |  2 +-
+ 3 files changed, 14 insertions(+), 5 deletions(-)
+
+diff --git a/manifest.json b/manifest.json
+index 002a9c5..a184f10 100644
+--- a/manifest.json
++++ b/manifest.json
+@@ -1,5 +1,5 @@
+ {
+-"cache": "baufoto-v155",
++"cache": "baufoto-v156",
+ "files": {
+ "assistent.js": "017e5eb9784674d953dcefff07aab26345cf8797764d2b3881f0e9180c112cef",
+ "ausschnitt.js": "e3eabcd6d17ee1b1f32390f83a0a1ef2ae7e8ebfd6d57e06d47b60ea315ae895",
+@@ -140,7 +140,7 @@
+ "rasterelektro.js": "0e7cdcbe715ef0cc9aa12e63250de24842b3e835ac514023c83d53e02ca9152d",
+ "raumfotos.js": "c667d6b03ed40e0f6dfc45d7a7be07156a38b53b2465503cf20ea888c4c82945",
+ "raumqr.js": "96294375037055b703a4a980da407dea0f9d8c817e77850828760d9a7b377fd4",
+-"remote.js": "2ef2ac2f89d22121cbd4a5ce384124234a14095aead6f306bba43a507e3c3acd",
++"remote.js": "be516790dd2b7a51976fd1b31da5db8c052c984c8d12f93bb548f9e96a3aa83e",
+ "rohre.js": "7d15e673d1a16ab20fe7c0c0d3a1dbe305f1fc75cd06adf81d62f8cac96eeede",
+ "sachlich.css": "5ea29c1191986af697b470894418cd40193b28dbdf389b9dca2ea46583e77c25",
+ "schedule.js": "cf1bf312ab068c204842d5b6935ad87ade34b8844deac1ca9182dfa346517ae8",
+diff --git a/remote.js b/remote.js
+index bd469a4..5ec09f5 100644
+--- a/remote.js
++++ b/remote.js
+@@ -7,11 +7,12 @@ function remKey(n,loc){return S.project+"|"+(loc||remLoc())+"|"+n}
+ function remListKey(){return "bf_rl|"+S.project+"|"+remLoc()}
+ /* Schutz für den Abfrage-Flow: gleiche Abfragen werden zusammengelegt, höchstens 4 gleichzeitig, höchstens 90 pro Minute (Notbremse) */
+ var remQ={fly:{},run:0,wait:[],t:[]};
+-/* M1: Antwort-Speicher für Dateilisten („files“). Gleiche Liste innerhalb von 15 s kommt aus dem Speicher statt aus dem Flow.
++/* M1: Antwort-Speicher für Dateilisten („files“). Gleiche Liste innerhalb von 3 s kommt aus dem Speicher statt aus dem Flow (fängt nur gleichzeitige Doppelabfragen verschiedener Module ab;
++   länger darf die Frist nicht sein, sonst bremst sie den Live-Takt des Grundriss-Abgleichs von 5 s).
+    Beide Pfadformen (Bereich „03 Notizen“ + Ort „_sync“ und Bereich „03 Notizen/_sync“) ergeben denselben Schlüssel.
+    Geleert wird bei jedem Upload und Löschen des Projekts; Fehler und 404 werden nie gemerkt; fresh:true (Nachweis nach Upload) umgeht den Speicher.
+    Abschalten: localStorage bf_remcacheoff=true. */
+-var REM_TTL=15000, remC={d:{},gen:0};
++var REM_TTL=3000, remC={d:{},gen:0};
+ function remCacheOff(){ try{ return store.get("bf_remcacheoff",false)===true }catch(e){ return false } }
+ function remCKey(b){ return [b.project||"",[b.area||"02 Fotos",b.location||""].filter(Boolean).join("/")].join("|") }
+ function remInval(project){
+@@ -41,6 +42,14 @@ if(typeof sendRaw==="function"){ var remSendRaw=sendRaw; sendRaw=function(cfg,pa
+   var pr=payload&&payload.project; remInval(pr);
+   return remSendRaw.apply(this,arguments).then(function(r){ remInval(pr); return r },function(e){ remInval(pr); throw e });
+ } }
++/* Ein ausdrücklich angestoßener Abgleich (Aufruf mit true: „Jetzt abgleichen“, online, Start, Tippen nach Ruhe) liest immer frisch.
++   Die Hülle wird nach dem Laden aller Skripte gesetzt. */
++window.addEventListener("load",function(){
++  ["sySync","tpSync","ksSync","lkSync","plSync","tkSync"].forEach(function(n){
++    var f=window[n]; if(typeof f!=="function") return;
++    window[n]=function(force){ if(force===true) remInval(); return f.apply(this,arguments) };
++  });
++});
+ /* Laufzeit der Flow-Aufrufe (gleitender Mittelwert) und letzte Bedienung: daraus ergibt sich der Takt des Abgleichs */
+ var remLatMs=0, remAct=Date.now();
+ function remLat(ms){ remLatMs=remLatMs?remLatMs*0.7+ms*0.3:ms }
+diff --git a/sw.js b/sw.js
+index e4fc245..f2eec51 100644
+--- a/sw.js
++++ b/sw.js
+@@ -1,6 +1,6 @@
+ /* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
+ // BauLog Service Worker: App-Dateien offline verfügbar machen. Anfragen an andere Server (Flow) werden nie angefasst.
+-var CACHE="baufoto-v155";
++var CACHE="baufoto-v156";
+ var FILES = ["./","index.html","style.css","themes.css","v06.css","sachlich.css","v06.js","kamera.js","itvorschlag.js","tagesblick.js","tagesmail.js","theme.js","core.js","photos.js","upload.js","dims.js","export.js","notes.js","remote.js","teamfoto.js","sync2.js","links.js","kalender.js","planver.js","mappe.js","termine2.js","ncstart.js","plans.js","grund.js","wandkennung.js","blatt.js","zeichnen2.js","din.js","ki.js","dokumente.js","einrichtung.js","editor2.js","fotoabgleich.js","besprechung.js","geraet.js","protreiter.js","sitzung.js","papierkorb.js","farben.js","grundui.js","tag.js","mehrfach.js","speicher2.js","versand.js","dokstand.js","montagebrief.js","dokretter.js","dokabgleich.js","planretter.js","notizretter.js","dokstart.js","qr.js","schnell.js","behinderung.js","raumqr.js","befehl.js","kalender2.js","cadexport.js","docxvorschau.js","xlsxvorschau.js","dokalle.js","dokteams.js","viewzoom.js","notizbuch.js","verortung.js","raumfotos.js","wiederholung.js","tagesabschluss.js","verknuepfung.js","projektvorlage.js","selbstpruefung.js","cockpit.js","assistent.js","vorschlag.js","import.js","katalog.js","geraete2d.js","kollision.js","strahlen.js","fenster.js","staenderwand.js","bauteile.js","deckenspiegel.js","rasterelektro.js","kopieren.js","rohre.js","wartend.js","dev2d/d2_axa.js","dev2d/x_vps.js","dev2d/x_vvx.js","dev2d/x_vvxb.js","dev2d/x_op3.js","dev2d/x_op3s.js","dev2d/x_op3c.js","dev2d/x_op3p.js","dev2d/x_op3ps.js","dev2d/x_op3pc.js","dev2d/x_opm.js","dev2d/x_opmd.js","dev2d/x_opmc.js","dev2d/x_k3d.js","dev2d/x_kpe.js","dev2d/x_k8c.js","dev2d/x_k81.js","dev2d/x_k813.js","dev2d/x_k813c.js","dev2d/x_k93.js","dev2d/x_k93s.js","dev2d/x_k93c.js","dev2d/x_paxs.js","dev2d/x_paxc.js","dev2d/x_pax3.js","dev2d/x_pax3s.js","dev2d/x_pax3f.js","dev2d/x_pax3fc.js","dev2d/x_pax3g.js","dev2d/x_pax3gc.js","dev2d/x_pro.js","dev2d/x_pm.js","dev2d/x_pmc.js","dev2d/x_pm3.js","dev2d/x_pm3c.js","dev2d/x_pmx.js","dev2d/x_pmxc.js","dev2d/x_gal.js","dev2d/x_galf.js","dev2d/x_oxg3.js","dev2d/x_oxg5.js","dev2d/x_oxg5c.js","dev2d/x_xg3d.js","dev2d/x_xg3dl.js","dev2d/x_xg3dr.js","dev2d/x_sl3.js","dev2d/x_sl3l.js","dev2d/x_sl3r.js","dev2d/x_k90.js","dev2d/x_k96.js","dev2d/d2_kv80.js","dev2d/d2_kv70.js","dev2d/d2_kvun.js","dev2d/d2_kvam.js","dev2d/d2_axao.js","dev2d/d2_sit.js","dev2d/d2_sic.js","dev2d/d2_int.js","dev2d/d2_inc.js","dev2d/d2_ipt.js","dev2d/d2_iac.js","tasks.js","schedule.js","projekt.js","raeume.js","search.js","uebersicht.js","hilfe.js","schutz.js","teamsdateien.js","offline.js","messen.js","zeit.js","logbuch.js","ausschnitt.js","parallel.js","speicher.js","itcheck.js","itform.js","itnet.js","kolsync.js","uebdoc.js","berichte.js","protokoll.js","main.js","manifest.webmanifest","icon-baulog-192.png","icon-baulog-180.png","icon-baulog-512.png","vorlage.js","LICENSE.txt"];
+ // Optional: PDF-Bibliothek und Schriften. Fehlen sie, funktioniert die App trotzdem (nur der PDF-Import nicht).
+ var OPT=["pdfjs/pdf.min.js","pdfjs/pdf.worker.min.js"].concat(["FoxitDingbats.pfb","FoxitFixed.pfb","FoxitFixedBold.pfb","FoxitFixedBoldItalic.pfb","FoxitFixedItalic.pfb","FoxitSerif.pfb","FoxitSerifBold.pfb","FoxitSerifBoldItalic.pfb","FoxitSerifItalic.pfb","FoxitSymbol.pfb","LiberationSans-Bold.ttf","LiberationSans-BoldItalic.ttf","LiberationSans-Italic.ttf","LiberationSans-Regular.ttf"].map(function(f){return "pdfjs/standard_fonts/"+f}));
+-- 
+2.43.0
+
