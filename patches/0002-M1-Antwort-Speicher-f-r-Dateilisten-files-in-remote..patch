@@ -1,0 +1,139 @@
+From 2af8af4b0ce7eab330c0c7e17231dcc863990f81 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 12 Dec 2026 10:25:06 +0000
+Subject: [PATCH 2/3] =?UTF-8?q?M1:=20Antwort-Speicher=20f=C3=BCr=20Dateili?=
+ =?UTF-8?q?sten=20(files)=20in=20remote.js?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- Gleiche files-Anfrage innerhalb von 15 s kommt aus dem Speicher; beide Pfadformen
+  ("03 Notizen"+"_sync" und "03 Notizen/_sync") ergeben denselben Schlüssel.
+- Geleert bei jedem Upload (sendRaw, vor und nach dem Senden) und jedem Löschen des Projekts.
+- Fehler und 404 werden nie gespeichert; Treffer werden als Kopie geliefert.
+- upload.js: vrList (Nachweis nach Upload) fragt mit fresh:true immer frisch.
+- Schalter: localStorage bf_remcacheoff=true.
+- Rücknahme: diesen Commit zurücknehmen.
+
+Messung m3 (10 simulierte Minuten, Flow-Nachbau): Leerlauf 48 -> 45 Aufrufe (-6 %),
+aktiv bedient 87 -> 71 (-18 %). Liegt unter der Schätzung des Berichts (25-35 %), weil
+die Abfragen minutengenau getaktet sind und die 15-s-Frist sie nicht abfängt.
+Test neu: test_m1_antwortspeicher (auf altem Code rot, auf neuem grün).
+Nicht getestet: echtes iPad, echter Flow.
+Cache baufoto-v155, manifest.json neu.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01ANc3fWZsqGRP4GGbF1Xr2T
+---
+ manifest.json |  6 +++---
+ remote.js     | 35 +++++++++++++++++++++++++++++++----
+ sw.js         |  2 +-
+ upload.js     |  2 +-
+ 4 files changed, 36 insertions(+), 9 deletions(-)
+
+diff --git a/manifest.json b/manifest.json
+index f74bb9c..002a9c5 100644
+--- a/manifest.json
++++ b/manifest.json
+@@ -1,5 +1,5 @@
+ {
+-"cache": "baufoto-v154",
++"cache": "baufoto-v155",
+ "files": {
+ "assistent.js": "017e5eb9784674d953dcefff07aab26345cf8797764d2b3881f0e9180c112cef",
+ "ausschnitt.js": "e3eabcd6d17ee1b1f32390f83a0a1ef2ae7e8ebfd6d57e06d47b60ea315ae895",
+@@ -140,7 +140,7 @@
+ "rasterelektro.js": "0e7cdcbe715ef0cc9aa12e63250de24842b3e835ac514023c83d53e02ca9152d",
+ "raumfotos.js": "c667d6b03ed40e0f6dfc45d7a7be07156a38b53b2465503cf20ea888c4c82945",
+ "raumqr.js": "96294375037055b703a4a980da407dea0f9d8c817e77850828760d9a7b377fd4",
+-"remote.js": "ce3b492f956ee71e00d63b56ea3648f93c5257b50e402d2b76b06925620da473",
++"remote.js": "2ef2ac2f89d22121cbd4a5ce384124234a14095aead6f306bba43a507e3c3acd",
+ "rohre.js": "7d15e673d1a16ab20fe7c0c0d3a1dbe305f1fc75cd06adf81d62f8cac96eeede",
+ "sachlich.css": "5ea29c1191986af697b470894418cd40193b28dbdf389b9dca2ea46583e77c25",
+ "schedule.js": "cf1bf312ab068c204842d5b6935ad87ade34b8844deac1ca9182dfa346517ae8",
+@@ -167,7 +167,7 @@
+ "themes.css": "f134b7cd18845bf6ec690c18f8c0f21a5e0cde2f5d449e26dca005aee5bf4342",
+ "uebdoc.js": "5da549e1effb6f82ec399ae4b1da4e8fe5013581b621b1b531947093e8bd81dc",
+ "uebersicht.js": "b99c1dba396b410b5e4df82f183f4c7fa88e4fa2015670690cf925812000a664",
+-"upload.js": "48ad3797c015dc4451a266f1ac3619d358825e27f0e641e6f84b8e53885240c1",
++"upload.js": "0a08317d95418380fc9b37ed46b401ae618b92640bee09c0b1d31365fb1d9975",
+ "v06.css": "a3f7ab84ae96808b2df06c814ed59eb7b1c29d06ff52140a9ef1e6e539cb345e",
+ "v06.js": "5e6971599e3304d05e1d57edd3df714657718fa203a43a4a0a808cdbb5b6cc35",
+ "verknuepfung.js": "5aa831eea7344a70713edc0cd5b5336528c15b9da03cc55f5a4c0e1b22e44267",
+diff --git a/remote.js b/remote.js
+index 25be8d6..bd469a4 100644
+--- a/remote.js
++++ b/remote.js
+@@ -7,13 +7,40 @@ function remKey(n,loc){return S.project+"|"+(loc||remLoc())+"|"+n}
+ function remListKey(){return "bf_rl|"+S.project+"|"+remLoc()}
+ /* Schutz für den Abfrage-Flow: gleiche Abfragen werden zusammengelegt, höchstens 4 gleichzeitig, höchstens 90 pro Minute (Notbremse) */
+ var remQ={fly:{},run:0,wait:[],t:[]};
+-function remCall(body){
+-  var k=JSON.stringify(body||{}), rd=body&&(body.action==="files"||body.action==="file"||body.action==="list");
+-  if(rd&&remQ.fly[k]) return remQ.fly[k];
++/* M1: Antwort-Speicher für Dateilisten („files“). Gleiche Liste innerhalb von 15 s kommt aus dem Speicher statt aus dem Flow.
++   Beide Pfadformen (Bereich „03 Notizen“ + Ort „_sync“ und Bereich „03 Notizen/_sync“) ergeben denselben Schlüssel.
++   Geleert wird bei jedem Upload und Löschen des Projekts; Fehler und 404 werden nie gemerkt; fresh:true (Nachweis nach Upload) umgeht den Speicher.
++   Abschalten: localStorage bf_remcacheoff=true. */
++var REM_TTL=15000, remC={d:{},gen:0};
++function remCacheOff(){ try{ return store.get("bf_remcacheoff",false)===true }catch(e){ return false } }
++function remCKey(b){ return [b.project||"",[b.area||"02 Fotos",b.location||""].filter(Boolean).join("/")].join("|") }
++function remInval(project){
++  remC.gen++; remQ.fly={};
++  if(project==null){ remC.d={}; return }
++  Object.keys(remC.d).forEach(function(k){ if(k.indexOf(project+"|")===0) delete remC.d[k] });
++}
++function remCall(body,opt){
++  var rd=body&&(body.action==="files"||body.action==="file"||body.action==="list"), wr=body&&body.action==="delete";
++  var fresh=!!(opt&&opt.fresh)||remCacheOff();
++  if(wr) remInval(body.project);
++  var ck=null; if(body&&body.action==="files"&&!fresh){
++    ck=remCKey(body); var hit=remC.d[ck];
++    if(hit&&Date.now()-hit.t<REM_TTL) return Promise.resolve(JSON.parse(hit.j));
++  }
++  var k=JSON.stringify(body||{});
++  if(rd&&!fresh&&remQ.fly[k]) return remQ.fly[k];
++  var gen=remC.gen;
+   var p=new Promise(function(ok,no){ remQ.wait.push({body:body,ok:ok,no:no}); remPump() });
+-  if(rd){ remQ.fly[k]=p; var clr=function(){ delete remQ.fly[k] }; p.then(clr,clr) }
++  if(wr) p.then(function(){ remInval(body.project) },function(){ remInval(body.project) });
++  if(ck) p=p.then(function(r){ if(gen===remC.gen&&r&&Array.isArray(r.files)) remC.d[ck]={t:Date.now(),j:JSON.stringify(r)}; return r });
++  if(rd&&!fresh){ remQ.fly[k]=p; var clr=function(){ if(remQ.fly[k]===p) delete remQ.fly[k] }; p.then(clr,clr) }
+   return p;
+ }
++/* jeder Upload macht die gemerkten Listen des Projekts ungültig (vor und nach dem Senden) */
++if(typeof sendRaw==="function"){ var remSendRaw=sendRaw; sendRaw=function(cfg,payload,ms){
++  var pr=payload&&payload.project; remInval(pr);
++  return remSendRaw.apply(this,arguments).then(function(r){ remInval(pr); return r },function(e){ remInval(pr); throw e });
++} }
+ /* Laufzeit der Flow-Aufrufe (gleitender Mittelwert) und letzte Bedienung: daraus ergibt sich der Takt des Abgleichs */
+ var remLatMs=0, remAct=Date.now();
+ function remLat(ms){ remLatMs=remLatMs?remLatMs*0.7+ms*0.3:ms }
+diff --git a/sw.js b/sw.js
+index 800ff8f..e4fc245 100644
+--- a/sw.js
++++ b/sw.js
+@@ -1,6 +1,6 @@
+ /* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
+ // BauLog Service Worker: App-Dateien offline verfügbar machen. Anfragen an andere Server (Flow) werden nie angefasst.
+-var CACHE="baufoto-v154";
++var CACHE="baufoto-v155";
+ var FILES = ["./","index.html","style.css","themes.css","v06.css","sachlich.css","v06.js","kamera.js","itvorschlag.js","tagesblick.js","tagesmail.js","theme.js","core.js","photos.js","upload.js","dims.js","export.js","notes.js","remote.js","teamfoto.js","sync2.js","links.js","kalender.js","planver.js","mappe.js","termine2.js","ncstart.js","plans.js","grund.js","wandkennung.js","blatt.js","zeichnen2.js","din.js","ki.js","dokumente.js","einrichtung.js","editor2.js","fotoabgleich.js","besprechung.js","geraet.js","protreiter.js","sitzung.js","papierkorb.js","farben.js","grundui.js","tag.js","mehrfach.js","speicher2.js","versand.js","dokstand.js","montagebrief.js","dokretter.js","dokabgleich.js","planretter.js","notizretter.js","dokstart.js","qr.js","schnell.js","behinderung.js","raumqr.js","befehl.js","kalender2.js","cadexport.js","docxvorschau.js","xlsxvorschau.js","dokalle.js","dokteams.js","viewzoom.js","notizbuch.js","verortung.js","raumfotos.js","wiederholung.js","tagesabschluss.js","verknuepfung.js","projektvorlage.js","selbstpruefung.js","cockpit.js","assistent.js","vorschlag.js","import.js","katalog.js","geraete2d.js","kollision.js","strahlen.js","fenster.js","staenderwand.js","bauteile.js","deckenspiegel.js","rasterelektro.js","kopieren.js","rohre.js","wartend.js","dev2d/d2_axa.js","dev2d/x_vps.js","dev2d/x_vvx.js","dev2d/x_vvxb.js","dev2d/x_op3.js","dev2d/x_op3s.js","dev2d/x_op3c.js","dev2d/x_op3p.js","dev2d/x_op3ps.js","dev2d/x_op3pc.js","dev2d/x_opm.js","dev2d/x_opmd.js","dev2d/x_opmc.js","dev2d/x_k3d.js","dev2d/x_kpe.js","dev2d/x_k8c.js","dev2d/x_k81.js","dev2d/x_k813.js","dev2d/x_k813c.js","dev2d/x_k93.js","dev2d/x_k93s.js","dev2d/x_k93c.js","dev2d/x_paxs.js","dev2d/x_paxc.js","dev2d/x_pax3.js","dev2d/x_pax3s.js","dev2d/x_pax3f.js","dev2d/x_pax3fc.js","dev2d/x_pax3g.js","dev2d/x_pax3gc.js","dev2d/x_pro.js","dev2d/x_pm.js","dev2d/x_pmc.js","dev2d/x_pm3.js","dev2d/x_pm3c.js","dev2d/x_pmx.js","dev2d/x_pmxc.js","dev2d/x_gal.js","dev2d/x_galf.js","dev2d/x_oxg3.js","dev2d/x_oxg5.js","dev2d/x_oxg5c.js","dev2d/x_xg3d.js","dev2d/x_xg3dl.js","dev2d/x_xg3dr.js","dev2d/x_sl3.js","dev2d/x_sl3l.js","dev2d/x_sl3r.js","dev2d/x_k90.js","dev2d/x_k96.js","dev2d/d2_kv80.js","dev2d/d2_kv70.js","dev2d/d2_kvun.js","dev2d/d2_kvam.js","dev2d/d2_axao.js","dev2d/d2_sit.js","dev2d/d2_sic.js","dev2d/d2_int.js","dev2d/d2_inc.js","dev2d/d2_ipt.js","dev2d/d2_iac.js","tasks.js","schedule.js","projekt.js","raeume.js","search.js","uebersicht.js","hilfe.js","schutz.js","teamsdateien.js","offline.js","messen.js","zeit.js","logbuch.js","ausschnitt.js","parallel.js","speicher.js","itcheck.js","itform.js","itnet.js","kolsync.js","uebdoc.js","berichte.js","protokoll.js","main.js","manifest.webmanifest","icon-baulog-192.png","icon-baulog-180.png","icon-baulog-512.png","vorlage.js","LICENSE.txt"];
+ // Optional: PDF-Bibliothek und Schriften. Fehlen sie, funktioniert die App trotzdem (nur der PDF-Import nicht).
+ var OPT=["pdfjs/pdf.min.js","pdfjs/pdf.worker.min.js"].concat(["FoxitDingbats.pfb","FoxitFixed.pfb","FoxitFixedBold.pfb","FoxitFixedBoldItalic.pfb","FoxitFixedItalic.pfb","FoxitSerif.pfb","FoxitSerifBold.pfb","FoxitSerifBoldItalic.pfb","FoxitSerifItalic.pfb","FoxitSymbol.pfb","LiberationSans-Bold.ttf","LiberationSans-BoldItalic.ttf","LiberationSans-Italic.ttf","LiberationSans-Regular.ttf"].map(function(f){return "pdfjs/standard_fonts/"+f}));
+diff --git a/upload.js b/upload.js
+index 54f49f4..dda06f4 100644
+--- a/upload.js
++++ b/upload.js
+@@ -74,7 +74,7 @@ function sendRaw(cfg,payload,ms){
+ // liefert die Dateiliste eines Ortes, null wenn der Ordner fehlt (404)
+ function vrList(project,loc,area){
+   var b={action:"files",project:project,location:loc}; if(area) b.area=area;
+-  return remCall(b).then(function(j){return (j&&Array.isArray(j.files))?j.files:[]},function(e){ if(e&&e.code===404) return null; throw e });
++  return remCall(b,{fresh:true}).then(function(j){return (j&&Array.isArray(j.files))?j.files:[]},function(e){ if(e&&e.code===404) return null; throw e });
+ }
+ function vrHas(files,name){ return !!files&&files.some(function(f){return f&&f.name===name}) }
+ // Ergebnis: ok (Datei liegt da) | missing (Ordner da, Datei fehlt) | nofolder | unk (nicht prüfbar)
+-- 
+2.43.0
+

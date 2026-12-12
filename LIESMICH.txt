@@ -1,0 +1,1 @@
+Hochladen: app/* einzeln, manifest.json zuletzt. tests/ in den Ordner baufoto-tests (Dateien ersetzen). test_m2_ortedatei.py gehört zu M2 (noch nicht umgesetzt, laeuft deshalb rot).
