@@ -88,7 +88,7 @@
   function fmtD(i){ if(!i) return "ohne Frist"; var p=i.split("-"); return p[2]+"."+p[1]+"."+p[0] }
   function html(){
     var mic=dictClass(); var h='<section class="cp-card cp-wide" id="bfX"><h2>Befehl</h2>'
-      +'<div class="row" style="gap:6px;align-items:stretch"><input id="bfQ" name="bf_befehl_zeile" type="text" maxlength="400" autocomplete="off" data-lpignore="true" data-form-type="other" spellcheck="false" placeholder="z. B. Aufgabe Lüftung prüfen an Gerd bis Freitag" style="flex:1;min-height:46px;font:inherit">'
+      +'<div class="row" style="gap:6px;align-items:stretch"><input id="bfQ" name="bf_befehl_zeile" readonly type="text" maxlength="400" autocomplete="off" data-lpignore="true" data-form-type="other" spellcheck="false" placeholder="z. B. Aufgabe Lüftung prüfen an Gerd bis Freitag" style="flex:1;min-height:46px;font:inherit">'
       +(mic?'<button type="button" id="bfMic" class="small" aria-label="Diktieren">Diktieren</button>':'')
       +'<button type="button" class="small primary" data-bf="go">OK</button></div>'
       +(mic?'':'<div class="sub" style="margin-top:4px">Tipp: Auf iPhone und iPad das Mikrofon der Tastatur zum Sprechen nutzen.</div>');
@@ -116,6 +116,10 @@
     i.value=""; st.msg="Eine Flow-Adresse gehört nur in die Einstellungen, nicht ins Befehlsfeld. Das Feld wurde geleert."; paint(true);
   }
   document.addEventListener("input",function(e){ if(e.target&&e.target.id==="bfQ") guard() });
+  /* Passwort-Manager/Autofill füllen schreibgeschützte Felder nicht: erst beim Antippen beschreibbar machen; zusätzlich alle 3 s prüfen, solange das Feld sichtbar ist */
+  function unlock(e){ var t=e.target; if(t&&t.id==="bfQ"&&t.hasAttribute("readonly")) t.removeAttribute("readonly") }
+  document.addEventListener("focusin",unlock); document.addEventListener("pointerdown",unlock,true); document.addEventListener("touchstart",unlock,true);
+  setInterval(function(){ if(!document.hidden&&document.getElementById("bfQ")) guard() },3000);
   function run(){
     guard(); var inp=document.getElementById("bfQ"), q=inp&&inp.value; var p=parse(q); st.msg=""; st.prev=null;
     if(!p){ paint(true); return }
