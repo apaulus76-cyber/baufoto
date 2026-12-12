@@ -53,7 +53,8 @@
     if(a==="devMng"){ fv.devMng=!fv.devMng; fv.devDelArm=null; fvRenderPanel() }
     else if(a==="devDel"){ var id=b.getAttribute("data-d"); if(fv.devDelArm!==id){ fv.devDelArm=id; fvRenderPanel(); return } fv.devDelArm=null; removeModel(id); if(fv.objType==="dv_"+id) fv.objType="door"; fvRenderPanel(); fvMsg("Modell aus der Bibliothek entfernt. Bereits gesetzte Geräte im Plan bleiben unverändert.","ok") }
     else if(a==="devRestore"){ store.set("bf_devhide",[]); fvRenderPanel(); fvMsg("Ausgeblendete Modelle sind wieder da.","ok") }
-  });
+    e.stopPropagation();   /* der Knopf sitzt im Katalog-Kärtchen: sonst wählt der Panel-Handler das Gerät und baut das Panel vor uns neu */
+  },true);
 
   /* ---------- Objekt-Panel: Schwenkbereich und Raumbedarf-Rechteck schaltbar ---------- */
   var _ph=window.fvPanelHtml;

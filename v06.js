@@ -141,7 +141,7 @@ function v6ZtTile(pr){
   else h+='<button type="button" data-v6a="ztstop">Dort stoppen</button>';
   return h+'</section>';
 }
-setInterval(function(){ var el=$("v6ZtT"), r=typeof ztRun==="function"?ztRun():null; if(el&&r&&r.pr===S.project){ el.textContent=v6ZtClock(Date.now()-r.s); var d=$("v6ZtD"); if(d) d.textContent=ztHm(v6ZtToday(r.pr)) } },1000);
+var v6ZtTk=bfTick("v6zt",function(){ var el=$("v6ZtT"), r=typeof ztRun==="function"?ztRun():null; if(el&&r&&r.pr===S.project){ el.textContent=v6ZtClock(Date.now()-r.s); var d=$("v6ZtD"); if(d) d.textContent=ztHm(v6ZtToday(r.pr)) } },1000,3000,function(){ var r=typeof ztRun==="function"?ztRun():null; return !!(r&&$("v6ZtT")) });   /* M3: Sekundentakt nur bei laufender Zeit */
 document.addEventListener("click",function(e){
   var b=e.target.closest("[data-v6a]"); if(!b) return;
   var za=b.getAttribute("data-v6a");
@@ -152,6 +152,7 @@ document.addEventListener("click",function(e){
     else if(za==="ztstop"){ ztStop(true); store.del("bf_ztpause") }
     else if(za==="ztend"){ store.del("bf_ztpause"); toast("Zeit beendet.") }
     try{ v6Start() }catch(x){} try{ renderAll() }catch(x){}
+    if(v6ZtTk) v6ZtTk.wake();
     return;
   }
 });
@@ -401,7 +402,7 @@ function v6lpShow(){
 }
 
 /* ---------- Anbindung an vorhandene Funktionen (ohne deren Dateien zu ändern) ---------- */
-function v6Render(){ v6Mode(); v6Pills(); v6Place(); v6Start(); v6Mark() }
+function v6Render(){ v6Mode(); v6Pills(); v6Place(); v6Start(); v6Mark(); if(typeof v6ZtTk!=="undefined"&&v6ZtTk) v6ZtTk.wake() }
 (function(){
   function wrap(name,after){ var f=window[name]; if(typeof f!=="function") return; window[name]=function(){ var r=f.apply(this,arguments); try{ after() }catch(e){ if(window.console) console.warn("v06",e) } return r } }
   wrap("renderStatus",function(){ v6Pills(); if(v6.view==="start") v6Start() });

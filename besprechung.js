@@ -85,6 +85,10 @@ function bsTake(files){
     var sx=0, sy=0, on=false;
     bar.addEventListener("touchstart",function(e){ if(e.touches.length===1){ on=true; sx=e.touches[0].clientX; sy=e.touches[0].clientY } },{passive:true});
     bar.addEventListener("touchend",function(e){ if(!on) return; on=false; var t=e.changedTouches[0], dx=t.clientX-sx, dy=t.clientY-sy; if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5) set(dx<0?"pen":"tx") },{passive:true});
-    setInterval(function(){ if(!$("noteEd").hidden) sync() },700); sync();
+    /* M3: Umschalter nur nachführen, solange der Notiz-Editor offen ist (statt dauernd alle 700 ms) */
+    var ne=$("noteEd"), bsT=0, bsOff=false; try{ bsOff=store.get("bf_bstickoff",false)===true }catch(e){}
+    function bsRun(){ if(ne.hidden){ clearInterval(bsT); bsT=0 } else { sync(); if(!bsT) bsT=setInterval(function(){ if(ne.hidden){ clearInterval(bsT); bsT=0 } else sync() },700) } }
+    if(bsOff) setInterval(function(){ if(!ne.hidden) sync() },700); else { new MutationObserver(bsRun).observe(ne,{attributes:true,attributeFilter:["hidden"]}); bsRun() }
+    sync();
   }
 })();

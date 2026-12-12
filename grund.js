@@ -1174,7 +1174,22 @@ function fvCmdLine(){
   else t="Befehl: Modus „"+(fv.mode||"sel")+"“ · Objekt antippen, um Eigenschaften und Maß zu sehen";
   b.textContent=t;
 }
+/* M4 (F1): Beim Ersetzen von #fvPanel.innerHTML verliert das fokussierte Feld den Fokus; der Browser löst dabei noch ein ausstehendes
+   "change" aus, dessen Handler fvRenderPanel erneut aufruft (verschachtelt: "node … is no longer a child"). Verschachtelte Aufrufe
+   werden gemerkt und einmal nach dem laufenden Aufbau nachgeholt. Abschalten: localStorage bf_panelguardoff=true. */
+var fvRPbusy=false, fvRPagain=false;
 function fvRenderPanel(keepFocus){
+  var guardOff=false; try{ guardOff=store.get("bf_panelguardoff",false)===true }catch(e){}
+  if(!guardOff){
+    if(fvRPbusy){ fvRPagain=true; return }
+    fvRPbusy=true; var again=false;
+    try{ fvRenderPanel0(keepFocus) } finally{ fvRPbusy=false; again=fvRPagain; fvRPagain=false }
+    if(again) fvRenderPanel(keepFocus);
+    return;
+  }
+  fvRenderPanel0(keepFocus);
+}
+function fvRenderPanel0(keepFocus){
   try{ fvCmdLine() }catch(e){}
   var p=$("fvPanel"),ae=document.activeElement,id=ae&&ae.id,val=ae&&ae.value;
   p.innerHTML=fvPanelHtml();

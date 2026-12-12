@@ -13,6 +13,16 @@ var store = {
   set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){ if(window.shQuota) window.shQuota(k,e) }},
   del:function(k){try{localStorage.removeItem(k)}catch(e){}}
 };
+/* M3: Zeitgeber, der nur im Takt "fast" läuft, solange act() wahr ist; sonst prüft er nur alle "idle" ms, ob er gebraucht wird.
+   Schalter je Zeitgeber: localStorage bf_<name>off=true bringt den alten festen Takt zurück. */
+function bfTick(name,fn,fast,idle,act){
+  var off=false; try{ off=store.get("bf_"+name+"off",false)===true }catch(e){}
+  if(off){ setInterval(fn,fast); return {wake:function(){}} }
+  var tm=0, busy=false;
+  function loop(){ tm=0; busy=true; var a=false; try{ a=!!act() }catch(e){ a=true } if(a){ try{ fn() }catch(e){} } busy=false; tm=setTimeout(loop,a?fast:idle) }
+  loop();
+  return {wake:function(){ if(busy) return; clearTimeout(tm); loop() }};   /* sofort prüfen, z. B. nach „Start“ (sonst bis zu "idle" ms Verzögerung) */
+}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function pad(n,l){n=String(n);while(n.length<(l||2))n="0"+n;return n}
 function isoToday(){var d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}   /* heutiges Datum in Ortszeit (nicht UTC) */

@@ -74,7 +74,7 @@ function sendRaw(cfg,payload,ms){
 // liefert die Dateiliste eines Ortes, null wenn der Ordner fehlt (404)
 function vrList(project,loc,area){
   var b={action:"files",project:project,location:loc}; if(area) b.area=area;
-  return remCall(b).then(function(j){return (j&&Array.isArray(j.files))?j.files:[]},function(e){ if(e&&e.code===404) return null; throw e });
+  return remCall(b,{fresh:true}).then(function(j){return (j&&Array.isArray(j.files))?j.files:[]},function(e){ if(e&&e.code===404) return null; throw e });
 }
 function vrHas(files,name){ return !!files&&files.some(function(f){return f&&f.name===name}) }
 // Ergebnis: ok (Datei liegt da) | missing (Ordner da, Datei fehlt) | nofolder | unk (nicht prüfbar)

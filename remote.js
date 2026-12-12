@@ -7,13 +7,49 @@ function remKey(n,loc){return S.project+"|"+(loc||remLoc())+"|"+n}
 function remListKey(){return "bf_rl|"+S.project+"|"+remLoc()}
 /* Schutz für den Abfrage-Flow: gleiche Abfragen werden zusammengelegt, höchstens 4 gleichzeitig, höchstens 90 pro Minute (Notbremse) */
 var remQ={fly:{},run:0,wait:[],t:[]};
-function remCall(body){
-  var k=JSON.stringify(body||{}), rd=body&&(body.action==="files"||body.action==="file"||body.action==="list");
-  if(rd&&remQ.fly[k]) return remQ.fly[k];
+/* M1: Antwort-Speicher für Dateilisten („files“). Gleiche Liste innerhalb von 3 s kommt aus dem Speicher statt aus dem Flow (fängt nur gleichzeitige Doppelabfragen verschiedener Module ab;
+   länger darf die Frist nicht sein, sonst bremst sie den Live-Takt des Grundriss-Abgleichs von 5 s).
+   Beide Pfadformen (Bereich „03 Notizen“ + Ort „_sync“ und Bereich „03 Notizen/_sync“) ergeben denselben Schlüssel.
+   Geleert wird bei jedem Upload und Löschen des Projekts; Fehler und 404 werden nie gemerkt; fresh:true (Nachweis nach Upload) umgeht den Speicher.
+   Abschalten: localStorage bf_remcacheoff=true. */
+var REM_TTL=3000, remC={d:{},gen:0};
+function remCacheOff(){ try{ return store.get("bf_remcacheoff",false)===true }catch(e){ return false } }
+function remCKey(b){ return [b.project||"",[b.area||"02 Fotos",b.location||""].filter(Boolean).join("/")].join("|") }
+function remInval(project){
+  remC.gen++; remQ.fly={};
+  if(project==null){ remC.d={}; return }
+  Object.keys(remC.d).forEach(function(k){ if(k.indexOf(project+"|")===0) delete remC.d[k] });
+}
+function remCall(body,opt){
+  var rd=body&&(body.action==="files"||body.action==="file"||body.action==="list"), wr=body&&body.action==="delete";
+  var fresh=!!(opt&&opt.fresh)||remCacheOff();
+  if(wr) remInval(body.project);
+  var ck=null; if(body&&body.action==="files"&&!fresh){
+    ck=remCKey(body); var hit=remC.d[ck];
+    if(hit&&Date.now()-hit.t<REM_TTL) return Promise.resolve(JSON.parse(hit.j));
+  }
+  var k=JSON.stringify(body||{});
+  if(rd&&!fresh&&remQ.fly[k]) return remQ.fly[k];
+  var gen=remC.gen;
   var p=new Promise(function(ok,no){ remQ.wait.push({body:body,ok:ok,no:no}); remPump() });
-  if(rd){ remQ.fly[k]=p; var clr=function(){ delete remQ.fly[k] }; p.then(clr,clr) }
+  if(wr) p.then(function(){ remInval(body.project) },function(){ remInval(body.project) });
+  if(ck) p=p.then(function(r){ if(gen===remC.gen&&r&&Array.isArray(r.files)) remC.d[ck]={t:Date.now(),j:JSON.stringify(r)}; return r });
+  if(rd&&!fresh){ remQ.fly[k]=p; var clr=function(){ if(remQ.fly[k]===p) delete remQ.fly[k] }; p.then(clr,clr) }
   return p;
 }
+/* jeder Upload macht die gemerkten Listen des Projekts ungültig (vor und nach dem Senden) */
+if(typeof sendRaw==="function"){ var remSendRaw=sendRaw; sendRaw=function(cfg,payload,ms){
+  var pr=payload&&payload.project; remInval(pr);
+  return remSendRaw.apply(this,arguments).then(function(r){ remInval(pr); return r },function(e){ remInval(pr); throw e });
+} }
+/* Ein ausdrücklich angestoßener Abgleich (Aufruf mit true: „Jetzt abgleichen“, online, Start, Tippen nach Ruhe) liest immer frisch.
+   Die Hülle wird nach dem Laden aller Skripte gesetzt. */
+window.addEventListener("load",function(){
+  ["sySync","tpSync","ksSync","lkSync","plSync","tkSync"].forEach(function(n){
+    var f=window[n]; if(typeof f!=="function") return;
+    window[n]=function(force){ if(force===true) remInval(); return f.apply(this,arguments) };
+  });
+});
 /* Laufzeit der Flow-Aufrufe (gleitender Mittelwert) und letzte Bedienung: daraus ergibt sich der Takt des Abgleichs */
 var remLatMs=0, remAct=Date.now();
 function remLat(ms){ remLatMs=remLatMs?remLatMs*0.7+ms*0.3:ms }
