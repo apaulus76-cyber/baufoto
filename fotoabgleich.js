@@ -45,17 +45,12 @@ function fmRooms(pr){
   if(!pr||!syOk(pr)||fm.rb) return; fm.rb=true; fm.rt=Date.now();
   var mine=[]; S.photos.forEach(function(p){ if(p.project===pr&&DEFAULT_LOCS.indexOf(p.loc)<0&&fmOrtOk(p.loc)&&mine.indexOf(p.loc)<0) mine.push(p.loc) });
   syFiles(pr,SY_LOC,SY_AREA).then(function(files){
-    var ff=files.filter(function(f){ return f.name===FM_ORT })[0], has=!!ff;
-    /* M2: Die Orte-Datei wird nur neu geladen, wenn sich Größe oder Datum geändert haben (spätestens nach 10 Minuten trotzdem).
-       Abschalten: localStorage bf_ortsigoff=true. */
-    fm.ortC=fm.ortC||{};
-    var sig=has?[ff.size,ff.lastModified||ff.modified||""].join("|"):"", oc=fm.ortC[pr], sigOff=false; try{ sigOff=store.get("bf_ortsigoff",false)===true }catch(e){}
-    var reuse=has&&!sigOff&&oc&&oc.sig===sig&&Date.now()-oc.t<600000;
-    return (reuse?Promise.resolve(oc.rem):has?syGet(pr,SY_LOC,SY_AREA,FM_ORT).then(function(r){ fm.ortC[pr]={sig:sig,t:Date.now(),rem:r}; return r },function(){ return null }):Promise.resolve(null)).then(function(rem){
+    var has=files.some(function(f){ return f.name===FM_ORT });
+    return (has?syGet(pr,SY_LOC,SY_AREA,FM_ORT).catch(function(){ return null }):Promise.resolve(null)).then(function(rem){
       var rl=(rem&&Array.isArray(rem.custom))?rem.custom.filter(fmOrtOk):[], add=rl.filter(function(n){ return allLocs().indexOf(n)<0 });
       if(add.length&&S.project===pr){ add.forEach(function(n){ S.custom.push(n) }); store.set("bf_custom",S.custom); renderAll(); if(typeof tpSync==="function") tpSync(true) }
       var uni=rl.slice(); mine.forEach(function(n){ if(uni.indexOf(n)<0) uni.push(n) });
-      if(!has||uni.length!==rl.length){ fm.ortC[pr]=null; return syUp(pr,SY_LOC,SY_AREA,FM_ORT,{v:1,custom:uni,m:Date.now()}) }
+      if(!has||uni.length!==rl.length) return syUp(pr,SY_LOC,SY_AREA,FM_ORT,{v:1,custom:uni,m:Date.now()});
     });
   }).catch(function(){}).then(function(){ fm.rb=false });
 }

@@ -80,8 +80,5 @@
     var mb=document.getElementById("mtBar"); if(mb&&!mb.hidden&&mb.getClientRects().length) hide=true;
     t.style.display=hide?"none":"";
   }
-  /* M3: Sichtbarkeit sofort, wenn sich ein hidden-Attribut ändert; sonst nur alle 5 s als Sicherung (statt alle 700 ms) */
-  var tagOff=false; try{ tagOff=store.get("bf_tagvisoff",false)===true }catch(e){}
-  if(tagOff) setInterval(vis,700); else { var tgT=0; new MutationObserver(function(){ clearTimeout(tgT); tgT=setTimeout(vis,60) }).observe(document.body,{subtree:true,attributes:true,attributeFilter:["hidden"]}); setInterval(vis,5000) }
-  setTimeout(vis,500);
+  setInterval(vis,700); setTimeout(vis,500);
 })();
