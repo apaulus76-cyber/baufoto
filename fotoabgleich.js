@@ -45,8 +45,11 @@ function fmRooms(pr){
   if(!pr||!syOk(pr)||fm.rb) return; fm.rb=true; fm.rt=Date.now();
   var mine=[]; S.photos.forEach(function(p){ if(p.project===pr&&DEFAULT_LOCS.indexOf(p.loc)<0&&fmOrtOk(p.loc)&&mine.indexOf(p.loc)<0) mine.push(p.loc) });
   syFiles(pr,SY_LOC,SY_AREA).then(function(files){
-    var has=files.some(function(f){ return f.name===FM_ORT });
-    return (has?syGet(pr,SY_LOC,SY_AREA,FM_ORT).catch(function(){ return null }):Promise.resolve(null)).then(function(rem){
+    var ent=null; files.forEach(function(f){ if(f.name===FM_ORT) ent=f });
+    var has=!!ent, sig=ent?JSON.stringify(ent):"", oc=fm.oc=fm.oc||{};
+    /* M2: Orte-Datei nur laden, wenn sie sich laut Liste geändert hat (Name/Größe/Änderungsdatum); abschaltbar: bf_ocoff=1 */
+    var same=has&&!store.get("bf_ocoff",0)&&oc[pr]&&oc[pr].sig===sig&&oc[pr].rem;
+    return (has?(same?Promise.resolve(oc[pr].rem):syGet(pr,SY_LOC,SY_AREA,FM_ORT).then(function(r){ oc[pr]={sig:sig,rem:r}; return r },function(){ return null })):Promise.resolve(null)).then(function(rem){
       var rl=(rem&&Array.isArray(rem.custom))?rem.custom.filter(fmOrtOk):[], add=rl.filter(function(n){ return allLocs().indexOf(n)<0 });
       if(add.length&&S.project===pr){ add.forEach(function(n){ S.custom.push(n) }); store.set("bf_custom",S.custom); renderAll(); if(typeof tpSync==="function") tpSync(true) }
       var uni=rl.slice(); mine.forEach(function(n){ if(uni.indexOf(n)<0) uni.push(n) });

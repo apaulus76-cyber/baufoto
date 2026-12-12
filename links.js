@@ -193,6 +193,7 @@ function lkMerge(d,R){
   return ch;
 }
 function lkSync(force){
+  if(force){ try{ remBust() }catch(e){} }   /* erzwungener Abgleich: frische Listen (M1) */
   var pr=S.project; if(lk.busy||typeof syOk!=="function"||!syOk(pr)) return Promise.resolve();
   var d=lkData(pr), dirty=d.up!==lkHash(d);
   if(!force&&((typeof remStau==="function"&&remStau())||Date.now()-lk.last<(dirty?4000:60000*(typeof remCalm==="function"?Math.min(remCalm(),5):1)))) return Promise.resolve();

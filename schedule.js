@@ -265,7 +265,7 @@ $("schAll").addEventListener("click",function(){
 $("schSync").addEventListener("click",function(){
   var c=getCfg(); if(!c||!c.listUrl){ schMsg("Der Abfrage-Flow ist nicht eingerichtet (Einstellungen).","bad"); return }
   if(!online()){ schMsg("Offline. Der Abgleich läuft, sobald du online bist.","bad"); return }
-  schMsg("Gleiche mit Teams ab …"); tkSync(false).then(function(){ schRender(); schMsg("Abgleich fertig.") });
+  schMsg("Gleiche mit Teams ab …"); try{ remBust() }catch(e){} tkSync(false).then(function(){ schRender(); schMsg("Abgleich fertig.") });
 });
 window.addEventListener("resize",function(){ if(!$("sched").hidden) schRender() });
 

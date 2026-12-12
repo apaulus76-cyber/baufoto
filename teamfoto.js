@@ -102,6 +102,7 @@ function tpAsk(p,e){
   return savePhoto(p).then(function(){ pump(); return false });
 }
 function tpSync(force){
+  if(force){ try{ remBust() }catch(e){} }   /* erzwungener Abgleich: frische Listen (M1) */
   var c=getCfg(), proj=S.project;
   if(typeof gdOff==="function"&&gdOff(proj,"photos")) return;   /* Fotos auf diesem Gerät bewusst entfernt: nicht automatisch neu laden */
   if(tp.busy||!proj||!c||!c.listUrl||!online()||S.plist.indexOf(proj)<0||(typeof pnPending==="function"&&pnPending(proj))) return;

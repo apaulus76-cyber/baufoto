@@ -19,7 +19,7 @@ function syTakt0(){
   return 45000;
 }
 function syPath(loc,area){ return {location:loc||"",area:area||""} }   /* der Abfrage-Flow erlaubt nur Bereich „03 Notizen“ plus Ort, nicht „03 Notizen/_sync“ */
-function syFiles(pr,loc,area){ var q=syPath(loc,area); loc=q.location; area=q.area; return remCall({action:"files",project:projForFlow(pr),location:loc,area:area}).then(function(j){return (j&&j.files)||[]},function(e){ if(e&&e.code===404) return []; throw e }) }
+function syFiles(pr,loc,area){ var q=syPath(loc,area); loc=q.location; area=q.area; return remCall({action:"files",project:projForFlow(pr),location:loc,area:area},{cache:true}).then(function(j){return (j&&j.files)||[]},function(e){ if(e&&e.code===404) return []; throw e }) }
 function syDelete(pr,loc,area,name){ var q=syPath(loc,area); loc=q.location; area=q.area; return remCall({action:"delete",project:projForFlow(pr),location:loc,area:area,filename:name}).then(function(){},function(e){ if(!(e&&e.code===404)) throw e }) }
 function syGet(pr,loc,area,name){
   var q=syPath(loc,area); loc=q.location; area=q.area;
@@ -254,6 +254,7 @@ function lvLoop(){ clearTimeout(lv.timer); lv.timer=setTimeout(function(){ if(!$
 
 /* ---------- allgemeine Schleife (Notizen, Anhänge, Aufräumen) ---------- */
 function sySync(force){
+  if(force){ try{ remBust() }catch(e){} }   /* erzwungener Abgleich: frische Listen (M1) */
   var pr=S.project; if(sy.busy||!syOk(pr)) return;
   if(!force&&typeof remStau==="function"&&remStau()) return;
   var dirty=false; try{ dirty=S.notes.some(function(n){return n.project===pr&&!n.deleted&&n.pages&&n.pages.length&&syNoteHash(n)!==n.syH})||Object.keys(syNoteTomb()).some(function(k){return k.indexOf(pr+"|")===0&&!(sy.tombDone||{})[k]}) }catch(e){}

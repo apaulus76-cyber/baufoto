@@ -134,6 +134,7 @@ function tkMerge(local,remote){
   return order.map(function(id){return map[id]});
 }
 function tkSync(manual){
+  if(manual){ try{ remBust() }catch(e){} }   /* erzwungener Abgleich: frische Listen (M1) */
   var cfg=getCfg(), pr=S.project;
   if(!cfg||!cfg.listUrl){ if(manual) $("tkMsg").textContent="Der Abfrage-Flow ist nicht eingerichtet (Einstellungen)."; return Promise.resolve() }
   if(!online()){ if(manual) $("tkMsg").textContent="Offline. Der Abgleich läuft, sobald du online bist."; return Promise.resolve() }
