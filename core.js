@@ -1,7 +1,7 @@
 "use strict";
 /* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
 /* BauLog: Grundlagen: Hilfen, Zustand, Datenbank, Konfiguration (klassisches Skript, gemeinsamer Scope mit den anderen Dateien) */
-var VERSION="7.8";
+var VERSION="7.6";
 var DEFAULT_LOCS = ["Behandlung 1","Behandlung 2","Behandlung 3","Behandlung 4","Behandlung 5","Aufzug","Parksituation","Hygiene","Technik","Labor","Flur","Treppenhaus"];
 var NOTE_AREA = "03 Notizen";
 var MAX_SIDE = 2400;                 // längste Bildkante gespeichert und hochgeladen
@@ -13,16 +13,6 @@ var store = {
   set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){ if(window.shQuota) window.shQuota(k,e) }},
   del:function(k){try{localStorage.removeItem(k)}catch(e){}}
 };
-/* M3: Zeitgeber, der nur im Takt "fast" läuft, solange act() wahr ist; sonst prüft er nur alle "idle" ms, ob er gebraucht wird.
-   Schalter je Zeitgeber: localStorage bf_<name>off=true bringt den alten festen Takt zurück. */
-function bfTick(name,fn,fast,idle,act){
-  var off=false; try{ off=store.get("bf_"+name+"off",false)===true }catch(e){}
-  if(off){ setInterval(fn,fast); return {wake:function(){}} }
-  var tm=0, busy=false;
-  function loop(){ tm=0; busy=true; var a=false; try{ a=!!act() }catch(e){ a=true } if(a){ try{ fn() }catch(e){} } busy=false; tm=setTimeout(loop,a?fast:idle) }
-  loop();
-  return {wake:function(){ if(busy) return; clearTimeout(tm); loop() }};   /* sofort prüfen, z. B. nach „Start“ (sonst bis zu "idle" ms Verzögerung) */
-}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function pad(n,l){n=String(n);while(n.length<(l||2))n="0"+n;return n}
 function isoToday(){var d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}   /* heutiges Datum in Ortszeit (nicht UTC) */
@@ -150,14 +140,15 @@ function dictToggle(btn,ta,info){
 
 /* ---------- Datensicherheit: was liegt nur auf diesem Gerät? ---------- */
 function unsynced(){
-  var n=0, oldest=0;
-  var ex=extraPending(); if(ex.n){ n+=ex.n; if(!oldest||ex.oldest<oldest) oldest=ex.oldest; }
-  S.photos.forEach(function(p){ if(p.deleted) return; if(photoState(p)!=="u"){ n++; if(!oldest||p.time<oldest) oldest=p.time; } });
+  var n=0, oldest=0, drafts=0, dOldest=0, rOldest=0;   /* drafts: Notizen, die noch nicht mit „Fertig“ freigegeben sind (n zählt sie weiter mit) */
+  var ex=extraPending(); if(ex.n){ n+=ex.n; if(!oldest||ex.oldest<oldest) oldest=ex.oldest; if(!rOldest||ex.oldest<rOldest) rOldest=ex.oldest; }
+  S.photos.forEach(function(p){ if(p.deleted) return; if(photoState(p)!=="u"){ n++; if(!oldest||p.time<oldest) oldest=p.time; if(!rOldest||p.time<rOldest) rOldest=p.time; } });
   S.notes.forEach(function(x){
     if(x.deleted||noteEmpty(x)) return;
-    if(!x.ready||!noteAllUp(x)){ n++; if(!oldest||x.time<oldest) oldest=x.time; }
+    if(!x.ready||!noteAllUp(x)){ n++; if(!oldest||x.time<oldest) oldest=x.time;
+      if(!x.ready){ drafts++; if(!dOldest||x.time<dOldest) dOldest=x.time; } else if(!rOldest||x.time<rOldest) rOldest=x.time; }
   });
-  return {n:n,oldest:oldest};
+  return {n:n,oldest:oldest,drafts:drafts,draftOldest:dOldest,realOldest:rOldest};
 }
 var wake=null;
 function wakeOn(){

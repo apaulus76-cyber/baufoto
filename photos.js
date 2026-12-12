@@ -92,7 +92,9 @@ function renderStatus(){
   if(fail) al+='<div class="alert bad">'+fail+' Foto(s) oder Notiz(en) wurden vom Flow abgelehnt. Tippe auf ein Foto oder eine Notiz mit Fehler für Details.</div>';
   if(S.noDb) al+='<div class="alert">Dauerhaftes Speichern ist in diesem Browser nicht verfügbar (privater Modus?). Fotos gehen verloren, wenn du die Seite schließt.</div>';
   var un=unsynced();
-  if(un.n&&un.oldest&&Date.now()-un.oldest>864e5) al+='<div class="alert bad">'+un.n+' Foto(s) oder Notiz(en) liegen seit über einem Tag nur auf diesem Gerät. Öffne die App mit Netz und prüfe die Verbindung. Zusätzlich kannst du in den Einstellungen eine Sicherung (ZIP) erstellen.</div>';
+  var unR=un.n-(un.drafts||0);
+  if(unR>0&&un.realOldest&&Date.now()-un.realOldest>864e5) al+='<div class="alert bad">'+unR+' Foto(s) oder Notiz(en) liegen seit über einem Tag nur auf diesem Gerät. Öffne die App mit Netz und prüfe die Verbindung. Zusätzlich kannst du in den Einstellungen eine Sicherung (ZIP) erstellen.</div>';
+  if(un.drafts&&un.draftOldest&&Date.now()-un.draftOldest>864e5) al+='<div class="alert">'+un.drafts+' Notiz(en) sind noch Entwurf und werden erst nach „Fertig“ hochgeladen. Öffne die Notiz und tippe auf „Fertig“ (oder lösche sie). Tippe oben auf „Uploads“ für die Liste.</div>';
   if(un.n&&S.persisted===false) al+='<div class="alert">Der Browser hat dauerhaften Speicher nicht zugesagt. Nicht hochgeladene Daten könnten bei knappem Speicher gelöscht werden.</div>';
   if(S.updateReady) al+='<div class="alert">Neue Version der App verfügbar. <button class="small" id="reloadBtn" type="button">Jetzt neu laden</button></div>';
   $("alerts").innerHTML=al;
