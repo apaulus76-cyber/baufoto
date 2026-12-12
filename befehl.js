@@ -88,7 +88,7 @@
   function fmtD(i){ if(!i) return "ohne Frist"; var p=i.split("-"); return p[2]+"."+p[1]+"."+p[0] }
   function html(){
     var mic=dictClass(); var h='<section class="cp-card cp-wide" id="bfX"><h2>Befehl</h2>'
-      +'<div class="row" style="gap:6px;align-items:stretch"><input id="bfQ" type="text" maxlength="400" autocomplete="off" placeholder="z. B. Aufgabe Lüftung prüfen an Gerd bis Freitag" style="flex:1;min-height:46px;font:inherit">'
+      +'<div class="row" style="gap:6px;align-items:stretch"><input id="bfQ" name="bf_befehl_zeile" type="text" maxlength="400" autocomplete="off" data-lpignore="true" data-form-type="other" spellcheck="false" placeholder="z. B. Aufgabe Lüftung prüfen an Gerd bis Freitag" style="flex:1;min-height:46px;font:inherit">'
       +(mic?'<button type="button" id="bfMic" class="small" aria-label="Diktieren">Diktieren</button>':'')
       +'<button type="button" class="small primary" data-bf="go">OK</button></div>'
       +(mic?'':'<div class="sub" style="margin-top:4px">Tipp: Auf iPhone und iPad das Mikrofon der Tastatur zum Sprechen nutzen.</div>');
@@ -106,9 +106,18 @@
     var n=document.createElement("div"); n.innerHTML=html(); var nx=n.firstChild; if(keep) nx.querySelector("#bfQ").value=q;
     if(old) old.replaceWith(nx); else { var anchor=document.getElementById("asX")||document.getElementById("cpX"); el.insertBefore(nx,anchor||el.firstChild) }
     if(foc&&keep) document.getElementById("bfQ").focus();
+    setTimeout(guard,60); setTimeout(guard,900);
   }
+  /* Schutz: Eine Flow-Adresse (mit Signatur) darf nie im Befehlsfeld stehen (Browser-Autofill oder versehentliches Einfügen). Schalter bf_bguardoff=1. */
+  function urlLike(v){ return /^\s*https?:\/\/\S+/i.test(v||"")&&/(sig=|powerplatform|logic\.azure|workflows\/)/i.test(v) }
+  function guard(){
+    try{ if(store.get("bf_bguardoff",false)===true) return }catch(e){}
+    var i=document.getElementById("bfQ"); if(!i||!urlLike(i.value)) return;
+    i.value=""; st.msg="Eine Flow-Adresse gehört nur in die Einstellungen, nicht ins Befehlsfeld. Das Feld wurde geleert."; paint(true);
+  }
+  document.addEventListener("input",function(e){ if(e.target&&e.target.id==="bfQ") guard() });
   function run(){
-    var inp=document.getElementById("bfQ"), q=inp&&inp.value; var p=parse(q); st.msg=""; st.prev=null;
+    guard(); var inp=document.getElementById("bfQ"), q=inp&&inp.value; var p=parse(q); st.msg=""; st.prev=null;
     if(!p){ paint(true); return }
     if(p.kind==="foto"){ var c=document.getElementById("cam"); if(!S.project) st.msg="Wähle zuerst ein Projekt."; else { v6Go&&v6Go("fotos"); if(c) c.click() } }
     else if(p.kind==="mgpdf"){ if(window.mgPdf) mgPdf(S.project).then(function(f){ return deliver(f.b,f.n,"application/pdf") },function(e){ toast(e.message||"Nicht möglich") }); else st.msg="Mängelfunktion nicht verfügbar." }
