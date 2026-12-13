@@ -85,5 +85,6 @@
       if(!tg||(ty===c.t&&tg===c.id)||ls.some(function(l){ return l.t===ty&&l.id===tg })||ls.length>=MAXL) return; ls.push({t:ty,id:tg}); save(pr,c.t,c.id,ls) }
     repaint(b);
   },true);
-  window.lkOf=lkOf; window.lkFind=find; window.lkBack=back; window.lkSave=save;
+  /* Namen mit elk…: links.js (Pin/Foto/Notiz-Verknüpfungen) besitzt die globalen Funktionen lkOf/lkSave/lkFind/lkBack; frühere Exporte hier überschrieben sie und die Leiste „Verknüpft mit“ blieb leer. */
+  window.elkOf=lkOf; window.elkFind=find; window.elkBack=back; window.elkSave=save;
 })();

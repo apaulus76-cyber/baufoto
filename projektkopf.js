@@ -18,6 +18,16 @@
     if(st&&st.why&&st.why.length) h+='<div class="v6-sub" style="margin-top:4px">'+st.why.slice(0,3).map(esc).join(" · ")+'</div>';
     var nx=null; try{ nx=v6NextDate(pr) }catch(e){}
     h+='<div style="margin-top:8px"><b>Nächster Termin:</b> '+(nx?esc(nx.n)+" · "+esc(v6Fmt(nx.s)):'noch keiner eingetragen')+'</div>';
+    /* Meine nächsten Termine (eigene Termine aus dem Kalender: Kunde, Baustelle, Meeting, Montage, Anlieferung) */
+    try{ if(typeof k2Own==="function"){
+      var ev=k2Own().filter(function(o){ return o&&!o.del&&/^\d{4}-\d{2}-\d{2}$/.test(o.d||"")&&(o.d2||o.d)>=today }).sort(function(a,b){ return (a.d+(a.s||"")).localeCompare(b.d+(b.s||"")) }).slice(0,4);
+      h+='<div style="margin-top:8px"><b>Meine nächsten Termine</b></div>';
+      if(!ev.length) h+='<div class="v6-sub">Keine eigenen Termine eingetragen. <button type="button" class="small" data-pk="newev">+ Termin</button></div>';
+      ev.forEach(function(o){ var dt=new Date(o.d+"T00:00:00"), wd=""; try{ wd=dt.toLocaleDateString("de-DE",{weekday:"short"})+" " }catch(e){}
+        var ic=o.k==="mo"?"\uD83D\uDD27 ":o.k==="an"?"\uD83D\uDE9A ":((o.a&&window.k2Art&&k2Art[o.a])?k2Art[o.a][1]:"");
+        h+='<button type="button" class="v6-rowi" data-pk="ev" data-id="'+esc(o.id)+'"><div><b>'+(o.d===today?'<span style="color:#B4600A">heute</span> ':esc(wd+tkDate(o.d).slice(0,6))+" ")+esc(o.ad?"":(o.s||""))+'</b> '+esc(ic+(o.t||""))+(o.pr&&String(o.t||"").indexOf(o.pr)<0?'<span class="v6-sub"> · '+esc(o.pr)+'</span>':'')+'</div></button>' });
+      if(ev.length) h+='<button type="button" class="small" data-pk="newev" style="margin-top:4px">+ Termin</button>';
+    } }catch(e){}
     h+='<div style="margin-top:8px"><b>Heute / Offen</b> <span class="v6-sub">('+open.length+' offen)</span></div>';
     if(!open.length) h+='<div class="v6-sub">Keine offenen Aufgaben.</div>';
     open.slice(0,3).forEach(function(t){ var late=tkIsoLate(t.bis), td=t.bis===today;
@@ -37,6 +47,9 @@
     else if(old!==el.firstChild) el.insertBefore(old,el.firstChild);
     if(old._s!==h){ old._s=h; old.innerHTML=h }
   }
+  document.addEventListener("click",function(e){ var b=e.target.closest&&e.target.closest("#pkX [data-pk]"); if(!b) return; var a=b.getAttribute("data-pk");
+    if(a==="ev"&&typeof k2Open==="function"){ e.preventDefault(); k2Open(b.getAttribute("data-id")) }
+    if(a==="newev"&&typeof k2Open==="function"){ e.preventDefault(); k2Open("") } });
   var o6=window.v6Start; window.v6Start=v6Start=function(){ var r=o6.apply(this,arguments); try{ paintK() }catch(e){} return r };
   window.pkPaint=paintK;
 })();

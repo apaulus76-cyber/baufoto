@@ -14,6 +14,10 @@
   if(typeof ovEvents!=="function"||typeof ovCal!=="function"||typeof kalPost!=="function") return;
   function off(){ return store.get("bf_k2off",false)===true }
   var COL={blau:["#2563EB","BauLog Blau"],gruen:["#1E7B4B","BauLog Grün"],rot:["#B3261E","BauLog Rot"],orange:["#B4600A","BauLog Orange"],lila:["#7B3FA0","BauLog Lila"],grau:["#667085","BauLog Grau"]};
+  /* M16: Terminarten für eigene Termine (Feld a) und Geräteliste (Feld gt) bei Montage/Anlieferung. Schalter bf_k2artoff=true blendet die Zusätze aus. */
+  var ART={kd:["Kundentermin","\uD83D\uDC64 ","lila","Kundentermine","#7B3FA0"],bb:["Baustellenbesuch","\uD83C\uDFD7 ","blau","Baustellenbesuche","#2563EB"],me:["Meeting","\uD83D\uDC65 ","grau","Meetings","#667085"]};
+  function artOff(){ return store.get("bf_k2artoff",false)===true }
+  function gtShort(t){ var l=String(t||"").split(/\r?\n|;/).map(function(x){ return x.trim() }).filter(Boolean); return l.length?(l.length<=2?l.join(", "):l.slice(0,2).join(", ")+" +"+(l.length-2)):"" }
   var DEF=[{n:"Henry Schein",c:"#D97706",kw:"henry schein,schein,montage"},{n:"Schreiner / Möbel",c:"#8A5A00",kw:"schreiner,tischler,möbel,moebel,küche"},{n:"Gewerke",c:"#667085",kw:"elektro,sanitär,trockenbau,maler,fliesen,boden,estrich,lüftung,heizung,gewerk,bauleit",hid:true}];
   function rules(){ var r=store.get("bf_calrules",null); r=Array.isArray(r)&&r.length?r:DEF; return r.map(function(x){ return x.n==="Henry Schein"&&x.c==="#0B6E4F"?Object.assign({},x,{c:"#D97706"}):x }) }
   function hidden(){ var h=store.get("bf_calhid",null); if(h&&typeof h==="object") return h; var o={}; DEF.forEach(function(d){ if(d.hid) o[d.n]=1 }); return o }
@@ -46,7 +50,7 @@
     function add(n,o){ if(isNaN(n)||hid[o.cat]) return; (ev[n]=ev[n]||[]).push(o) }
     ["Terminplan","Aufgaben","Montage (Räume)"]; /* Kategorien der BauLog-Einträge */
     Object.keys(ev).forEach(function(k){ ev[k]=ev[k].filter(function(e){ var c=e.k==="tk"?"Aufgaben":e.k==="rm"?"Montage (Räume)":"Terminplan"; e.cat=c; return !hid[c] }) });
-    own().forEach(function(o){ if(o.del) return; var c=COL[o.c]||COL.blau, a=sdNum(o.d), z=o.d2?sdNum(o.d2):a, ic=o.k==="mo"?"\uD83D\uDD27 ":o.k==="an"?"\uD83D\uDE9A ":"", ct=o.k?"Montage / Anlieferung":"Eigene"; if(isNaN(z)||z<a) z=a;
+    own().forEach(function(o){ if(o.del) return; var c=COL[o.c]||COL.blau, a=sdNum(o.d), z=o.d2?sdNum(o.d2):a, ic=o.k==="mo"?"\uD83D\uDD27 ":o.k==="an"?"\uD83D\uDE9A ":((!o.k&&o.a&&ART[o.a]&&!artOff())?ART[o.a][1]:""), ct=o.k?"Montage / Anlieferung":((!o.k&&o.a&&ART[o.a]&&!artOff())?ART[o.a][3]:"Eigene"); if(isNaN(z)||z<a) z=a;
       if(o.k==="mo"&&o.rm&&o.rn){ var dd=sdNum(o.d); if(ev[dd]) ev[dd]=ev[dd].filter(function(e){ return !(e.k==="rm"&&e.pr===o.pr&&e.t==="Montagestart "+o.rn) }) }
       for(var n=a;n<=z&&n-a<60;n++) add(n,{t:(o.ad||n!==a?"":o.s+" ")+ic+o.t,pr:o.pr||"",c:c[0],k:"own",oe:o.id,tm:o.ad||n!==a?"":o.s,cat:ct}) });
     var me2="", prc={}; try{ me2=ovMe() }catch(e){}
@@ -72,9 +76,9 @@
   var oC=window.ovCal; window.ovCal=ovCal=function(){
     var h=oC.apply(this,arguments); if(off()) return h; setTimeout(function(){ refresh(false) },50);
     var hid=hidden(), cats=["Eigene","Henry Schein","Schreiner / Möbel","Gewerke","Sonstige Outlook-Termine","Terminplan","Aufgaben","Montage (Räume)"];
-    var rs=rules().map(function(r){ return r.n }); cats=["Eigene","Montage / Anlieferung"].concat(rs,["Sonstige Outlook-Termine","Terminplan","Aufgaben","Montage (Räume)"]).filter(function(c,i,a){ return a.indexOf(c)===i });
+    var rs=rules().map(function(r){ return r.n }); cats=["Eigene"].concat(artOff()?[]:["Kundentermine","Baustellenbesuche","Meetings"],["Montage / Anlieferung"],rs,["Sonstige Outlook-Termine","Terminplan","Aufgaben","Montage (Räume)"]).filter(function(c,i,a){ return a.indexOf(c)===i });
     var bar='<div id="k2Bar" style="margin:0 0 10px"><div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px"><button type="button" class="small primary" data-k2="new">+ Termin</button><button type="button" class="small" data-k2="sync">Outlook aktualisieren</button><button type="button" class="small" data-k2="rules">Regeln</button></div>'
-      +'<div class="row" style="gap:10px;flex-wrap:wrap;font-size:13px">'+cats.map(function(c){ var col=c==="Eigene"?"#1E7B4B":c==="Montage / Anlieferung"?"#B4600A":(rules().filter(function(r){ return r.n===c })[0]||{}).c||"#667085"; return '<label style="display:flex;align-items:center;gap:4px"><input type="checkbox" data-k2f="'+esc(c)+'"'+(hid[c]?"":" checked")+'><i style="width:10px;height:10px;border-radius:3px;background:'+esc(col)+';display:inline-block"></i>'+esc(c)+'</label>' }).join("")+'</div>'
+      +'<div class="row" style="gap:10px;flex-wrap:wrap;font-size:13px">'+cats.map(function(c){ var col=c==="Eigene"?"#1E7B4B":c==="Kundentermine"?"#7B3FA0":c==="Baustellenbesuche"?"#2563EB":c==="Meetings"?"#667085":c==="Montage / Anlieferung"?"#B4600A":(rules().filter(function(r){ return r.n===c })[0]||{}).c||"#667085"; return '<label style="display:flex;align-items:center;gap:4px"><input type="checkbox" data-k2f="'+esc(c)+'"'+(hid[c]?"":" checked")+'><i style="width:10px;height:10px;border-radius:3px;background:'+esc(col)+';display:inline-block"></i>'+esc(c)+'</label>' }).join("")+'</div>'
       +'<div class="sub" id="k2Msg" style="margin-top:4px">'+esc(K.msg||statusText())+'</div></div>';
     return bar+h;
   };
@@ -84,7 +88,7 @@
   function payload(o){
     var c=COL[o.c]||COL.blau, st=o.ad?o.d+"T00:00:00":o.d+"T"+o.s+":00", en, d2=o.d2&&o.d2>=o.d?o.d2:o.d;
     if(o.ad) en=sdStr(sdNum(d2)+1)+"T00:00:00"; else en=d2+"T"+(o.e&&(d2>o.d||o.e>o.s)?o.e:pad2(Math.min(23,+o.s.slice(0,2)+1))+o.s.slice(2))+":00";
-    var body=[]; if(o.k==="mo") body.push("Art: Montage"); if(o.k==="an") body.push("Art: Anlieferung"); if(o.pr) body.push("Projekt: "+o.pr); if(o.rn) body.push("Raum: "+o.rn); if(o.nt) body.push(String(o.nt).slice(0,500)); body.push("[BL:own:"+o.id+"]");
+    var body=[]; if(o.k==="mo") body.push("Art: Montage"); if(o.k==="an") body.push("Art: Anlieferung"); if(!o.k&&o.a&&ART[o.a]) body.push("Art: "+ART[o.a][0]); if(o.k&&o.gt) body.push("Geräte: "+String(o.gt).replace(/\r?\n/g,", ").slice(0,300)); if(o.pr) body.push("Projekt: "+o.pr); if(o.rn) body.push("Raum: "+o.rn); if(o.nt) body.push(String(o.nt).slice(0,500)); body.push("[BL:own:"+o.id+"]");
     return {subject:o.t,start:st,end:en,allDay:!!o.ad,location:String(o.loc||"").slice(0,200),categories:c[1],tz:"Europe/Berlin",body:body.map(function(l){ return esc(l) }).join("<br>")};
   }
   function push(){
@@ -134,6 +138,7 @@
     el.innerHTML='<div role="dialog" aria-label="Termin" style="background:var(--surface,#fff);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px 14px 22px">'
       +'<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:18px">'+(o?"Termin bearbeiten":"Neuer Termin")+'</h2><button type="button" class="small" data-oe2="x">Schließen</button></div>'
       +(o?"":'<div id="oeK" style="display:flex;gap:8px;margin-top:10px">'+tb("","Eigener Termin")+tb("mo","\uD83D\uDD27 Montage")+tb("an","\uD83D\uDE9A Anlieferung")+'</div>')
+      +(artOff()?"":kk("ei",lab("oeA","Art")+'<div id="oeA" style="display:flex;gap:6px;flex-wrap:wrap">'+Object.keys(ART).map(function(q){ return '<button type="button" data-oea="'+q+'" style="flex:1;min-width:92px;min-height:44px;font:inherit;font-weight:600;border-radius:10px;border:2px solid '+((v.a===q)?"#111":"var(--line,#ccc)")+';background:var(--surface,#fff)">'+ART[q][1]+ART[q][0]+'</button>' }).join("")+'</div>'))
       +kk("ei",lab("oeT","Grund")+inp("oeT",v.k?"":v.t,"text","z. B. Besprechung Bauleitung"))
       +lab("oeP",'Projekt <span data-kk="ei" style="font-weight:400">(optional)</span>')+'<select id="oeP" style="width:100%;min-height:44px;font:inherit"><option value="">kein Projekt</option>'+prs.map(function(p){ return '<option'+(p===v.pr?" selected":"")+'>'+esc(p)+'</option>' }).join("")+'</select>'
       +kk("mo",lab("oeR","Raum")+'<select id="oeR" style="width:100%;min-height:44px;font:inherit">'+roomOpts(v.pr,v.rm)+'</select>')
@@ -142,11 +147,12 @@
       +'<label style="display:flex;align-items:center;gap:6px;margin:8px 0"><input type="checkbox" id="oeAd"'+(v.ad?" checked":"")+'> ganztägig</label>'
       +'<div class="row" id="oeTm" style="gap:8px"><div style="flex:1">'+lab("oeS",'<span data-kk="ei mo">von</span><span data-kk="an">Uhrzeit</span>')+inp("oeS",v.s,"time")+'</div><div style="flex:1" data-kk="ei mo">'+lab("oeE","bis")+inp("oeE",v.e,"time")+'</div></div>'
       +kk("ei",lab("oeC","Farbe")+'<div id="oeC" style="display:flex;gap:8px;flex-wrap:wrap">'+Object.keys(COL).map(function(q){ return '<button type="button" data-oec="'+q+'" aria-label="'+q+'" style="width:40px;height:40px;border-radius:50%;border:3px solid '+(v.c===q?"#111":"transparent")+';background:'+COL[q][0]+'"></button>' }).join("")+'</div>'+lab("oeL","Ort")+inp("oeL",v.loc))
+      +(artOff()?"":kk("mo an",lab("oeG","Geräte (eines oder mehrere, je Zeile eines)")+'<textarea id="oeG" rows="3" maxlength="400" placeholder="z. B. Behandlungseinheit Teneo&#10;Röntgen Orthophos&#10;Absaugung" style="width:100%;font:inherit">'+esc(v.gt||"")+'</textarea>'))
       +kk("mo an",'<label style="display:flex;align-items:center;gap:6px;margin:10px 0"><input type="checkbox" id="oeDb"'+(o&&v.c==="gruen"?" checked":"")+'> Ich bin dabei (dann grün, sonst orange)</label>')
       +lab("oeN",'<span data-kk="ei">Notiz</span><span data-kk="mo">Hinweis</span><span data-kk="an">Hinweis (z. B. nicht auspacken, retour nehmen)</span>')+'<textarea id="oeN" rows="3" maxlength="500" style="width:100%;font:inherit">'+esc(v.nt||"")+'</textarea>'
       +'<div id="oeMsg" class="sub" style="margin-top:6px">'+(kalOn()?"Wird automatisch in Outlook („BauLog“) eingetragen.":"Wird nur auf diesem Gerät gespeichert (Kalender-Flow nicht verbunden).")+'</div>'
       +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="small primary" data-oe2="save">Speichern</button><span data-kk="ei"><button type="button" class="small" data-oe2="meet">In Outlook als Besprechung öffnen</button> <button type="button" class="small" data-oe2="ics">.ics-Datei</button></span>'+(o?'<button type="button" class="small danger" data-oe2="del">Löschen</button>':"")+'</div></div>';
-    el.dataset.id=id||""; el.dataset.c=v.c||"gruen"; el.dataset.k=k; document.body.appendChild(el); kindApply(k); tmToggle();
+    el.dataset.id=id||""; el.dataset.c=v.c||"gruen"; el.dataset.k=k; el.dataset.a=v.a||""; document.body.appendChild(el); kindApply(k); tmToggle();
   }
   function kindApply(k){
     var d=document.getElementById("oeDlg"); if(!d) return; d.dataset.k=k||"";
@@ -157,14 +163,16 @@
   function read(){
     var g=function(i){ return (document.getElementById(i)||{}).value||"" }, d=document.getElementById("oeDlg"), ad=document.getElementById("oeAd").checked, k=d.dataset.k||"", db=document.getElementById("oeDb");
     var r={id:d.dataset.id,t:k?"":g("oeT").trim(),d:g("oeD"),ad:ad,s:ad?"":g("oeS"),e:(ad||k==="an")?"":g("oeE"),c:d.dataset.c||"gruen",loc:k?"":g("oeL").trim(),pr:g("oeP"),nt:g("oeN").trim(),k:k};
-    if(k==="mo"){ r.d2=g("oeD2"); r.rm=g("oeR") } if(k) r.db=!!(db&&db.checked); return r;
+    if(k==="mo"){ r.d2=g("oeD2"); r.rm=g("oeR") } if(k) r.db=!!(db&&db.checked);
+    if(!artOff()){ if(k) r.gt=g("oeG").trim(); else { r.a=d.dataset.a||""; if(!r.t&&r.a&&ART[r.a]) r.t=ART[r.a][0]+(r.pr?" – "+r.pr:"") } }
+    return r;
   }
   function save(v){
     var l=own(), i=-1; if(v.id) l.forEach(function(x,q){ if(x.id===v.id) i=q });
     v=Object.assign({},v);
     if(v.k==="mo"||v.k==="an"){
       var rn=""; if(v.rm&&v.pr){ var r=roomsOf(v.pr).filter(function(x){ return x.id===v.rm })[0]; if(r){ rn=r.n||""; if(v.k==="mo"&&r.ms!==v.d){ try{ r.ms=v.d; pjSet(v.pr,"rm",r) }catch(e){} } } else v.rm="" }
-      v.rn=rn; v.t=(v.k==="mo"?"Montage":"Anlieferung")+" – "+v.pr+(rn?" · "+rn:""); v.c=v.db?"gruen":"orange"; v.d2=(v.k==="mo"&&v.d2&&v.d2>v.d)?v.d2:""; delete v.db; if(v.k==="an") v.rm="";
+      v.rn=rn; v.t=(v.k==="mo"?"Montage":"Anlieferung")+" – "+v.pr+(rn?" · "+rn:"")+(v.gt&&!artOff()?" · "+gtShort(v.gt):""); v.c=v.db?"gruen":"orange"; v.d2=(v.k==="mo"&&v.d2&&v.d2>v.d)?v.d2:""; delete v.db; if(v.k==="an") v.rm="";
     }
     var o=i>=0?Object.assign({},l[i],v):Object.assign({},v,{id:nid()}); if(!v.d2) delete o.d2; o.m=Date.now(); if(i>=0) l[i]=o; else l.push(o); ownPut(l); return o;
   }
@@ -189,7 +197,10 @@
     var kb=t.closest("#oeDlg [data-oek]"); if(kb){ kindApply(kb.getAttribute("data-oek")); var dd=document.getElementById("oeDlg"); if(dd.dataset.k&&document.getElementById("oeP")&&!document.getElementById("oeP").value&&S.project) document.getElementById("oeP").value=S.project; if(dd.dataset.k==="mo") projChg(); return }
     var ib=t.closest("#ovBody [data-ibd]"); if(ib&&!t.closest("[data-oe]")){ e.stopPropagation(); e.preventDefault(); ibDlg({d:ib.getAttribute("data-ibd"),t:ib.getAttribute("data-ibt"),pr:ib.getAttribute("data-ibp"),tm:ib.getAttribute("data-ibm")}); return }
     var ix=t.closest("#oeDlg [data-ibx]"); if(ix){ var dl=document.getElementById("oeDlg"), a2=ix.getAttribute("data-ibx"); if(a2==="yes"){ var r=ibSave({d:dl.dataset.ibd,t:dl.dataset.ibt,pr:dl.dataset.ibp,tm:dl.dataset.ibm}); closeDlg(); rerender(); if(r) { push().then(rerender); toast("Eingetragen: Ich bin dabei.") } else toast("Schon eingetragen.") } else closeDlg(); return }
-    var c=t.closest("#oeDlg [data-oec]"); if(c){ var d=document.getElementById("oeDlg"); d.dataset.c=c.getAttribute("data-oec"); [].forEach.call(d.querySelectorAll("[data-oec]"),function(x){ x.style.borderColor=x===c?"#111":"transparent" }); return }
+    var ab=t.closest("#oeDlg [data-oea]"); if(ab){ var da=document.getElementById("oeDlg"), av=ab.getAttribute("data-oea"); da.dataset.a=(da.dataset.a===av)?"":av;
+      [].forEach.call(da.querySelectorAll("[data-oea]"),function(x){ x.style.borderColor=x.getAttribute("data-oea")===da.dataset.a?"#111":"var(--line,#ccc)" });
+      if(da.dataset.a&&!da.dataset.cm){ var cc=ART[da.dataset.a][2]; da.dataset.c=cc; [].forEach.call(da.querySelectorAll("[data-oec]"),function(x){ x.style.borderColor=x.getAttribute("data-oec")===cc?"#111":"transparent" }) } return }
+    var c=t.closest("#oeDlg [data-oec]"); if(c){ var d=document.getElementById("oeDlg"); d.dataset.c=c.getAttribute("data-oec"); d.dataset.cm="1"; [].forEach.call(d.querySelectorAll("[data-oec]"),function(x){ x.style.borderColor=x===c?"#111":"transparent" }); return }
     var q=t.closest("#oeDlg [data-oe2]"); if(q){ var k=q.getAttribute("data-oe2"); if(k==="x") return closeDlg(); var v=read();
       if(k==="del"){ var l=own(); l.forEach(function(x){ if(x.id===v.id){ x.del=true; x.m=Date.now(); if(!(x.ol&&x.ol.id)) x.ol={x:1} } }); ownPut(l.filter(function(x){ return !(x.del&&x.ol&&x.ol.x) })); closeDlg(); rerender(); push().then(rerender); return toast("Termin gelöscht.") }
       if(v.k&&!v.pr) return toast("Bitte ein Projekt wählen."); if(!v.k&&!v.t) return toast("Bitte einen Grund eingeben."); if(v.k==="mo"&&v.d2&&v.d2<v.d) return toast("Das Ende liegt vor dem Start."); if(!/^\d{4}-\d{2}-\d{2}$/.test(v.d)) return toast("Bitte ein Datum wählen."); if(!v.ad&&!/^\d{2}:\d{2}$/.test(v.s)) return toast("Bitte eine Uhrzeit wählen.");
@@ -225,5 +236,5 @@
   /* Beim Start: Outlook lesen und eigene Termine hochladen */
   setTimeout(function(){ if(!off()) refresh(false).then(function(){ return push() }) },25000);
   setInterval(function(){ if(!off()&&document.visibilityState!=="hidden") refresh(false) },900000);
-  window.k2Ib=ibSave; window.k2Norm=norm; window.k2Open=openDlg; window.k2Own=own; window.k2Payload=payload; window.k2Refresh=refresh; window.k2Cat=cat; window.k2Link=meetLink; window.k2Ics=icsLines; window.k2Save=save; window.k2Push=push;
+  window.k2Ib=ibSave; window.k2Norm=norm; window.k2Open=openDlg; window.k2Own=own; window.k2Payload=payload; window.k2Refresh=refresh; window.k2Cat=cat; window.k2Link=meetLink; window.k2Ics=icsLines; window.k2Save=save; window.k2Push=push; window.k2Art=ART;
 })();
