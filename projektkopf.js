@@ -46,6 +46,8 @@
     S.photos.forEach(function(p){ if(p.project===pr&&!p.deleted&&p.time>lp) lp=p.time });
     h+='<div class="v6-sub" style="margin-top:8px">Letzte Notiz: '+(ln?fmt(ln):"–")+' · Letztes Foto: '+(lp?fmt(lp):"–")+'</div>';
     if(!weiterOff()){ var lv=store.get("bf_lastview|"+pr,""); if(lv&&lv!=="start") h+='<button type="button" class="small" data-pk="weiter" data-v="'+esc(lv)+'" style="margin-top:6px">\u21A9 Weiter, wo ich war: '+esc((window.V6_TITLE&&V6_TITLE[lv])||lv)+'</button>' }
+    var xb=""; try{ if(typeof zlHas==="function"&&zlHas(pr)) xb+='<button type="button" class="small" data-pk="zl">\u21C6 Vorher / Nachher</button> '; if(typeof rgCount==="function"&&rgCount()) xb+='<button type="button" class="small" data-rg="1">Mängelrundgang (PDF)</button>' }catch(e){}
+    if(xb) h+='<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">'+xb+'</div>';
     var un=0; try{ un=unsynced().n }catch(e){}
     if(un) h+='<button type="button" class="pill p-warn" data-v6a="upl" style="margin-top:6px">⚠ '+un+' Element'+(un===1?"":"e")+' nur auf diesem Gerät, antippen für Details</button>';
     return h;
@@ -59,6 +61,7 @@
     if(old._s!==h){ old._s=h; old.innerHTML=h }
   }
   document.addEventListener("click",function(e){ var b=e.target.closest&&e.target.closest("#pkX [data-pk]"); if(!b) return; var a=b.getAttribute("data-pk");
+    if(a==="zl"&&typeof zlOpen==="function"){ e.preventDefault(); zlOpen() }
     if(a==="weiter"){ e.preventDefault(); var vid=b.getAttribute("data-v"), t=document.getElementById(vid); if(vid==="navHome"&&typeof v6Go==="function") v6Go("fotos"); else if(t) t.click() }
     if(a==="ev"&&typeof k2Open==="function"){ e.preventDefault(); k2Open(b.getAttribute("data-id")) }
     if(a==="newev"&&typeof k2Open==="function"){ e.preventDefault(); k2Open("") } });
