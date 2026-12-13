@@ -152,7 +152,7 @@ function itnToolFiles(){
     }
   });
   var changed=files.some(function(f){return f.bom});
-  var kd=String(itV("it.kd")||"").replace(/[^\w .\-]/g,"").slice(0,30), enc=new TextEncoder();
+  var kd=String(itV("it.kd")||"").replace(/[^\wÄÖÜäöüß .\-]/g,"").slice(0,30), enc=new TextEncoder();
   files=files.filter(function(f){ return !/^(Start-Netzwerkcheck\.cmd|LIESMICH\.txt)$/i.test(f.p) });
   files.push({p:"Start-Netzwerkcheck.cmd",d:enc.encode(["@echo off","chcp 65001 >nul","cd /d \"%~dp0\"","if /i \"%~dp0\"==\"%TEMP%\\\" goto :zip","echo %~dp0 | findstr /i /c:\"\\Temp\\\" >nul && goto :zip","if not exist \"%~dp0tool\\HS-Netzwerkcheck.ps1\" goto :miss","powershell -NoProfile -ExecutionPolicy Bypass -File \"%~dp0tool\\HS-Netzwerkcheck.ps1\""+(kd?" -KdNr \""+kd+"\"":""),"echo.","pause","exit /b","",":zip","echo Bitte zuerst den ZIP-Ordner entpacken (Rechtsklick, Alle extrahieren) oder den Stick benutzen.","pause","exit /b",":miss","echo Der Ordner tool wurde nicht gefunden. Start-Netzwerkcheck.cmd und der Ordner tool muessen zusammen liegen.","pause",""].join("\r\n"))});
   files.push({p:"LIESMICH.txt",d:enc.encode("\uFEFF"+["HS-Netzwerkcheck "+(t.ver||""),"","Ablauf beim Kunden:","1. Stick am Windows-PC oder Laptop einstecken.","2. Start-Netzwerkcheck.cmd doppelklicken.","3. Den Hinweisen folgen (ein Messort je Raum).","4. Stick am Laptop einstecken, in BauLog unter Projekt, IT & Technik, Netzwerkcheck den Ordner Ergebnisse einlesen.","5. Danach Dateien vom Stick loeschen (Netzwerkdaten des Kunden).","","Der Check liest nur und veraendert nichts am Rechner. Er laeuft nicht am iPad oder Handy.",""].join("\r\n"))});
