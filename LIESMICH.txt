@@ -1,1 +1,1 @@
-Update v176: 6 Dateien (besprechung, fotoabgleich, geraete2d, grund, sitzung, tag) + sw.js, dann manifest.json zuletzt.
+Update v177: Dateien einzeln hochladen, manifest.json zuletzt.

@@ -70,10 +70,11 @@
       var tm2=timeOf(tb2); tb2=tm2.rest; var dt2=dateOf(tb2); tb2=dt2.rest;
       return {kind:"termin",k2:kd,pr:pj1.pr||"",rm:rm2?rm2.id:"",t:(kd==="mo"?"Montage":"Anlieferung")+" – "+(pj1.pr||""),d:dd2||dt2.iso||iso(addD(0)),d2:d2,s:tm2.s,e:kd==="mo"?tm2.e:"",ad:!tm2.s,loc:"",nt:wasOf(tb2).slice(0,300),db:/\b(ich\s+bin\s+dabei|dabei)\b/i.test(s)};
     }
-    if((m=/^(?:neue[rn]?\s+)?(termin|besprechung|meeting|treffen)\b[:,\s\-–]*/i.exec(s))){
+    if((m=/^(?:neue[rn]?\s+)?(termin|besprechung|meeting|treffen|kundentermin|baustellenbesuch|baustellentermin)\b[:,\s\-–]*/i.exec(s))){
       var tb=s.slice(m[0].length), pj0=projectOf(tb), pr0=pj0.pr; tb=pj0.rest; var tm=timeOf(tb); tb=tm.rest; var dd=dateOf(tb); tb=dd.rest; var lo="", ml=/\b(?:in|bei|im)\s+([A-ZÄÖÜ][\wäöüß.\-]*(?:\s+[A-ZÄÖÜ][\wäöüß.\-]*)?)\s*$/.exec(tb); if(ml){ lo=ml[1]; tb=tb.slice(0,ml.index) }
       var gr=wasOf(tb); if(!gr) gr=m[1].charAt(0).toUpperCase()+m[1].slice(1).toLowerCase(); else if(/^(besprechung|meeting)$/i.test(m[1])&&!/besprechung|meeting/i.test(gr)) gr=m[1].charAt(0).toUpperCase()+m[1].slice(1).toLowerCase()+" "+gr;
-      return {kind:"termin",pr:pr0,t:gr.slice(0,200),d:dd.iso||iso(addD(0)),s:tm.s,e:tm.e,ad:!tm.s,loc:lo,meet:/^(besprechung|meeting)$/i.test(m[1])};
+      var art=/^kundentermin/i.test(m[1])?"kd":/^baustellen/i.test(m[1])?"bb":/^(besprechung|meeting)$/i.test(m[1])?"me":""; if(art&&window.k2Art&&k2Art[art]&&gr.toLowerCase()===m[1].toLowerCase()) gr=k2Art[art][0]+(pr0?" – "+pr0:"");
+      return {kind:"termin",a:art,pr:pr0,t:gr.slice(0,200),d:dd.iso||iso(addD(0)),s:tm.s,e:tm.e,ad:!tm.s,loc:lo,meet:/^(besprechung|meeting)$/i.test(m[1])};
     }
     var kind=null, body=s;
     if((m=/^(?:bitte\s+)?(?:neue[nr]?\s+|lege\s+(?:eine[ns]?\s+)?)?(aufgabe|todo|to-do|erinnerung|erinnere\s+mich(?:\s+(?:daran|an))?|mangel|mängel)\b[:,\s\-–]*/i.exec(s))){ kind=/mangel|mängel/i.test(m[1])?"mangel":"task"; body=s.slice(m[0].length) }
@@ -138,7 +139,7 @@
     var b=e.target.closest&&e.target.closest("#bfX [data-bf]"); if(!b) return; var a=b.getAttribute("data-bf");
     if(a==="go") run();
     else if(a==="no"){ st.prev=null; st.msg=""; paint(true) }
-    else if((a==="ok"||a==="meet")&&st.prev&&st.prev.kind==="termin"){ var q=st.prev; var o={t:q.t,d:q.d,s:q.s,e:q.e,ad:q.ad,c:"gruen",loc:q.loc,pr:q.pr||"",nt:q.nt||""}; if(q.k2){ o.k=q.k2; o.rm=q.rm||""; o.d2=q.d2||""; o.db=!!q.db; if(!o.pr) return toast("Bitte ein Projekt nennen oder wählen.") }
+    else if((a==="ok"||a==="meet")&&st.prev&&st.prev.kind==="termin"){ var q=st.prev; var o={t:q.t,d:q.d,s:q.s,e:q.e,ad:q.ad,c:"gruen",loc:q.loc,pr:q.pr||"",nt:q.nt||""}; if(q.a&&window.k2Art&&k2Art[q.a]&&!store.get("bf_k2artoff",false)){ o.a=q.a; o.c={kd:"lila",bb:"blau",me:"grau"}[q.a]||o.c } if(q.k2){ o.k=q.k2; o.rm=q.rm||""; o.d2=q.d2||""; o.db=!!q.db; if(!o.pr) return toast("Bitte ein Projekt nennen oder wählen.") }
       if(a==="meet"){ o.id="n"; window.open(k2Link(o),"_blank","noopener"); return }
       var sv=k2Save(o); st.prev=null; st.msg="Termin eingetragen: "+q.t; var i2=document.getElementById("bfQ"); if(i2) i2.value=""; paint(true); try{ k2Push() }catch(x){} }
     else if(a==="ok"&&st.prev){ var p=st.prev; st.prev=null; var t=tkAdd(p.pr,{was:p.was,wer:p.wer,bis:p.bis,src:"app"});
