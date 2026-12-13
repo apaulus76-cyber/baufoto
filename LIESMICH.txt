@@ -1,1 +1,1 @@
-Update v177: Dateien einzeln hochladen, manifest.json zuletzt.
+Update v178: Dateien einzeln hochladen, manifest.json zuletzt.
