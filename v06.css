@@ -335,3 +335,13 @@ html[data-design="d"] #itBtn{--ic:var(--v6-net)}
 html[data-design="d"] #itBtn::before{content:"";flex:none;display:inline-block;width:22px;height:22px;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
 html[data-design="d"] #itBtn{order:7} html[data-design="d"] #plansBtn{order:8} html[data-design="d"] #schedBtn{order:9} html[data-design="d"] #calBtn{order:9} html[data-design="d"] #statBtn{order:10} html[data-design="d"] #projSetBtn{order:11} html[data-design="d"] #ovBtn{order:12} html[data-design="d"] #chatBtn{order:13} html[data-design="d"] #searchBtn{order:14} html[data-design="d"] #settingsBtn{order:15}
 @media (min-width:700px){ html[data-design="d"] #settingsBtn{margin-top:0} }
+
+/* Linke Leiste (iPad): verschwindet manchmal beim Scrollen. Eigene Ebene (Safari-Zeichenfehler bei fixed + overflow) und kein Weiterreichen des Scrollens an die Seite. */
+@media (min-width:700px){
+  #rail{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;-webkit-transform:translateZ(0);transform:translateZ(0);-webkit-backface-visibility:hidden;backface-visibility:hidden}
+}
+
+/* Kunden mit mehreren Projekten (kunden.js) */
+.kdHead{padding:8px 10px 2px;font-weight:600;font-size:.85em;opacity:.75;border-top:1px solid rgba(128,128,128,.25);margin-top:4px}
+#projList button.kdSub{padding-left:26px}
+#projList button.kdSub:before{content:"\21B3  ";opacity:.6}
