@@ -108,6 +108,7 @@
     if(old) old.replaceWith(nx); else { var anchor=document.getElementById("asX")||document.getElementById("cpX"); el.insertBefore(nx,anchor||el.firstChild) }
     if(foc&&keep) document.getElementById("bfQ").focus();
     setTimeout(guard,60); setTimeout(guard,900);
+    try{ if(window.ftDecorate) window.ftDecorate() }catch(e){}
   }
   /* Schutz: Eine Flow-Adresse (mit Signatur) darf nie im Befehlsfeld stehen (Browser-Autofill oder versehentliches Einfügen). Schalter bf_bguardoff=1. */
   function urlLike(v){ return /^\s*https?:\/\/\S+/i.test(v||"")&&/(sig=|powerplatform|logic\.azure|workflows\/)/i.test(v) }
@@ -158,4 +159,5 @@
   var o6=window.v6Start; window.v6Start=v6Start=function(){ var r=o6.apply(this,arguments); setTimeout(function(){ try{ paint(true) }catch(e){} },0); return r };
   setTimeout(function(){ try{ paint(false) }catch(e){} },1150);
   window.bfParse=parse; window.bfDate=dateOf;
+  window.bfH={projectOf:projectOf,locOf:locOf,timeOf:timeOf,werOf:werOf,wasOf:wasOf,dateOf:dateOf,iso:iso,addD:addD};   /* Hilfen für freitext.js */
 })();
