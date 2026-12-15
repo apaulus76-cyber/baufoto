@@ -254,6 +254,11 @@ function fetchList(url,key){
     if(!j||!Array.isArray(j.projects)) throw new Error("Unerwartete Antwort des Flows.");
     var out=[];
     j.projects.forEach(function(n){ if(typeof n==="string"){n=n.trim(); if(n&&n.length<=120&&out.indexOf(n)<0&&n.toLowerCase()!=="forms"&&n.charAt(0)!=="_"&&!/^test[\s_-]*flow\s*\d*$/i.test(n)) out.push(n)} });
+    /* Kunden mit mehreren Projekten: der Flow liefert zusätzlich "sub" = [{Name, Folders:[{Name}]}]. Unterordner "Projekt …" eines Kundenordners werden als "Kunde/Projekt …" gelistet. Schalter: bf_kdoff=1 */
+    try{ if(Array.isArray(j.sub)&&localStorage.getItem("bf_kdoff")!=="1"){ j.sub.forEach(function(e){
+      if(!e||typeof e.Name!=="string"||!Array.isArray(e.Folders)||e.Name.charAt(0)==="_"||e.Name.indexOf("/")>=0) return;
+      e.Folders.forEach(function(f){ var m=f&&typeof f.Name==="string"?f.Name.trim():""; var n=e.Name.trim()+"/"+m;
+        if(/^projekt(\s|$)/i.test(m)&&m.indexOf("/")<0&&n.length<=120&&out.indexOf(n)<0) out.push(n) }) }) } }catch(e){}
     if(out.length>3000) out=out.slice(0,3000);
     out.sort(function(a,b){return a.localeCompare(b,"de",{numeric:true,sensitivity:"base"})});
     return out;
