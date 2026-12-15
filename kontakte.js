@@ -11,7 +11,7 @@ function ktNorm(s){ return String(s==null?"":s).toLowerCase().replace(/\s+/g," "
 var KT_MAIL=/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/;
 var KT_TEL=/(\+|00)?\d[\d\s\/().\-]{6,}\d/;
 var KT_FIRMA=/\b(GmbH|AG|KG|GbR|UG|OHG|mbH|e\.\s?K\.|& Co|Ingenieure|Ingenieurbüro|Planungsbüro|Architekten|Partner|Gruppe|Group|Handwerk|Elektro\w*|Sanitär\w*|Haustechnik|Bau\w*)\b/i;
-var KT_ROLLE=/(leitung|leiter|leiterin|geschäftsführ|bauleit|projekt|planer|planung|ingenieur|architekt|techniker|monteur|sachbearbeit|vertrieb|berater|disponent|einkauf|assistenz|sekretariat|abteilung|prokurist|inhaber|ansprechpartner|zuständig|obermonteur|polier|meister|verkauf|service|innendienst|außendienst|tga|hochbau|elektro|sanitär|heizung|lüftung|kälte)/i;
+var KT_ROLLE=/(leitung|leiter|leiterin|geschäftsführ|bauleit|projekt|planer|planung|ingenieur|architekt|techniker|monteur|sachbearbeit|vertrieb|berater|disponent|einkauf|assistenz|assistent|sekretariat|abteilung|prokurist|inhaber|ansprechpartner|zuständig|obermonteur|polier|meister|verkauf|service|innendienst|außendienst|tga|hochbau|elektro|sanitär|heizung|lüftung|kälte)/i;
 var KT_ANREDE=/^(herrn?|frau|hr\.|fr\.)\s+/i;
 
 function ktClean(text){
@@ -29,9 +29,12 @@ function ktPhoneOf(line){
 function ktIsContactLine(line){ return KT_MAIL.test(line)||!!ktPhoneOf(line) }
 function ktSplitBlocks(text){
   var lines=ktClean(text).split("\n"), blocks=[], cur=[], seen=false, prevC=false;
-  function flush(){ if(cur.length&&seen) blocks.push(cur); cur=[]; seen=false; prevC=false }
-  var all=[]; lines.forEach(function(raw){   /* Einzeiler „Name, Mail, Telefon“ in Teile zerlegen */
-    if(KT_MAIL.test(raw)&&/[;|\t]| {2,}|, /.test(raw)) raw.split(/[;|\t]| {2,}|, /).forEach(function(p){ all.push(p) }); else all.push(raw) });
+  function flush(){ if(cur.length) blocks.push({lines:cur,c:seen}); cur=[]; seen=false; prevC=false }
+  var all=[]; lines.forEach(function(raw0){   /* Einzeiler „Name, Mail, Telefon“, Tabellenzeilen und flach eingefügter Text in Teile zerlegen */
+    var pre=raw0.replace(/\s+(Tel\.?|Telefon|Mobil|Handy|Fax|E-?Mail|Mail|Web|Internet|Homepage)\s*:/gi,"\n$1:").replace(/(\S)\s+((?:D-|DE-)?\d{5}\s+[A-ZÄÖÜ])/g,"$1\n$2").split("\n");
+    pre.forEach(function(raw){
+      if(/\t/.test(raw)) raw.split(/\t+/).forEach(function(p){ all.push(p) });
+      else if((KT_MAIL.test(raw)||pre.length>1)&&/[;|]| {2,}|, /.test(raw)) raw.split(/[;|]| {2,}|, /).forEach(function(p){ all.push(p) }); else all.push(raw) }) });
   all.forEach(function(raw){
     var line=raw.replace(/^[\s>*•\-–]+/,"").trim();
     if(!line){ flush(); return }
@@ -40,7 +43,19 @@ function ktSplitBlocks(text){
     if(!c&&prevC&&seen){ flush() }   /* Textzeile nach einer Mail-/Telefonzeile = neuer Kontakt */
     cur.push(line); if(c){ seen=true; prevC=true } else prevC=false;
   });
-  flush(); return blocks;
+  flush();
+  /* Block ohne Kontaktdaten direkt vor einem Block ohne Namen gehört dazu (Leerzeile mitten im Kontakt) */
+  var out=[];
+  for(var i=0;i<blocks.length;i++){
+    var b=blocks[i];
+    if(!b.c){
+      var nx=blocks[i+1];
+      if(nx&&nx.c&&!ktBlock(nx.lines).n){ blocks[i+1]={lines:b.lines.concat(nx.lines),c:true} }
+      continue;
+    }
+    out.push(b.lines);
+  }
+  return out;
 }
 function ktCap(s){ return s.split(/([\s\-'])/).map(function(w){ return w.length>0&&/[a-zäöüß]/i.test(w.charAt(0))?w.charAt(0).toUpperCase()+w.slice(1):w }).join("") }
 function ktNameFromMail(m){
@@ -118,7 +133,7 @@ function ktLooks(text){
   var t=String(text||""); if(!t||t.length>20000) return false;
   if(/BEGIN:VCARD/i.test(t)) return true;
   if(!KT_MAIL.test(t)&&!/\n.*(\+|00)\d[\d\s\/().\-]{6,}\d/.test(t)) return false;
-  if(t.indexOf("\n")<0&&!/^\s*\S+@\S+\s*$/.test(t)) return false;
+  if(t.indexOf("\n")<0&&!/^\s*\S+@\S+\s*$/.test(t)&&!(KT_MAIL.test(t)&&ktPhoneOf(t.replace(KT_MAIL,""))&&t.length>40)) return false;
   var l=ktParse(t); return l.length>0&&l.some(function(o){ return o.n&&(o.e||o.t) });
 }
 

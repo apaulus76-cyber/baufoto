@@ -1,5 +1,5 @@
 {
-"cache": "baufoto-v160",
+"cache": "baufoto-v161",
 "files": {
 "assistent.js": "017e5eb9784674d953dcefff07aab26345cf8797764d2b3881f0e9180c112cef",
 "ausschnitt.js": "e3eabcd6d17ee1b1f32390f83a0a1ef2ae7e8ebfd6d57e06d47b60ea315ae895",
@@ -111,7 +111,7 @@
 "ki.js": "9b7a6146f699b2f17d9aa2e73482cc7880278a3f987999aee2de17ee1af99995",
 "kollision.js": "f0e31bb4ec6ea59bd506cd1b825b63da40750f0f36ccd2b14dc7790f3581e29f",
 "kolsync.js": "c160133f3056f5683d08fcc05833e79e71f61a06b7f513cf1e95c74fcc355d87",
-"kontakte.js": "f440c7f754aec33a21bd2c59bb6ce302acb2a4d5bb580e17f3d64371024a69e1",
+"kontakte.js": "9b5d687b2c9aacd8556dcb2c9520d4d914055df92a9e1e40df33419cc26a0752",
 "kopieren.js": "1b7f530397ceb118548c30e1a59edcec82cff1ce922bb449ef6e618d4cc1bf4c",
 "links.js": "83f8cd1e6ad1c38e2fd5f9ab5ecbaf38401576140ed5781563500bd16fb5f0d5",
 "logbuch.js": "37f60a59701557596e5bf40101afaee66007a1429459af834a04e4b1098589c6",
