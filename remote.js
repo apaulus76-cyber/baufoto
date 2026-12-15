@@ -7,11 +7,21 @@ function remKey(n,loc){return S.project+"|"+(loc||remLoc())+"|"+n}
 function remListKey(){return "bf_rl|"+S.project+"|"+remLoc()}
 /* Schutz für den Abfrage-Flow: gleiche Abfragen werden zusammengelegt, höchstens 4 gleichzeitig, höchstens 90 pro Minute (Notbremse) */
 var remQ={fly:{},run:0,wait:[],t:[]};
-function remCall(body){
-  var k=JSON.stringify(body||{}), rd=body&&(body.action==="files"||body.action==="file"||body.action==="list");
+/* M1: kurzer Antwort-Speicher für Dateilisten („files“, nur für Aufrufer mit opt.cache, z. B. Notiz-Abgleich in sync2.js): gleiche Liste innerhalb von 10 s nur einmal beim Flow abfragen.
+   Geleert bei jedem Upload und Löschen (remBust), Fehler und 404 werden nie gespeichert. Abschaltbar: store bf_rcoff=1. */
+var remRC={}, remGen=0, REM_TTL=10000;
+function remBust(){ remGen++; remRC={} }
+function remRKey(b){ return [b.project||"",b.location||"",b.area||""].join("\u0001") }
+function remCall(body,opt){   /* opt.cache:true = Liste darf kurz aus dem Speicher kommen (nur für Hintergrund-Abgleiche, nicht für den schnellen Zwei-Geräte-Abgleich) */
+  var k=JSON.stringify(body||{}), act=body&&body.action, rd=act==="files"||act==="file"||act==="list";
+  var cache=act==="files"&&!!(opt&&opt.cache)&&!store.get("bf_rcoff",0), ck=cache?remRKey(body):"";
+  if(cache){ var h=remRC[ck]; if(h&&Date.now()-h.t<REM_TTL){ try{ return Promise.resolve(JSON.parse(h.j)) }catch(e){} } }
   if(rd&&remQ.fly[k]) return remQ.fly[k];
+  var gen=remGen;
   var p=new Promise(function(ok,no){ remQ.wait.push({body:body,ok:ok,no:no}); remPump() });
   if(rd){ remQ.fly[k]=p; var clr=function(){ delete remQ.fly[k] }; p.then(clr,clr) }
+  if(cache) p.then(function(j){ if(j&&gen===remGen){ try{ remRC[ck]={t:Date.now(),j:JSON.stringify(j)} }catch(e){} } },function(){});
+  if(act==="delete"){ var b2=function(){ remBust() }; p.then(b2,b2) }
   return p;
 }
 /* Laufzeit der Flow-Aufrufe (gleitender Mittelwert) und letzte Bedienung: daraus ergibt sich der Takt des Abgleichs */

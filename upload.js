@@ -68,7 +68,7 @@ function sendRaw(cfg,payload,ms){
     if(r.status===400||r.status===413) return "bad";
     if(r.status===404) return "nofolder";
     return "retry";
-  },function(e){clearTimeout(to);return (e&&e.name==="AbortError")?"timeout":"net"});
+  },function(e){clearTimeout(to);return (e&&e.name==="AbortError")?"timeout":"net"}).then(function(x){ try{ if(typeof remBust==="function") remBust() }catch(e){} return x });   /* nach jedem Upload: gespeicherte Dateilisten verwerfen (M1) */
 }
 /* ---------- Nachweis in SharePoint (Abfrage-Flow „files“) und Ordner anlegen ---------- */
 // liefert die Dateiliste eines Ortes, null wenn der Ordner fehlt (404)

@@ -157,14 +157,15 @@ function dictToggle(btn,ta,info){
 
 /* ---------- Datensicherheit: was liegt nur auf diesem Gerät? ---------- */
 function unsynced(){
-  var n=0, oldest=0;
-  var ex=extraPending(); if(ex.n){ n+=ex.n; if(!oldest||ex.oldest<oldest) oldest=ex.oldest; }
-  S.photos.forEach(function(p){ if(p.deleted) return; if(photoState(p)!=="u"){ n++; if(!oldest||p.time<oldest) oldest=p.time; } });
+  var n=0, oldest=0, drafts=0, dOldest=0, rOldest=0;   /* drafts: Notizen, die noch nicht mit „Fertig“ freigegeben sind (n zählt sie weiter mit) */
+  var ex=extraPending(); if(ex.n){ n+=ex.n; if(!oldest||ex.oldest<oldest) oldest=ex.oldest; if(!rOldest||ex.oldest<rOldest) rOldest=ex.oldest; }
+  S.photos.forEach(function(p){ if(p.deleted) return; if(photoState(p)!=="u"){ n++; if(!oldest||p.time<oldest) oldest=p.time; if(!rOldest||p.time<rOldest) rOldest=p.time; } });
   S.notes.forEach(function(x){
     if(x.deleted||noteEmpty(x)) return;
-    if(!x.ready||!noteAllUp(x)){ n++; if(!oldest||x.time<oldest) oldest=x.time; }
+    if(!x.ready||!noteAllUp(x)){ n++; if(!oldest||x.time<oldest) oldest=x.time;
+      if(!x.ready){ drafts++; if(!dOldest||x.time<dOldest) dOldest=x.time; } else if(!rOldest||x.time<rOldest) rOldest=x.time; }
   });
-  return {n:n,oldest:oldest};
+  return {n:n,oldest:oldest,drafts:drafts,draftOldest:dOldest,realOldest:rOldest};
 }
 var wake=null;
 function wakeOn(){
