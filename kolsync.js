@@ -6,9 +6,9 @@
 var ks={pw:"",msg:"",busy:false,t:0};
 function ksPw(){ return ks.pw||store.get("bf_stpwk","")||"" }
 function ksProj(){ return store.get("bf_stproj","")||S.project||"" }
-function ksAll(){ var l=store.get("bf_staff",[]); return Array.isArray(l)?l.filter(function(x){return x&&x.id&&typeof x.n==="string"}).map(function(x){ return {id:String(x.id).slice(0,40),n:x.n.slice(0,60),f:String(x.f||"").slice(0,40),reg:String(x.reg||"").slice(0,30),q:String(x.q||"").slice(0,60),m:+x.m||0,del:x.del?true:undefined} }):[] }
+function ksAll(){ var l=store.get("bf_staff",[]); return Array.isArray(l)?l.filter(function(x){return x&&x.id&&typeof x.n==="string"}).map(function(x){ return {id:String(x.id).slice(0,40),n:x.n.slice(0,60),f:String(x.f||"").slice(0,40),reg:String(x.reg||"").slice(0,30),q:String(x.q||"").slice(0,60),e:String(x.e||"").slice(0,120)||undefined,m:+x.m||0,del:x.del?true:undefined} }):[] }
 function ksMerge(a,b){ var r={}; a.concat(b).forEach(function(x){ if(!r[x.id]||x.m>r[x.id].m) r[x.id]=x }); return Object.keys(r).map(function(k){return r[k]}) }
-function ksSig(l){ return l.slice().sort(function(a,b){return a.id<b.id?-1:1}).map(function(x){return [x.id,x.m,x.del?1:0,x.n,x.f,x.reg,x.q].join("|")}).join("\n") }
+function ksSig(l){ return l.slice().sort(function(a,b){return a.id<b.id?-1:1}).map(function(x){return [x.id,x.m,x.del?1:0,x.n,x.f,x.reg,x.q,x.e||""].join("|")}).join("\n") }
 function ksRemote(P,pw){
   var cfg=getCfg(); if(!cfg||!cfg.listUrl||!online()) return Promise.resolve(null);
   return remCall({action:"files",project:projForFlow(P),location:"",area:TK_AREA}).then(function(j){ return (j&&j.files)||[] },function(e){ if(e&&e.code===404) return []; throw e }).then(function(files){

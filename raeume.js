@@ -102,8 +102,8 @@ function rmCrewTab(pr,p){
   var h='<div class="row" style="gap:6px;margin-bottom:10px"><button type="button" class="tool" data-r="crV" data-v="pr" aria-pressed="'+(rm.crV==="pr")+'" style="flex:1">Kollegen in diesem Projekt</button><button type="button" class="tool" data-r="crV" data-v="int" aria-pressed="'+(rm.crV==="int")+'" style="flex:1">Interne Kollegenliste ('+st.length+')</button></div>';
   if(rm.crV==="pr") return h+'<div class="help" style="margin:0 0 8px">Wer von deinen Kollegen arbeitet an <b>diesem Projekt</b>? Das wird mit dem Team abgeglichen und kommt in den Einsatzbrief. Neue Kollegen legst du in der internen Liste an und übernimmst sie von dort mit „Ins Projekt“.</div>'+rmList(pr,"cr");
   h+='<h3 style="margin:6px 0 6px">Interne Kollegenliste (alle Projekte)</h3><div class="help">Deine Stammliste für alle Projekte. Sie wird verschlüsselt im Team abgelegt und mit allen deinen Geräten abgeglichen (siehe unten). Hier legst du Kollegen einmal an und übernimmst sie mit einem Tipp ins Projekt.</div>'+(typeof ksHtml==='function'?ksHtml():'');
-  h+=st.map(function(x){return '<div class="row" data-sid="'+esc(x.id)+'" style="align-items:center;margin-bottom:6px"><span style="flex:1"><b>'+esc(x.n)+'</b> · '+esc([x.f,x.reg,x.q].filter(Boolean).join(" · "))+'</span><button type="button" class="small" data-r="stUse">Ins Projekt</button><button type="button" class="small danger" data-r="stDel" aria-label="Entfernen">✕</button></div>'}).join("");
-  h+='<div class="row" style="flex-wrap:wrap"><input type="text" id="stN" placeholder="Name" maxlength="60" style="flex:2"><input type="text" id="stF" placeholder="Funktion" maxlength="40" style="flex:1"><input type="text" id="stR" placeholder="Region" maxlength="30" style="flex:1"><input type="text" id="stQ" placeholder="Qualifikation" maxlength="60" style="flex:1"><button type="button" data-r="stAdd">+ Kollege</button></div>';
+  h+=st.map(function(x){return '<div class="row" data-sid="'+esc(x.id)+'" style="align-items:center;margin-bottom:6px"><span style="flex:1"><b>'+esc(x.n)+'</b> · '+esc([x.f,x.reg,x.q,x.e].filter(Boolean).join(" · "))+'</span><button type="button" class="small" data-r="stUse">Ins Projekt</button><button type="button" class="small danger" data-r="stDel" aria-label="Entfernen">✕</button></div>'}).join("");
+  h+='<div class="row" style="flex-wrap:wrap"><input type="text" id="stN" placeholder="Name" maxlength="60" style="flex:2"><input type="text" id="stF" placeholder="Funktion" maxlength="40" style="flex:1"><input type="text" id="stR" placeholder="Region" maxlength="30" style="flex:1"><input type="text" id="stQ" placeholder="Qualifikation" maxlength="60" style="flex:1"><input type="email" id="stE" placeholder="E-Mail" maxlength="120" style="flex:1"><button type="button" data-r="stAdd">+ Kollege</button></div>';
   h+='<div class="field" style="margin-top:12px"><label class="sub">Ich bin (für den Filter „Meine“ bei Aufgaben)</label><select id="stMe" style="width:100%"><option value="">– niemand –</option>'+st.map(function(x){return '<option'+(x.n===me?' selected':'')+'>'+esc(x.n)+'</option>'}).join("")+'</select></div>';
   return h;
 }
@@ -313,13 +313,13 @@ $("pjBody").addEventListener("click",function(e){
   if(a==="crV"){ rm.crV=t.getAttribute("data-v"); pjRender(); return }
   if(a==="stAdd"){
     var n=$("stN").value.trim(); if(!n){toast("Bitte einen Namen eintragen.");return}
-    var l=rmStaffAll(); l.push({id:rmId("st"),n:n.slice(0,60),f:$("stF").value.trim(),reg:$("stR").value.trim(),q:$("stQ").value.trim(),m:Date.now()}); store.set("bf_staff",l); if(typeof ksSoon==="function") ksSoon(); pjRender(); return;
+    var l=rmStaffAll(); l.push({id:rmId("st"),n:n.slice(0,60),f:$("stF").value.trim(),reg:$("stR").value.trim(),q:$("stQ").value.trim(),e:($("stE")?$("stE").value.trim():""),m:Date.now()}); store.set("bf_staff",l); if(typeof ksSoon==="function") ksSoon(); pjRender(); return;
   }
-  if(a==="stDel"){ var sid=t.closest("[data-sid]").getAttribute("data-sid"); store.set("bf_staff",rmStaffAll().map(function(x){ return x.id===sid?{id:x.id,n:x.n,f:x.f,reg:x.reg,q:x.q,m:Date.now(),del:true}:x })); if(typeof ksSoon==="function") ksSoon(); pjRender(); return }
+  if(a==="stDel"){ var sid=t.closest("[data-sid]").getAttribute("data-sid"); store.set("bf_staff",rmStaffAll().map(function(x){ return x.id===sid?{id:x.id,n:x.n,f:x.f,reg:x.reg,q:x.q,e:x.e,m:Date.now(),del:true}:x })); if(typeof ksSoon==="function") ksSoon(); pjRender(); return }
   if(a==="stUse"){
     var s1=rmStaff().filter(function(x){return x.id===t.closest("[data-sid]").getAttribute("data-sid")})[0]; if(!s1) return;
     if(pjLive(p,"cr").some(function(x){return x.n===s1.n})){ toast("Ist schon im Projekt."); return }
-    pjSet(pr,"cr",{id:rmId("cr"),n:s1.n,f:s1.f,reg:s1.reg,q:s1.q}); pjRender(); return;
+    pjSet(pr,"cr",{id:rmId("cr"),n:s1.n,f:s1.f,reg:s1.reg,q:s1.q,e:s1.e||""}); pjRender(); return;
   }
   if(a==="bsNew"){ rm.bsNew={ty:RM_BT[0],d:isoToday()}; rm.out=""; pjRender(); return }
   if(a==="bsCancel"){ rm.bsNew=null; pjRender(); return }
