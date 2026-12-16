@@ -1,5 +1,5 @@
 {
-"cache": "baufoto-v165",
+"cache": "baufoto-v166",
 "files": {
 "assistent.js": "017e5eb9784674d953dcefff07aab26345cf8797764d2b3881f0e9180c112cef",
 "ausschnitt.js": "e3eabcd6d17ee1b1f32390f83a0a1ef2ae7e8ebfd6d57e06d47b60ea315ae895",
@@ -127,7 +127,7 @@
 "notes.js": "c2c668eb85b7e2f6d2a2583284e477dae1a0c75434032aff643be65866e94140",
 "notizbuch.js": "06dad5646d4bb572565a8cf1ef068dc2449074eaf240002db4a130a6510e1e30",
 "notizretter.js": "91bc05186d63ffeb92c8ad7586578e6b6719298270d60df3f666806b0bef0d4e",
-"notizschlank.js": "46236d736f29aedc40fdad956ac22052fa6f0b6610a0a347d9775e45f50a6ea2",
+"notizschlank.js": "8883f0abc43e3950f1617406db904f2099ad646d9efd0c910145cef4d4a2a7a7",
 "offline.js": "3fe1184bacd269e2ef40f1367ed7d8909327cc36a6ee5e89719bdb6bd1a215d3",
 "papierkorb.js": "d585a003bb7c9f06e4ec8c8196dfce24a87cc40d32a7e5767db6dbf643bfd58c",
 "parallel.js": "ab9e406025156b42c6682a0c2b8f5ce8aa4fd13023a0f0451abd3d79646e0905",

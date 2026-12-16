@@ -22,7 +22,7 @@
     var b=document.createElement("button"); b.type="button"; b.id="nsRec"; b.className="small"; b.title="Aus dem Text der Notiz Aufgaben, Termine und Anmerkungen erkennen"; b.textContent="Text erkennen"; top.insertBefore(b,done);
     b.addEventListener("click",function(){
       if(!S.project){ toast("Bitte zuerst ein Projekt wählen."); return }
-      var tx=""; try{ tx=typeof ntTextForCopy==="function"?ntTextForCopy():($("ntText").value||"") }catch(e){} tx=String(tx||"").trim();
+      var tx=""; try{ tx=typeof ntTextForCopy==="function"?ntTextForCopy():($("ntText").value||"") }catch(e){} tx=String(tx||"").replace(/^\[Seite \d+\]\s*$/gm,"").replace(/\n{3,}/g,"\n\n").trim();   /* Seitenmarken sind keine Punkte */
       if(!tx){ toast("Noch kein Text in der Notiz. Schreibe mit dem Textwerkzeug oder unter „Text zur Seite“."); cop.open=true; var ta=$("ntText"); if(ta) ta.focus(); return }
       if(typeof ftOpen!=="function"){ toast("Die Freitext-Erkennung ist nicht verfügbar."); return }
       ftOpen(tx,false);
