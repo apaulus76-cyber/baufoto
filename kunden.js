@@ -63,6 +63,11 @@
   function fillSel(sel){
     var cs=customers(), h='<option value="">Kein Kunde (einzelnes Projekt)</option>';
     cs.forEach(function(k){ h+='<option>'+esc(k)+'</option>' });
+    /* alle übrigen Ordner/Kanäle des Teams, damit auch bestehende Kunden ohne "/"-Projekt wählbar sind */
+    var more=[], seen={}; cs.forEach(function(k){ seen[k]=1 });
+    (S.plist||[]).forEach(function(n){ n=String(n); if(n&&n.indexOf("/")<0&&!seen[n]&&partOk(n)){ seen[n]=1; more.push(n) } });
+    more.sort(function(a,b){ return a.localeCompare(b,"de") });
+    if(more.length){ h+='<optgroup label="Weitere Ordner im Team (als Kunde nutzen)">'; more.forEach(function(k){ h+='<option>'+esc(k)+'</option>' }); h+='</optgroup>' }
     h+='<option value="__new">Neuer Kunde …</option>';
     $("kdSel").innerHTML=h; $("kdSel").value=sel||"";
   }
