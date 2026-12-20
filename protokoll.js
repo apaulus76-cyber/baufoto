@@ -272,7 +272,7 @@ function protBuild(){
   });
 }
 function protDownload(){
-  protBuild().then(function(b){return deliver(b,prot.name,b.type)}).then(function(){var c=tkFromProtocol(S.project,prot.data.aufgaben,prot.name);protTkInfo();protMsg("Word-Datei „"+esc(prot.name)+"“ erstellt. Sie ist noch nicht in Teams abgelegt."+(c?" "+c+" Aufgabe(n) in die Aufgabenliste übernommen.":""),"ok")},function(e){protMsg("Fehler beim Erstellen: "+esc(e.message),"bad")});
+  protBuild().then(function(b){return deliver(b,prot.name,b.type)}).then(function(){var c=tkFromProtocol(S.project,tkProtItems(prot.data,S.project),prot.name);protTkInfo();protMsg("Word-Datei „"+esc(prot.name)+"“ erstellt. Sie ist noch nicht in Teams abgelegt."+(c?" "+c+" Aufgabe(n) in die Aufgabenliste übernommen.":""),"ok")},function(e){protMsg("Fehler beim Erstellen: "+esc(e.message),"bad")});
 }
 function protUpload(){
   var cfg=getCfg(); if(!cfg){protMsg("Der Flow ist nicht eingerichtet (Einstellungen).","bad");return}
@@ -365,7 +365,7 @@ function protPreview(){
       var u=URL.createObjectURL(bl); prot.urls.push(u); var cap=(prot.data.bilder[i]&&prot.data.bilder[i].text)||(p?(p.loc+(p.note?", "+p.note:"")):("Grundriss "+it.fl.name)); return {url:u,text:cap};
     });
   })).then(function(imgs){
-    var nTk=tkFromProtocol(S.project,prot.data.aufgaben,prot.name||"protokoll",true);   // neue Aufgaben aus dem Protokoll sofort in die Aufgabenliste (vorhandene bleiben unverändert)
+    var nTk=tkFromProtocol(S.project,tkProtItems(prot.data,S.project),prot.name||"protokoll",true);   // neue Aufgaben aus dem Protokoll sofort in die Aufgabenliste (vorhandene bleiben unverändert)
     if(nTk){ try{ protTkInfo(); tkBar(); if(typeof tkRender==="function") tkRender() }catch(e){} protMsg(nTk+" neue Aufgabe"+(nTk>1?"n":"")+" aus dem Protokoll in die Aufgabenliste übernommen.","ok") }
     var d=protDataOut();
     $("protPrevBody").innerHTML=protPreviewHtml(d,prot.nr,S.project,imgs);

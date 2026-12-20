@@ -41,7 +41,7 @@
   var oo2=window.openProt; window.openProt=function(){ mtDirty=false; var r=oo2.apply(this,arguments); var t=document.getElementById("protMailTxt"); if(t) t.value=""; return r };
   function body(){ var t=document.getElementById("protMailTxt"); return (!txtOff()&&t&&t.value.trim())?t.value:autoBody() }
   function after(){
-    var c=0; try{ c=tkFromProtocol(S.project,prot.data.aufgaben,prot.name); protTkInfo() }catch(e){}
+    var c=0; try{ c=tkFromProtocol(S.project,tkProtItems(prot.data,S.project),prot.name); protTkInfo() }catch(e){}
     protMsg("Protokoll „"+esc(prot.name)+"“ bereitgestellt. Es ist noch nicht in Teams abgelegt."+(c?" "+c+" Aufgabe(n) übernommen.":""),"ok");
   }
   b.addEventListener("click",function(){

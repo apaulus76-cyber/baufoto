@@ -31,6 +31,19 @@ function tkUpdate(pr,id,f){
   Object.keys(f).forEach(function(k){t[k]=f[k]}); t.m=Date.now(); tkWrite(pr,d);
 }
 /* Aufgaben aus einem Protokoll-JSON übernehmen: vorhandene aktualisieren (z. B. auf erledigt), neue anlegen */
+/* Datum aus dem Protokoll (TT.MM.JJJJ) als ISO-Datum, damit Fristen im Cockpit als überfällig erkannt werden; anderes bleibt unverändert */
+function tkIsoIn(b){ b=String(b||"").trim(); var m=/^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})$/.exec(b); if(!m) return b; var y=+m[3]; if(y<100) y+=2000; return y+"-"+pad(+m[2])+"-"+pad(+m[1]) }
+/* Aufgaben und Besprechungspunkte mit Verantwortlichem oder Frist (offen) als gemeinsame Liste für die Übernahme */
+function tkProtItems(data,pr){
+  var out=((data&&data.aufgaben)||[]).slice();
+  ((data&&data.punkte)||[]).forEach(function(p){
+    if(!p||!(p.verantwortlich||p.bis)) return; var was=String(p.thema||"").trim(); if(!was) return;
+    if(tkStatus(p.status)==="erledigt"){ var have=false; try{ have=!!(pr&&tkFind(tkData(pr).list,was,p.verantwortlich)) }catch(e){} if(!have) return }   /* erledigter Punkt: nur eine vorhandene Aufgabe abschließen, keine neue anlegen */
+    if(out.some(function(a){ return tkNorm(a.was)===tkNorm(was) })) return;
+    out.push({was:was,wer:p.verantwortlich||"",bis:p.bis||"",status:p.status||"offen"});
+  });
+  return out;
+}
 function tkFromProtocol(pr,arr,src,addOnly){
   var d=tkData(pr), changed=0;
   (arr||[]).forEach(function(a){
@@ -38,9 +51,9 @@ function tkFromProtocol(pr,arr,src,addOnly){
     var st=tkStatus(a.status), ex=tkFind(d.list,was,a.wer);
     if(ex){
       if(addOnly) return;
-      var wer=String(a.wer||"").trim()||ex.wer, bis=String(a.bis||"").trim()||ex.bis;
+      var wer=String(a.wer||"").trim()||ex.wer, bis=tkIsoIn(a.bis)||ex.bis;
       if(ex.status!==st||ex.wer!==wer||ex.bis!==bis){ex.status=st;ex.wer=wer;ex.bis=bis;ex.m=Date.now();changed++}
-    } else { d.list.push({id:tkNewId(),was:was.slice(0,300),wer:String(a.wer||"").trim().slice(0,80),bis:String(a.bis||"").trim().slice(0,40),status:st,m:Date.now(),src:src||"protokoll"}); changed++; }
+    } else { d.list.push({id:tkNewId(),was:was.slice(0,300),wer:String(a.wer||"").trim().slice(0,80),bis:tkIsoIn(a.bis).slice(0,40),status:st,m:Date.now(),src:src||"protokoll",orig:(/^P?(\d{3})/.exec(String(src||""))?"pt:"+/^P?(\d{3})/.exec(String(src||""))[1]:"")}); changed++; }
   });
   if(changed) tkWrite(pr,d);
   return changed;

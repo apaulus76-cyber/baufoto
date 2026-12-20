@@ -4,7 +4,7 @@
    Ein Tipp auf den runden Knopf unten rechts öffnet es von jeder Ansicht aus. Du schreibst, ohne ein Projekt zu wählen, und ordnest die Notiz
    später zu: als Projektnotiz und/oder als Aufgabe. Die Einträge liegen auf dem Gerät (Schlüssel bf_nbook, vom allgemeinen Geräteabgleich ausgenommen) und werden auf Wunsch verschlüsselt zwischen deinen Geräten abgeglichen. */
 (function(){
-  var KEY="bf_nbook", TY=[["telefonat","Telefonat"],["gespraech","Gespräch"],["notiz","Notiz"]], nb={f:"open",k:"notiz",edit:null,sure:null,focus:"",syncMsg:"",busy:false,t:null};
+  var KEY="bf_nbook", TY=[["telefonat","Telefonat"],["gespraech","Gespräch"],["notiz","Notiz"]], nb={f:"open",fk:"",fp:"",pr:null,k:"notiz",edit:null,sure:null,focus:"",syncMsg:"",busy:false,t:null};
   var AREA="Aufgaben", RE=/^Notizbuch_r(\d+)\.json$/i;
   function tyName(k){ for(var i=0;i<TY.length;i++) if(TY[i][0]===k) return TY[i][1]; return "Notiz" }
   function iso(t){ return new Date(t||Date.now()).toISOString() }
@@ -125,7 +125,7 @@
     var act=x.projectId?"":'<div class="row" style="align-items:center;flex-wrap:wrap;margin-top:6px"><select class="nbpr" aria-label="Projekt" style="flex:1;min-width:140px"><option value="">Projekt wählen …</option>'+opts+'</select><button type="button" class="small" data-nb="tonote">Als Notiz</button><button type="button" class="small" data-nb="totask">Als Aufgabe</button><button type="button" class="small" data-nb="toboth">Beides</button></div>';
     return '<div class="rmc" data-id="'+x.id+'"><div class="row" style="align-items:center"><b>'+esc(tyName(x.type))+(x.contact?' · '+esc(x.contact):'')+'</b><span class="help" style="margin:0 0 0 auto">'+when(ms(x.createdAt))+'</span></div><div style="white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0">'+esc(x.text)+'</div>'
       +(x.callback?'<div class="help" style="margin:2px 0;color:'+(x.callbackDone?'#1E7A3C':'#B3261E')+'"><b>'+(x.callbackDone?'Rückruf erledigt':'Rückruf offen')+'</b> <button type="button" class="small" data-nb="rc">'+(x.callbackDone?'wieder offen':'erledigt')+'</button></div>':'')
-      +done+act+'<div class="row" style="margin-top:6px"><button type="button" class="small" data-nb="edit">Bearbeiten</button><button type="button" class="small danger" data-nb="del">'+(nb.sure===x.id?'Wirklich löschen?':'Löschen')+'</button></div></div>';
+      +done+act+(x.projectId&&x.transfer==="note"?'<div class="row" style="margin-top:6px"><button type="button" class="small" data-nb="mktask">Aufgabe daraus machen</button></div>':'')+'<div class="row" style="margin-top:6px"><button type="button" class="small" data-nb="edit">Bearbeiten</button><button type="button" class="small danger" data-nb="del">'+(nb.sure===x.id?'Wirklich löschen?':'Löschen')+'</button></div></div>';
   }
   function syncBox(){
     var p=pw(), pr=store.get("bf_nbooksync|pr",""), st=store.get("bf_nbooksync",{});
@@ -137,16 +137,38 @@
     return h;
   }
   function renderSync(){ var b=document.getElementById("nbSyncBox"); if(!b) return; var w=document.createElement("div"); w.innerHTML=syncBox(); var n=w.firstChild; n.open=b.open; b.replaceWith(n) }
+  /* Gemeinsame Liste: Notizbuch-Einträge und Projektnotizen, mit Filtern nach Art und Projekt */
+  function projNotes(l){
+    var seen={}; l.forEach(function(x){ if(x.projectId&&x.transfer!=="task") seen[x.projectId+"|"+x.text]=1 });
+    return (S.notes||[]).filter(function(n){ return n&&!n.deleted&&n.project&&!seen[n.project+"|"+(n.text||"")] });
+  }
+  function listView(l){
+    var rows=[];
+    l.forEach(function(x){ rows.push({t:ms(x.createdAt),k:x.type,pr:x.projectId,x:x}) });
+    projNotes(l).forEach(function(n){ rows.push({t:n.time||0,k:"proj",pr:n.project,n:n}) });
+    var prs=[]; rows.forEach(function(r){ if(r.pr&&prs.indexOf(r.pr)<0) prs.push(r.pr) }); prs.sort(function(a,b){ return a.localeCompare(b,"de") });
+    var kinds=[["","Alle"],["telefonat","Telefonate"],["gespraech","Gespräche"],["notiz","Notizen"],["proj","Projektnotizen"]];
+    var shown=rows.filter(function(r){ return (!nb.fk||r.k===nb.fk)&&(!nb.fp||r.pr===nb.fp) }).sort(function(a,b){ return b.t-a.t }).slice(0,200);
+    var h='<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">'+kinds.map(function(k){ return '<button type="button" class="small'+(nb.fk===k[0]?' primary':'')+'" data-nb="fk" data-k="'+k[0]+'" aria-pressed="'+(nb.fk===k[0])+'">'+k[1]+'</button>' }).join("")+'</div>'
+      +'<select id="nbFp" aria-label="Projekt filtern" style="width:100%;margin-bottom:8px"><option value="">Alle Projekte</option>'+prs.map(function(p){ return '<option value="'+esc(p)+'"'+(p===nb.fp?" selected":"")+'>'+esc(p)+'</option>' }).join("")+'</select>';
+    if(!shown.length) return h+'<div class="empty">Keine Einträge für diesen Filter.</div>';
+    return h+shown.map(function(r){
+      if(r.x) return card(r.x);
+      var n=r.n, tx=String(n.text||"").trim();
+      return '<div class="rmc" data-nid="'+esc(n.id)+'"><div class="row" style="align-items:center"><b>Projektnotiz · '+esc(n.project)+'</b><span class="help" style="margin:0 0 0 auto">'+when(n.time||0)+'</span></div><div style="margin:4px 0">'+esc(n.title||"Notiz")+'</div>'+(tx?'<div class="help" style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(tx.slice(0,240))+'</div>':'')+'<div class="row" style="margin-top:6px"><button type="button" class="small" data-nb="opennote">Öffnen</button></div></div>';
+    }).join("");
+  }
   function render(){
     var b=document.getElementById("nbBody"); if(!b) return;
-    var keep=document.getElementById("nbTxt")?document.getElementById("nbTxt").value:"", kw=document.getElementById("nbWho")?document.getElementById("nbWho").value:"", krc=document.getElementById("nbRc")?document.getElementById("nbRc").checked:false;
-    var l=live().sort(function(a,c){ return ms(c.createdAt)-ms(a.createdAt) }), f=nb.f, shown=l.filter(function(x){ return f==="all"||(f==="open"?!x.projectId:!!x.projectId) });
+    var prSel=document.getElementById("nbPr"); if(prSel) nb.pr=prSel.value; var keep=document.getElementById("nbTxt")?document.getElementById("nbTxt").value:"", kw=document.getElementById("nbWho")?document.getElementById("nbWho").value:"", krc=document.getElementById("nbRc")?document.getElementById("nbRc").checked:false;
+    var l=live().sort(function(a,c){ return ms(c.createdAt)-ms(a.createdAt) }), f=nb.f, shown=l.filter(function(x){ return f==="list"?false:f==="all"||(f==="open"?!x.projectId:!!x.projectId) });
     var h='<div class="rmc"><div class="row" style="margin-bottom:6px">'+TY.map(function(k){ return '<button type="button" class="small'+(nb.k===k[0]?' primary':'')+'" data-nb="kind" data-k="'+k[0]+'" aria-pressed="'+(nb.k===k[0])+'">'+k[1]+'</button>' }).join("")+'</div>'
       +'<input type="text" id="nbWho" maxlength="80" placeholder="Mit wem? (Name, Firma – optional)" style="width:100%;margin-bottom:6px" value="'+esc(kw)+'">'
+      +'<select id="nbPr" aria-label="Projekt" style="width:100%;margin-bottom:6px"><option value="">Projekt später zuordnen</option>'+projects().map(function(p){ var cur=nb.pr===null?S.project:nb.pr; return '<option value="'+esc(p)+'"'+(p===cur?" selected":"")+'>'+esc(p)+'</option>' }).join("")+'</select>'
       +'<textarea id="nbTxt" rows="5" maxlength="4000" placeholder="Was wurde besprochen oder vereinbart? Einfach losschreiben …" style="width:100%">'+esc(keep)+'</textarea>'
       +'<div class="row" style="align-items:center"><label class="chk" style="margin:0"><input type="checkbox" id="nbRc"'+(krc?' checked':'')+'> Rückruf nötig</label><button type="button" class="primary" id="nbSave" style="margin-left:auto">Notiz sichern</button></div><div class="help" id="nbMsg" style="margin:4px 0 0"></div></div>'
-      +'<div class="row" style="margin:10px 0 6px">'+[["open","Noch zuzuordnen ("+open().length+")"],["done","Zugeordnet"],["all","Alle"]].map(function(a){ return '<button type="button" class="small'+(f===a[0]?' primary':'')+'" data-nb="flt" data-f="'+a[0]+'" aria-pressed="'+(f===a[0])+'">'+a[1]+'</button>' }).join("")+'</div>'
-      +(shown.length?shown.map(card).join(""):'<div class="empty">'+(f==="open"?"Nichts offen. Alle Notizen sind zugeordnet.":"Keine Einträge.")+'</div>')
+      +'<div class="row" style="margin:10px 0 6px">'+[["open","Noch zuzuordnen ("+open().length+")"],["done","Zugeordnet"],["list","Alle Notizen"]].map(function(a){ return '<button type="button" class="small'+(f===a[0]?' primary':'')+'" data-nb="flt" data-f="'+a[0]+'" aria-pressed="'+(f===a[0])+'">'+a[1]+'</button>' }).join("")+'</div>'
+      +(f==="list"?listView(l):shown.length?shown.map(card).join(""):'<div class="empty">'+(f==="open"?"Nichts offen. Alle Notizen sind zugeordnet.":"Keine Einträge.")+'</div>')
       +syncBox();
     b.innerHTML=h; badge();
   }
@@ -161,7 +183,7 @@
   }
   function toTask(x,pr){
     var first=String(x.text).split(/\n/)[0].trim(), was=(first||x.text).slice(0,300); if(x.contact) was=(was+" ("+x.contact+")").slice(0,300);
-    return tkAdd(pr,{was:was,wer:"",bis:"",src:"notizbuch"});
+    var t=tkAdd(pr,{was:was,wer:"",bis:"",src:"notizbuch"}); if(t&&typeof tkUpdate==="function") tkUpdate(pr,t.id,{orig:"nb:"+x.id}); return t;
   }
   function transfer(c,how){
     var x=entry(c), sel=c.querySelector(".nbpr"), pr=sel?sel.value:""; if(!x) return;
@@ -179,14 +201,18 @@
     if(e.target.id==="nbClose"){ hide(); return }
     if(e.target.id==="nbSave"){
       var t=document.getElementById("nbTxt").value.trim(); if(!t){ msg("Bitte etwas schreiben."); return }
-      var a=all(), now=iso(); a.push({id:id(),type:nb.k,title:titleOf(t),text:t.slice(0,4000),contact:document.getElementById("nbWho").value.trim().slice(0,80),callback:document.getElementById("nbRc").checked,callbackDone:false,createdAt:now,updatedAt:now,projectId:"",transfer:"",del:false}); put(a); dirty();
+      var a=all(), now=iso(); a.push({id:id(),type:nb.k,title:titleOf(t),text:t.slice(0,4000),contact:document.getElementById("nbWho").value.trim().slice(0,80),callback:document.getElementById("nbRc").checked,callbackDone:false,createdAt:now,updatedAt:now,projectId:"",transfer:"",del:false}); var pS=document.getElementById("nbPr"), pr0=pS?pS.value:""; nb.pr=pr0; put(a); dirty();
+      if(pr0){ var nx=a[a.length-1]; Promise.resolve(toNote(nx,pr0)).then(function(){ upd(nx.id,{projectId:pr0,transfer:"note"}); render(); msg("Gesichert und in „"+pr0+"“ abgelegt. Mit „Aufgabe daraus machen“ wird eine Aufgabe daraus."); try{ if(S.project===pr0&&typeof renderAll==="function") renderAll() }catch(e3){} }).catch(function(){ msg("Gesichert, aber nicht im Projekt abgelegt. Du findest die Notiz unter „Noch zuzuordnen“.") }) }
       document.getElementById("nbTxt").value=""; document.getElementById("nbWho").value=""; document.getElementById("nbRc").checked=false; render(); msg("Gesichert. Du findest die Notiz unter „Noch zuzuordnen“."); setTimeout(function(){ var q=document.getElementById("nbTxt"); if(q) q.focus() },30); return;
     }
     var b=e.target.closest("[data-nb]"); if(!b) return; var a2=b.getAttribute("data-nb"), c=b.closest("[data-id]");
     if(a2==="kind"){ nb.k=b.getAttribute("data-k"); render(); return }
+    if(a2==="fk"){ nb.fk=b.getAttribute("data-k"); render(); return }
+    if(a2==="opennote"){ var nn=(S.notes||[]).filter(function(q){ return q.id===(c?c.getAttribute("data-nid"):"") })[0]; if(!nn) return; hide(); try{ if(nn.project!==S.project&&typeof pickProject==="function") pickProject(nn.project); openNote(nn) }catch(e4){ toast("Öffnen nicht möglich.") } return }
     if(a2==="flt"){ nb.f=b.getAttribute("data-f"); nb.sure=null; render(); return }
     if(a2==="pw"){ var v=document.getElementById("nbPw").value; if(v&&v.length<6){ setMsg("Das Kennwort braucht mindestens 6 Zeichen.",true); return } if(v) store.set("bf_nbookpw",v); var w=document.getElementById("nbWant"); if(w&&w.value&&!store.get("bf_nbooksync|pr","")) store.set("bf_nbooksync|want",w.value); if(!pw()){ setMsg("Bitte ein Kennwort eingeben.",true); return } dirty(); sync(true).then(renderSync); return }
     if(a2==="sync"){ var w2=document.getElementById("nbWant"); if(w2&&w2.value&&!store.get("bf_nbooksync|pr","")) store.set("bf_nbooksync|want",w2.value); sync(true); return }
+    if(a2==="mktask"&&c){ var xm=entry(c); if(xm&&xm.projectId){ var tt=toTask(xm,xm.projectId); upd(xm.id,{transfer:"both"}); toast(tt?"Aufgabe in „"+xm.projectId+"“ angelegt.":"Diese Aufgabe gibt es schon."); render(); try{ if(typeof tkBar==="function") tkBar() }catch(e5){} } return }
     if(!c) return; var x=entry(c); if(!x) return;
     if(a2==="tonote") transfer(c,"note"); else if(a2==="totask") transfer(c,"task"); else if(a2==="toboth") transfer(c,"both");
     else if(a2==="edit"){ nb.edit=x.id; render() }
@@ -200,5 +226,6 @@
     if(e.key==="Escape"){ hide(); e.stopPropagation() }
     else if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&e.target&&e.target.id==="nbTxt"){ var s=document.getElementById("nbSave"); if(s) s.click() }
   },true);
+  document.addEventListener("change",function(e){ if(e.target&&e.target.id==="nbFp"){ nb.fp=e.target.value; render() } });
   fab(); badge();
 })();
