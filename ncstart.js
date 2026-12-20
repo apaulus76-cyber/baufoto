@@ -38,7 +38,7 @@ function ncStart(){
   if(!ncWin()){ toast("Der Netzwerkcheck läuft nur am Windows-Laptop, nicht am iPad."); return }
   var kd=ncKd(itV("it.kd")||pr); if(!itV("it.kd")) itSet("it.kd",kd);   /* Kd.-Nr. = Projektname, außer es ist schon eine eingetragen */
   nc.watch={pr:pr,kd:kd,t0:Date.now(),seen:{}}; nc.msg="Netzwerkcheck für „"+pr+"“ gestartet. Chrome fragt beim ersten Mal, ob die App geöffnet werden darf: „Öffnen“ und am besten „Immer erlauben“. BauLog wartet auf das Ergebnis …"; ncPaint();
-  try{ var a=document.createElement("a"); a.href="baulognc:start?kd="+encodeURIComponent(kd); a.rel="noopener"; document.body.appendChild(a); a.click(); a.remove() }catch(e){ location.href="baulognc:start?kd="+encodeURIComponent(kd) }
+  window.bfNoUnload=true; setTimeout(function(){ window.bfNoUnload=false },4000); try{ var a=document.createElement("a"); a.href="baulognc:start?kd="+encodeURIComponent(kd); a.rel="noopener"; document.body.appendChild(a); a.click(); a.remove() }catch(e){ location.href="baulognc:start?kd="+encodeURIComponent(kd) }
   ncLoop();
 }
 function ncLoop(){ clearTimeout(nc.timer); if(!nc.watch) return; if(Date.now()-nc.watch.t0>90*60000){ nc.msg="Kein Ergebnis nach 90 Minuten. Mit „Ergebnis jetzt einlesen“ kannst du es von Hand holen."; nc.watch=null; ncPaint(); return } nc.timer=setTimeout(function(){ ncPoll().then(ncLoop,ncLoop) },8000) }

@@ -138,7 +138,7 @@ function flushAll(){
 // Beim Schließen: erst alles sichern. Die Warnung des Browsers (Text und Knöpfe sind vom Browser fest vorgegeben) kommt nur,
 // wenn wirklich etwas offen ist: ein Foto-Editor mit nicht übernommenen Änderungen oder ein laufender Upload.
 window.addEventListener("beforeunload",function(e){
-  flushAll(); var ed=$("editor")&&!$("editor").hidden;
+  flushAll(); if(window.bfNoUnload) return; var ed=$("editor")&&!$("editor").hidden;
   if(ed||(S.pumping&&unsynced().n)){ e.preventDefault(); e.returnValue=""; }
 });
 window.addEventListener("pagehide",function(){ flushAll() });
