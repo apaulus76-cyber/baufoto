@@ -19,7 +19,7 @@ function kiFlow(prov,text){
     clearTimeout(to);
     return r.text().then(function(t){ var j=null; try{ j=JSON.parse(t) }catch(e){}
       if(r.status===200&&j&&j.ok&&typeof j.text==="string") return j.text;
-      throw new Error(r.status===401?"Schlüssel passt nicht zum Flow (oder der Fall „ki“ fehlt im Kalender-Flow).":r.status===202?"Schlüssel passt nicht zum Flow.":r.status===400?"Der Flow hat die Anfrage abgelehnt (Status 400). Vermutlich steht unter Optionen bei „Adresse BauLog-KI“ die Adresse eines anderen Flows: Feld leeren und speichern, dann wird die Kalender-Adresse genutzt.":"Die KI hat nicht geantwortet (Status "+r.status+")."); });
+      throw new Error(r.status===401?"Schlüssel passt nicht zum Flow (oder der Fall „ki“ fehlt im Kalender-Flow).":r.status===202?"Schlüssel passt nicht zum Flow.":(r.status===400||r.status===502)?"Der KI-Dienst im Flow ist ausgefallen (Status "+r.status+"). Häufigster Grund: das monatliche Copilot-/AI-Builder-Guthaben ist verbraucht. Die Notizen bleiben stehen, die einfache Erkennung ohne KI funktioniert weiter.":"Die KI hat nicht geantwortet (Status "+r.status+")."); });
   },function(e){ clearTimeout(to); throw new Error(e&&e.name==="AbortError"?"Keine Antwort nach 2 Minuten.":"Keine Verbindung zum Flow.") });
 }
 /* Antwort kann in ```json … ``` stehen: herauslösen */
