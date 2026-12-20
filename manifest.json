@@ -1,5 +1,5 @@
 {
-"cache": "baufoto-v173",
+"cache": "baufoto-v174",
 "files": {
 "assistent.js": "017e5eb9784674d953dcefff07aab26345cf8797764d2b3881f0e9180c112cef",
 "ausschnitt.js": "e3eabcd6d17ee1b1f32390f83a0a1ef2ae7e8ebfd6d57e06d47b60ea315ae895",
@@ -110,7 +110,7 @@
 "kalender2.js": "bc152def9e9a5e1cfa0e73a944a49b432c7e82eb9550a5d9af7885264f10db5b",
 "kamera.js": "b7b829f1106a2c3922b3841fbcf136ca9762e917296ba8635f0e6c43ad217c5a",
 "katalog.js": "d11f708fe1f7e4aafc2b67fd9cd0502f741b007c76aa6b9f9205218345d25432",
-"ki.js": "9b7a6146f699b2f17d9aa2e73482cc7880278a3f987999aee2de17ee1af99995",
+"ki.js": "f6d93428cdf0690d9ddc5e942b236c020e231f26bebfb83c0e72623d5b125c69",
 "kollision.js": "f0e31bb4ec6ea59bd506cd1b825b63da40750f0f36ccd2b14dc7790f3581e29f",
 "kolsync.js": "20ea4238773cc2ec619e1f7b77aeec137fbd6687fdfffffc33c3bd398e320653",
 "kontakte.js": "9b5d687b2c9aacd8556dcb2c9520d4d914055df92a9e1e40df33419cc26a0752",
