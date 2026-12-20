@@ -79,8 +79,10 @@
   function parseIn(str,u){ var t=nz(str).trim().replace(",","."); if(!t) return null; var v=parseFloat(t); if(isNaN(v)) return null; return Math.round(v*(u==="m"?1000:u==="cm"?10:1)) }
   function ensure(p){ if(!p.mc) p.mc={}; var keep=[]; (p.dims||[]).forEach(function(d){ if(d.man||hasAny(p,d)){ d.man=1; keep.push(d) } }); if(keep.length!==(p.dims||[]).length) p.dims=keep; return p }
   function hasAny(p,d){ var k; for(k in (p.mc||{})) if(k===d.id||k.indexOf(d.id+"|")===0) return true; return false }
-  function rooms(p){ return Array.isArray(p.mcRooms)?p.mcRooms:[] }
-  function cells(p,d){ var r=rooms(p); return r.length?r.map(function(n){ return {k:d.id+"|"+n,r:n} }):[{k:d.id,r:""}] }
+  function areaOf(p,d){ var best=null; (p.mcAreas||[]).forEach(function(a){ if(d.x>=a.x&&d.x<=a.x+a.w&&d.y>=a.y&&d.y<=a.y+a.h&&a.rooms&&a.rooms.length&&(!best||a.w*a.h<best.w*best.h)) best=a }); return best }
+  function rooms(p,d){ var a=d?areaOf(p,d):null; if(a) return a.rooms; return (d&&Array.isArray(p.mcRooms))?p.mcRooms:[] }
+  function anyRooms(p){ return (p.mcAreas||[]).length>0||(Array.isArray(p.mcRooms)&&p.mcRooms.length>0) }
+  function cells(p,d){ var r=rooms(p,d); return r.length?r.map(function(n){ return {k:d.id+"|"+n,r:n} }):[{k:d.id,r:""}] }
   function soll(p,d){ if(d.so!=null) return d.so; var e=p.mc&&p.mc[d.id]; return e&&e.soll!=null?e.soll:d.v }
   function cst(p,d,k){ var e=p.mc&&p.mc[k]; if(!e) return "o"; if(e.ok) return "g"; if(e.ist!=null) return Math.abs(e.ist-soll(p,d))<=tol()?"g":"r"; return "o" }
   function state(p,d){ var cs=cells(p,d).map(function(c){ return cst(p,d,c.k) }); if(cs.indexOf("r")>=0) return "r"; return cs.every(function(x){ return x==="g" })?"g":"o" }
@@ -93,7 +95,7 @@
   st.textContent="#pvMcL{position:absolute;left:0;top:0;width:0;height:0}.mcb{position:absolute;transform:translate(-50%,-50%);border:calc(2px*var(--inv)) solid #667085;background:rgba(102,112,133,.08);border-radius:calc(4px*var(--inv));padding:0;min-width:calc(30px*var(--inv));min-height:calc(22px*var(--inv));cursor:pointer;color:#111;touch-action:none}"
     +".mcb.g{border-color:#2e7d32;background:rgba(46,125,50,.10)}.mcb.r{border-color:#b3261e;background:rgba(179,38,30,.12)}.mcb.sel{outline:calc(3px*var(--inv)) solid #1f6fd1}"
     +".mcb i{position:absolute;left:50%;top:100%;transform:translateX(-50%);white-space:nowrap;font:700 calc(13px*var(--inv))/1.2 system-ui,sans-serif;font-style:normal;background:#fff;border:calc(1px*var(--inv)) solid currentColor;border-radius:calc(4px*var(--inv));padding:0 calc(3px*var(--inv));pointer-events:none;color:#667085}"
-    +".mcb.g i{color:#2e7d32}.mcb.r i{color:#b3261e}.mcb.c i{color:#a15c00}.pvstage.mcadd{cursor:crosshair}"
+    +".mcb.g i{color:#2e7d32}.mcb.r i{color:#b3261e}.mcb.c i{color:#a15c00}.pvstage.mcadd,.pvstage.mcdraw{cursor:crosshair}.mca{position:absolute;border:calc(2px*var(--inv)) dashed #1f6fd1;background:rgba(31,111,209,.06);pointer-events:none}.mca b{position:absolute;left:0;top:calc(-26px*var(--inv));pointer-events:auto;cursor:pointer;background:#1f6fd1;color:#fff;font:700 calc(13px*var(--inv))/1.2 system-ui,sans-serif;padding:calc(3px*var(--inv)) calc(7px*var(--inv));border-radius:calc(5px*var(--inv));white-space:nowrap}"
     +"#mcBar{font-size:13px;margin:4px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}#mcBar b{font-weight:700}#mcSheet{position:fixed;left:0;right:0;bottom:0;z-index:8000;background:var(--surface,#fff);color:var(--ink,#1a1a1a);box-shadow:0 -4px 24px rgba(0,0,0,.25);border-radius:16px 16px 0 0;padding:12px 14px 16px;max-width:560px;margin:0 auto;max-height:80vh;overflow:auto}"
     +"#mcSheet input,#mcSheet select{width:100%;font:inherit;min-height:44px;padding:4px 8px;box-sizing:border-box}#mcSheet .rw{display:grid;grid-template-columns:110px 1fr;gap:8px;align-items:center;margin:6px 0}#mcSheet .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}#mcSheet .acts button{min-height:46px;flex:1;min-width:96px}"
     +"#mcSheet .rr{display:grid;grid-template-columns:1fr 110px 54px 64px;gap:6px;align-items:center;margin:4px 0}#mcSheet .rr button{min-height:44px}#mcSheet .rr button.on{background:#2e7d32;color:#fff}";
@@ -104,19 +106,19 @@
   function paint(){
     var p=pv.plan; layer.hidden=!on||!p; var bar=document.getElementById("mcBar");
     if(!p||!on){ layer.innerHTML=""; if(bar) bar.hidden=true; stg.classList.remove("mcadd"); return }
-    ensure(p); var dims=p.dims||[], rs=rooms(p);
-    stg.classList.toggle("mcadd",adding);
-    layer.innerHTML=dims.map(function(d){
+    ensure(p); var dims=p.dims||[];
+    stg.classList.toggle("mcadd",adding); stg.classList.toggle("mcdraw",drawing);
+    layer.innerHTML=(p.mcAreas||[]).map(function(a){ return '<div class="mca" style="left:'+(a.x*p.w)+'px;top:'+(a.y*p.h)+'px;width:'+(a.w*p.w)+'px;height:'+(a.h*p.h)+'px"><b data-a="'+a.id+'">'+esc(a.name)+' · '+(a.rooms||[]).length+' Räume</b></div>' }).join("")+dims.map(function(d){
       var s=state(p,d), e=d.so!=null&&d.so!==d.v, lab="", cs=cells(p,d);
-      if(rs.length){ var dn=cs.filter(function(c){ return cst(p,d,c.k)!=="o" }).length; lab=(e?"▲ "+fmt(soll(p,d),d.u)+"  ":"")+dn+"/"+cs.length }
+      if(rooms(p,d).length){ var dn=cs.filter(function(c){ return cst(p,d,c.k)!=="o" }).length; lab=(e?"▲ "+fmt(soll(p,d),d.u)+"  ":"")+dn+"/"+cs.length }
       else { var c=p.mc[d.id]; if(c&&c.ist!=null) lab=(e?"▲ ":"")+fmt(soll(p,d),d.u)+" → "+fmt(c.ist,d.u)+(c.ok&&s==="g"&&Math.abs(c.ist-soll(p,d))>tol()?" ✓":""); else if(c&&c.ok) lab=fmt(soll(p,d),d.u)+" ✓"; else lab=(e?"▲ ":"")+fmt(soll(p,d),d.u) }
       return '<button type="button" class="mcb '+s+(e?" c":"")+(selId===d.id?" sel":"")+'" data-d="'+d.id+'" aria-label="Maß '+esc(d.t)+'" style="left:'+(d.x*p.w)+'px;top:'+(d.y*p.h)+'px;width:'+Math.max(d.w*p.w,4)+'px;height:'+Math.max(d.h*p.h,4)+'px"><i>'+esc(lab)+'</i></button>';
     }).join("");
     if(!bar){ bar=document.createElement("div"); bar.id="mcBar"; stg.parentNode.insertBefore(bar,stg) }
     bar.hidden=false; var k=counts(p);
     bar.innerHTML='<button type="button" class="small'+(adding?" primary":"")+'" data-mc="add">'+(adding?"Fertig mit Setzen":"Maße setzen")+'</button>'
-      +'<span><b>'+k.done+' von '+k.n+' geprüft</b>'+(k.bad?' · <span style="color:#b3261e;font-weight:700">'+k.bad+' mit Abweichung</span>':"")+(k.chg?' · '+k.chg+' Soll geändert':"")+(rs.length?' · '+rs.length+' Räume':"")+'</span>'
-      +'<button type="button" class="small" data-mc="rooms">Räume</button>'+(dims.length?'<button type="button" class="small" data-mc="pdf">Maß-Bericht (PDF)</button>':"")
+      +'<span><b>'+k.done+' von '+k.n+' geprüft</b>'+(k.bad?' · <span style="color:#b3261e;font-weight:700">'+k.bad+' mit Abweichung</span>':"")+(k.chg?' · '+k.chg+' Soll geändert':"")+'</span>'
+      +'<button type="button" class="small'+(drawing?' primary':'')+'" data-mc="area">'+(drawing?'Bereich: Rechteck ziehen …':'Bereich mit Räumen')+'</button>'+(dims.length?'<button type="button" class="small" data-mc="pdf">Maß-Bericht (PDF)</button>':"")
       +(adding?'<span class="help" style="flex-basis:100%;margin:0">Tippe auf die Maßzahlen im Plan. Der Modus bleibt an, bis du „Fertig mit Setzen“ wählst.'+((p.txt&&p.txt.a&&p.txt.a.length)?"":' Für diesen Plan ist die Zahl nicht lesbar gespeichert: <button type="button" class="small" data-mc="pdfin">PDF einmalig einlesen</button> – sonst trägst du das Soll selbst ein.')+'</span>':"");
   }
   var _prp=plRenderPins; plRenderPins=function(){ _prp(); paint() };
@@ -126,7 +128,7 @@
   function openSheet(id,nd){
     var p=pv.plan; ensure(p); var d=nd||(p.dims||[]).filter(function(x){ return x.id===id })[0]; if(!d) return; selId=nd?null:id; paint();
     var s=document.getElementById("mcSheet"); if(s) s.remove(); s=document.createElement("div"); s.id="mcSheet"; s.setAttribute("role","dialog"); s.setAttribute("aria-label","Maß prüfen");
-    var rs=rooms(p), locked=!nd&&hasAny(p,d), h='<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">'+(nd?"Neues Maß":"Maß "+esc(fmt(d.v,d.u))+" "+esc(d.u))+'</b><button type="button" data-ms="x" class="small" style="min-height:40px">Schließen</button></div>';
+    var rs=rooms(p,d), locked=!nd&&hasAny(p,d), h='<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">'+(nd?"Neues Maß":"Maß "+esc(fmt(d.v,d.u))+" "+esc(d.u))+'</b><button type="button" data-ms="x" class="small" style="min-height:40px">Schließen</button></div>';
     h+='<div class="rw"><label for="mcSo">Soll</label><input id="mcSo" inputmode="decimal" value="'+(nd&&d.v==null?"":esc(fmt(soll(p,d),d.u)))+'" placeholder="Soll aus dem Plan"></div><div class="rw"><label for="mcU">Einheit</label>'+unitSel(d.u||"cm",locked)+'</div><div class="help" id="mcSoH" style="margin:-2px 0 4px"></div>';
     if(rs.length){ h+='<div class="help">Ist-Wert je Raum. „✓“ = passt, auch bei Abweichung.</div>'+rs.map(function(r,i){ var e=p.mc[d.id+"|"+r]||{}; return '<div class="rr" data-r="'+i+'"><span>'+esc(r)+'</span><input data-i="'+i+'" inputmode="decimal" value="'+(e.ist!=null?esc(fmt(e.ist,d.u)):"")+'" placeholder="Ist"><button type="button" data-ok="'+i+'" class="'+(e.ok?"on":"")+'" aria-pressed="'+(e.ok?"true":"false")+'">✓</button><span class="sub" data-dv="'+i+'"></span></div>' }).join("") }
     else { var e=p.mc[d.id]||{}; h+='<div class="rw"><label for="mcIs">Ist (gemessen)</label><input id="mcIs" inputmode="decimal" placeholder="gemessener Wert" value="'+(e.ist!=null?esc(fmt(e.ist,d.u)):"")+'"></div><div id="mcDv" style="font-weight:700;min-height:22px"></div>' }
@@ -175,7 +177,7 @@
     dm.x=+Math.max(0,Math.min(1,d0.q.x)).toFixed(5); dm.y=+Math.max(0,Math.min(1,d0.q.y)).toFixed(5); save(p).then(function(){ paint() });
   }
   layer.addEventListener("pointerup",endDrag); layer.addEventListener("pointercancel",endDrag);
-  layer.addEventListener("click",function(e){ if(noClick) return; var b=e.target.closest&&e.target.closest(".mcb"); if(b) openSheet(b.getAttribute("data-d")) });
+  layer.addEventListener("click",function(e){ var lb=e.target.closest&&e.target.closest("[data-a]"); if(lb){ var ar=(pv.plan.mcAreas||[]).filter(function(x){ return x.id===lb.getAttribute("data-a") })[0]; if(ar) areaDlg(ar); return } if(noClick) return; var b=e.target.closest&&e.target.closest(".mcb"); if(b) openSheet(b.getAttribute("data-d")) });
   /* Maße setzen: Tipp auf die Zahl im Plan */
   stg.addEventListener("click",function(e){
     if(!adding||!on||!pv.plan) return; if(e.target.closest&&(e.target.closest(".mcb")||e.target.closest("#mcSheet"))) return;
@@ -188,11 +190,11 @@
   /* ---------- Knopf, Leiste, Räume ---------- */
   var anchor=document.getElementById("pvRep")||document.getElementById("pvDel")||document.getElementById("pvAdd");
   var bt=document.createElement("button"); bt.type="button"; bt.id="pvMc"; bt.className="tool"; bt.textContent="Maße prüfen"; anchor.parentNode.insertBefore(bt,anchor);
-  bt.addEventListener("click",function(){ on=!on; if(!on) adding=false; bt.classList.toggle("on",on); bt.setAttribute("aria-pressed",on?"true":"false"); if(!on) closeSheet(); paint() });
+  bt.addEventListener("click",function(){ on=!on; if(!on){ adding=false; drawing=false } bt.classList.toggle("on",on); bt.setAttribute("aria-pressed",on?"true":"false"); if(!on) closeSheet(); paint() });
   document.addEventListener("click",function(e){
     var b=e.target.closest&&e.target.closest("[data-mc]"); if(!b||!document.getElementById("mcBar")||!document.getElementById("mcBar").contains(b)) return;
     var a=b.getAttribute("data-mc");
-    if(a==="pdf") report(); else if(a==="add"){ adding=!adding; paint() } else if(a==="rooms") roomsDlg(); else if(a==="pdfin"){ fin.value=""; fin.click() }
+    if(a==="pdf") report(); else if(a==="add"){ adding=!adding; if(adding) drawing=false; paint() } else if(a==="area"){ drawing=!drawing; if(drawing){ adding=false; toast("Ziehe ein Rechteck über die Darstellung.") } paint() } else if(a==="pdfin"){ fin.value=""; fin.click() }
   });
   var fin=document.createElement("input"); fin.type="file"; fin.id="mcFile"; fin.accept="application/pdf,.pdf"; fin.hidden=true; document.body.appendChild(fin);
   fin.addEventListener("change",function(){
@@ -204,16 +206,44 @@
       p.txt=t; L0=null; return save(p).then(function(){ toast(t.a.length+" Zahlenstücke gelesen. Jetzt Maße antippen."); paint() });
     }).catch(function(er){ toast("PDF konnte nicht gelesen werden: "+((er&&er.message)||er)) });
   });
-  function roomsDlg(){
+  /* Bereiche: Rechteck über eine Darstellung ziehen und sagen, für welche Räume die Maße darin gelten */
+  function areaDlg(a,rc){
     var p=pv.plan; if(!p) return; var d=document.createElement("div"); d.style.cssText="position:fixed;inset:0;z-index:9100;background:rgba(15,23,42,.5);display:flex;justify-content:center;align-items:flex-start;padding:12px;overflow:auto";
-    d.innerHTML='<div style="background:var(--surface,#fff);color:var(--ink,#1a1a1a);border-radius:14px;max-width:520px;width:100%;padding:14px"><b style="font-size:17px">Räume für diesen Plan</b><div class="help">Gilt für einen Plan, der mehrere Räume zeigt (z. B. eine schematische Behandlungszimmer-Ansicht für 6 Zimmer). Jedes Maß hat dann je Raum einen eigenen Ist-Wert und Haken. Ein Raum pro Zeile. Leer lassen = nur ein Raum. Bereits eingetragene Prüfwerte gelten nur im Einzelraum-Modus.</div>'
-      +'<textarea id="mcRt" rows="8" style="width:100%;font:inherit;box-sizing:border-box">'+esc(rooms(p).join("\n"))+'</textarea><div class="acts" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="primary" id="mcRs">Speichern</button>'
-      +(typeof rmRooms==="function"?'<button type="button" id="mcRp">Räume aus dem Projekt einfügen</button>':"")+'<button type="button" id="mcRc">Abbrechen</button></div></div>';
+    d.innerHTML='<div style="background:var(--surface,#fff);color:var(--ink,#1a1a1a);border-radius:14px;max-width:520px;width:100%;padding:14px"><b style="font-size:17px">'+(a?"Bereich bearbeiten":"Neuer Bereich")+'</b><div class="help">Maße, die in diesem Rechteck liegen, werden für jeden der Räume unten einzeln geprüft (Ist-Wert und Haken je Raum). Maße außerhalb bleiben normale Einzelmaße. Ein Raum pro Zeile.</div>'
+      +'<div class="rw" style="display:grid;grid-template-columns:90px 1fr;gap:8px;align-items:center;margin:8px 0"><label for="mcAn">Name</label><input id="mcAn" maxlength="40" style="font:inherit;min-height:44px;box-sizing:border-box;width:100%" placeholder="z. B. Behandlungszimmer" value="'+esc(a?a.name:"")+'"></div>'
+      +'<textarea id="mcRt" rows="7" style="width:100%;font:inherit;box-sizing:border-box" placeholder="Behandlung 1&#10;Behandlung 2&#10;Behandlung 3">'+esc(a?(a.rooms||[]).join("\n"):"")+'</textarea>'
+      +'<div class="help">Schon eingetragene Prüfwerte bei Maßen in diesem Bereich bleiben gespeichert, werden aber nicht mehr angezeigt, sobald Räume gelten.</div>'
+      +'<div class="acts" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="primary" id="mcRs">Speichern</button>'+(typeof rmRooms==="function"?'<button type="button" id="mcRp">Räume aus dem Projekt einfügen</button>':"")
+      +(a?'<button type="button" class="danger" id="mcRd">Bereich löschen</button>':"")+'<button type="button" id="mcRc">Abbrechen</button></div></div>';
     document.body.appendChild(d); var ta=d.querySelector("#mcRt");
-    d.querySelector("#mcRc").addEventListener("click",function(){ d.remove() });
+    d.querySelector("#mcRc").addEventListener("click",function(){ d.remove(); paint() });
     var rp=d.querySelector("#mcRp"); if(rp) rp.addEventListener("click",function(){ try{ var l=rmRooms(S.project).map(function(r){ return nz(r.n).trim() }).filter(Boolean); ta.value=l.join("\n"); if(!l.length) toast("Im Projekt sind noch keine Räume angelegt.") }catch(e){ toast("Projekträume nicht verfügbar.") } });
-    d.querySelector("#mcRs").addEventListener("click",function(){ var l=[],seen={}; ta.value.split(/\n/).forEach(function(x){ x=x.trim().slice(0,40); if(x&&!seen[x]){ seen[x]=1; l.push(x) } }); p.mcRooms=l.slice(0,40); save(p).then(function(){ d.remove(); toast(l.length?l.length+" Räume gespeichert.":"Einzelraum-Modus."); paint() }) });
+    var rd=d.querySelector("#mcRd"); if(rd) rd.addEventListener("click",function(){ if(!confirm("Diesen Bereich löschen? Die Maße bleiben als Einzelmaße.")) return; p.mcAreas=(p.mcAreas||[]).filter(function(x){ return x.id!==a.id }); save(p).then(function(){ d.remove(); paint() }) });
+    d.querySelector("#mcRs").addEventListener("click",function(){
+      var l=[],seen={}; ta.value.split(/\n/).forEach(function(x){ x=x.trim().slice(0,40); if(x&&!seen[x]){ seen[x]=1; l.push(x) } }); l=l.slice(0,40);
+      var nm=d.querySelector("#mcAn").value.trim().slice(0,40);
+      if(!a){ if(!l.length){ toast("Bitte mindestens einen Raum eintragen."); return } p.mcAreas=p.mcAreas||[]; p.mcAreas.push({id:"a"+Date.now().toString(36),name:nm||"Bereich "+(p.mcAreas.length+1),x:rc.x,y:rc.y,w:rc.w,h:rc.h,rooms:l}) }
+      else { a.name=nm||a.name; a.rooms=l }
+      save(p).then(function(){ d.remove(); toast(l.length+" Räume im Bereich."); paint() });
+    });
   }
+  var drawing=false, rc0=null;
+  function drawEl(){ var e=document.getElementById("mcDraw"); if(!e){ e=document.createElement("div"); e.id="mcDraw"; e.className="mca"; e.style.borderStyle="solid"; layer.appendChild(e) } return e }
+  stg.addEventListener("pointerdown",function(e){
+    if(!drawing||!on||!pv.plan) return; if(e.target.closest&&e.target.closest("#mcSheet")) return; e.stopPropagation(); e.preventDefault();
+    var q=plToPlan(e.clientX,e.clientY); rc0={x:q.x,y:q.y,x1:q.x,y1:q.y}; try{ stg.setPointerCapture(e.pointerId) }catch(x){}
+  },true);
+  stg.addEventListener("pointermove",function(e){
+    if(!drawing||!rc0) return; e.stopPropagation(); var q=plToPlan(e.clientX,e.clientY), p=pv.plan; rc0.x1=q.x; rc0.y1=q.y;
+    var el=drawEl(), x=Math.min(rc0.x,rc0.x1), y=Math.min(rc0.y,rc0.y1); el.style.left=(x*p.w)+"px"; el.style.top=(y*p.h)+"px"; el.style.width=(Math.abs(rc0.x1-rc0.x)*p.w)+"px"; el.style.height=(Math.abs(rc0.y1-rc0.y)*p.h)+"px";
+  },true);
+  function endDraw(e){
+    if(!drawing||!rc0) return; e.stopPropagation(); var r=rc0; rc0=null; drawing=false; var el=document.getElementById("mcDraw"); if(el) el.remove();
+    var x=Math.max(0,Math.min(r.x,r.x1)), y=Math.max(0,Math.min(r.y,r.y1)), w=Math.min(1,Math.max(r.x,r.x1))-x, h=Math.min(1,Math.max(r.y,r.y1))-y;
+    paint(); if(w<0.01||h<0.01){ toast("Rechteck zu klein. Ziehe es von einer Ecke zur anderen."); return }
+    areaDlg(null,{x:+x.toFixed(5),y:+y.toFixed(5),w:+w.toFixed(5),h:+h.toFixed(5)});
+  }
+  stg.addEventListener("pointerup",endDraw,true); stg.addEventListener("pointercancel",endDraw,true);
   /* ---------- Bericht (PDF) ---------- */
   function report(){
     var p=pv.plan; if(!p||!p.dims||!p.dims.length||typeof OdPdf!=="function") return;
@@ -224,14 +254,14 @@
       p.dims.forEach(function(d){ var s=state(p,d), cc=p.mc[d.id]; 
         var col=s==="g"?"#2e7d32":s==="r"?"#b3261e":"#a15c00", x=d.x*c.width, y=d.y*c.height, w=Math.max(d.w*c.width,6), h=Math.max(d.h*c.height,6);
         g.lineWidth=Math.max(2,fs/6); g.strokeStyle=col; g.strokeRect(x-w/2-2,y-h/2-2,w+4,h+4);
-        if(rooms(p).length){ var dn=cells(p,d).filter(function(c){ return cst(p,d,c.k)!=="o" }).length, t=dn+"/"+cells(p,d).length, tw=g.measureText(t).width; g.fillStyle="#fff"; g.fillRect(x-tw/2-3,y+h/2+3,tw+6,fs+4); g.fillStyle=col; g.fillText(t,x-tw/2,y+h/2+5) } else if(cc&&cc.ist!=null){ var t=fmt(soll(p,d),d.u)+" → "+fmt(cc.ist,d.u), tw=g.measureText(t).width; g.fillStyle="#fff"; g.fillRect(x-tw/2-3,y+h/2+3,tw+6,fs+4); g.fillStyle=col; g.fillText(t,x-tw/2,y+h/2+5) } });
+        if(rooms(p,d).length){ var dn=cells(p,d).filter(function(c){ return cst(p,d,c.k)!=="o" }).length, t=dn+"/"+cells(p,d).length, tw=g.measureText(t).width; g.fillStyle="#fff"; g.fillRect(x-tw/2-3,y+h/2+3,tw+6,fs+4); g.fillStyle=col; g.fillText(t,x-tw/2,y+h/2+5) } else if(cc&&cc.ist!=null){ var t=fmt(soll(p,d),d.u)+" → "+fmt(cc.ist,d.u), tw=g.measureText(t).width; g.fillStyle="#fff"; g.fillRect(x-tw/2-3,y+h/2+3,tw+6,fs+4); g.fillStyle=col; g.fillText(t,x-tw/2,y+h/2+5) } });
       var maxW=CW, maxH=H-2*M-80, bw=Math.min(maxW,maxH*c.width/c.height), bh=bw*c.height/c.width;
       P.page(); P.text(M,M+9,"Maßprüfung",9.5,true,"#E2001A"); P.text(M,M+32,nz(p.name),20,true,"#14202B"); P.line(M,M+40,W-M,M+40,"#0069B2",1.6);
       P.text(M,M+56,nz(S.project)+" · Stand "+(function(){ var t=new Date(); return pad(t.getDate(),2)+"."+pad(t.getMonth()+1,2)+"."+t.getFullYear() })()+" · "+k.done+" von "+k.n+" Maßen geprüft, "+k.bad+" mit Abweichung",9.5,false,"#334155");
       P.img(c.toDataURL("image/jpeg",0.85),c.width,c.height,M+(CW-bw)/2,M+66,bw,bh);
       P.text(M,H-M-12,"Grün = passt · Rot = außerhalb Toleranz ("+tol()+" mm) · Orange = Soll geändert · Maße in m bzw. cm wie im Plan",8.5,false,"#667085");
-      var rows=[]; p.dims.slice().sort(function(a,b){ return a.y-b.y||a.x-b.x }).forEach(function(d){ cells(p,d).forEach(function(cl){ var e=p.mc[cl.k]; if(e||rooms(p).length) rows.push({d:d,cl:cl,e:e||null}) }) });
-      var y=0, hasR=rooms(p).length>0, cols=hasR?[60,90,62,62,70,CW-344]:[70,0,95,95,95,CW-355];
+      var rows=[]; p.dims.slice().sort(function(a,b){ return a.y-b.y||a.x-b.x }).forEach(function(d){ cells(p,d).forEach(function(cl){ var e=p.mc[cl.k]; if(e||rooms(p,d).length) rows.push({d:d,cl:cl,e:e||null}) }) });
+      var y=0, hasR=anyRooms(p), cols=hasR?[60,90,62,62,70,CW-344]:[70,0,95,95,95,CW-355];
       function head(){ P.page(); y=M; P.text(M,y+10,"Maßprüfung · "+nz(p.name),11,true,"#14202B"); y+=22; P.rect(M,y,CW,18,"#EEF2F6",null); var x=M; ["Maß","Raum","Soll","Ist","Abweichung","Stand"].forEach(function(h,i){ if(cols[i]){ P.text(x+4,y+12.5,h,9,true,"#334155"); x+=cols[i] } }); y+=18 }
       head();
       rows.forEach(function(r){ if(y>H-M-20) head(); var d=r.d, e=r.e, s=cst(p,d,r.cl.k), dv=dev(p,d,r.cl.k), x=M;
