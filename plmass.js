@@ -18,18 +18,29 @@
     if(withInt){ m=/^(\d{2,4})$/.exec(s); if(m){ v=parseInt(m[1],10); if(v>=10&&v<=999) return {mm:v*10,u:"cm"} } }
     return null;
   }
-  function extract(pg,withInt){
+  function extract(pg,withInt,diag){
     var L=window.pdfjsLib; if(!L||!L.Util) return Promise.resolve([]);
     var v1=pg.getViewport({scale:1});
     return pg.getTextContent().then(function(tc){
-      var out=[], seen={};
-      tc.items.forEach(function(it){
-        var r=parseM(it.str,withInt); if(!r) return;
-        var m=L.Util.transform(v1.transform,it.transform), n=Math.hypot(m[0],m[1])||1, ux=m[0]/n, uy=m[1]/n, h=Math.hypot(m[2],m[3])||8, len=it.width||h*2;
+      var out=[], seen={}, its=[];
+      tc.items.forEach(function(it){ if(it&&typeof it.str==="string"&&it.str.replace(/\s+/g,"")!=="") its.push(it) });
+      if(diag) diag.items=its.length;
+      /* Benachbarte Stücke auf gleicher Grundlinie zusammenfügen (CAD-PDFs zerlegen „1,55“ oft in „1“, „,“, „55“) */
+      var merged=[], cur=null;
+      its.forEach(function(it){
+        var m=L.Util.transform(v1.transform,it.transform), n=Math.hypot(m[0],m[1])||1, h=Math.hypot(m[2],m[3])||8;
+        var o={str:String(it.str).replace(/[\u201a\u2019]/g,",").replace(/\s+/g,""),m:m,ux:m[0]/n,uy:m[1]/n,h:h,len:it.width||h*0.6*String(it.str).length};
+        if(cur){ var dx=o.m[4]-cur.m[4], dy=o.m[5]-cur.m[5], along=dx*cur.ux+dy*cur.uy, across=-dx*cur.uy+dy*cur.ux;
+          if(Math.abs(across)<cur.h*0.35&&Math.abs(o.ux-cur.ux)<0.05&&Math.abs(o.uy-cur.uy)<0.05&&along>-cur.h*0.3&&along-cur.len<cur.h*0.8&&cur.str.length<9){ cur.str+=o.str; cur.len=Math.max(cur.len,along+o.len); return } }
+        merged.push(o); cur=o;
+      });
+      merged.forEach(function(o){
+        var r=parseM(o.str,withInt); if(!r) return;
+        var m=o.m, ux=o.ux, uy=o.uy, h=o.h, len=o.len;
         var cx=m[4]+ux*len/2+uy*h/2, cy=m[5]+uy*len/2-ux*h/2;
         var ex=Math.abs(ux)*len+Math.abs(uy)*h, ey=Math.abs(uy)*len+Math.abs(ux)*h;
         var key=Math.round(cx)+"_"+Math.round(cy); if(seen[key]) return; seen[key]=1;
-        out.push({id:"d"+out.length,t:nz(it.str).trim(),v:r.mm,u:r.u,x:+(cx/v1.width).toFixed(5),y:+(cy/v1.height).toFixed(5),w:+(ex/v1.width).toFixed(5),h:+(ey/v1.height).toFixed(5)});
+        out.push({id:"d"+out.length,t:o.str,v:r.mm,u:r.u,x:+(cx/v1.width).toFixed(5),y:+(cy/v1.height).toFixed(5),w:+(ex/v1.width).toFixed(5),h:+(ey/v1.height).toFixed(5)});
       });
       return out.slice(0,400);
     });
@@ -70,7 +81,7 @@
   document.head.appendChild(st);
   var wrap=document.getElementById("pvWrap"), pins=document.getElementById("pvPins"), layer=document.createElement("div"); layer.id="pvMcL"; layer.hidden=true; wrap.insertBefore(layer,pins);
   ["pointerdown","pointerup","click","touchstart","mousedown"].forEach(function(ev){ layer.addEventListener(ev,function(e){ e.stopPropagation() }) });
-  var on=false, selId=null;
+  var on=false, selId=null, adding=false;
   function paint(){
     var p=pv.plan; layer.hidden=!on||!p; var bar=document.getElementById("mcBar");
     if(!p||!on){ layer.innerHTML=""; if(bar) bar.hidden=true; return }
@@ -84,19 +95,19 @@
     }).join("");
     if(!bar){ bar=document.createElement("div"); bar.id="mcBar"; var stg=document.getElementById("pvStage"); stg.parentNode.insertBefore(bar,stg) }
     bar.hidden=false; var k=counts(p);
-    bar.innerHTML=dims.length?('<span><b>Maße: '+k.done+' von '+k.n+' geprüft</b>'+(k.bad?' · <span style="color:#b3261e;font-weight:700">'+k.bad+' mit Abweichung</span>':"")+(k.chg?' · '+k.chg+' Soll geändert':"")+'</span><button type="button" class="small" data-mc="pdf">Maß-Bericht (PDF)</button><button type="button" class="small" data-mc="reread">Maße neu aus PDF</button>')
-      :('<span>Für diesen Plan sind noch keine Maße erkannt.</span><label class="chk" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="mcInt"'+(store.get("bf_mcint",false)===true?" checked":"")+'> auch ganze Zahlen (cm)</label><button type="button" class="small" data-mc="reread">Maße aus PDF holen</button>');
+    bar.innerHTML=dims.length?('<span><b>Maße: '+k.done+' von '+k.n+' geprüft</b>'+(k.bad?' · <span style="color:#b3261e;font-weight:700">'+k.bad+' mit Abweichung</span>':"")+(k.chg?' · '+k.chg+' Soll geändert':"")+'</span><button type="button" class="small'+(adding?' primary':'')+'" data-mc="add">+ Maß selbst setzen</button><button type="button" class="small" data-mc="pdf">Maß-Bericht (PDF)</button><button type="button" class="small" data-mc="reread">Maße neu aus PDF</button>')
+      :('<span>Für diesen Plan sind noch keine Maße erkannt.</span><label class="chk" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="mcInt"'+(store.get("bf_mcint",false)===true?" checked":"")+'> auch ganze Zahlen (cm)</label><button type="button" class="small" data-mc="reread">Maße aus PDF holen</button><button type="button" class="small'+(adding?' primary':'')+'" data-mc="add">+ Maß selbst setzen</button>');
   }
   var _prp=plRenderPins; plRenderPins=function(){ _prp(); paint() };
   var _po=null; try{ _po=window.plViewOpen||null }catch(e){}
   /* ---------- Karte zum Eintragen ---------- */
   function closeSheet(){ var s=document.getElementById("mcSheet"); if(s) s.remove(); selId=null; paint() }
-  function openSheet(id){
-    var p=pv.plan, d=(p.dims||[]).filter(function(x){ return x.id===id })[0]; if(!d) return; selId=id; paint();
+  function openSheet(id,nd){
+    var p=pv.plan, d=nd||(p.dims||[]).filter(function(x){ return x.id===id })[0]; if(!d) return; selId=nd?null:id; paint();
     var s=document.getElementById("mcSheet"); if(s) s.remove(); s=document.createElement("div"); s.id="mcSheet"; s.setAttribute("role","dialog"); s.setAttribute("aria-label","Maß prüfen");
     var c=chk(p,d)||{};
-    s.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">Maß '+esc(d.t)+(d.u==="cm"?" cm":" m")+'</b><button type="button" data-ms="x" class="small" style="min-height:40px">Schließen</button></div>'
-      +'<div class="rw"><label for="mcSo">Soll</label><input id="mcSo" inputmode="decimal" value="'+esc(fmt(soll(p,d),d.u))+'"></div>'
+    s.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">'+(nd?"Eigenes Maß":"Maß "+esc(d.t)+(d.u==="cm"?" cm":" m"))+'</b><button type="button" data-ms="x" class="small" style="min-height:40px">Schließen</button></div>'
+      +'<div class="rw"><label for="mcSo">Soll</label><input id="mcSo" inputmode="decimal" value="'+(nd?"":esc(fmt(soll(p,d),d.u)))+'" placeholder="'+(nd?"Soll aus dem Plan, z. B. 1,55":"")+'"></div>'
       +'<div class="help" id="mcSoH" style="margin:-2px 0 4px"></div>'
       +'<div class="rw"><label for="mcIs">Ist (gemessen)</label><input id="mcIs" inputmode="decimal" placeholder="z. B. '+esc(fmt(d.v,d.u))+'" value="'+(c.ist!=null?esc(fmt(c.ist,d.u)):"")+'"></div>'
       +'<div id="mcDv" style="font-weight:700;min-height:22px"></div>'
@@ -112,8 +123,9 @@
       var b=e.target.closest&&e.target.closest("[data-ms]"); if(!b) return; var a=b.getAttribute("data-ms");
       if(a==="x"){ closeSheet(); return }
       p.mc=p.mc||{}; var cur=p.mc[d.id]||{}, sv=parseIn(so.value,d.u), iv=parseIn(is.value,d.u);
+      if(nd){ if(a==="reset"){ closeSheet(); return } if(sv==null){ toast("Bitte das Soll eintragen, z. B. 1,55."); return } d.v=sv; d.t=fmt(sv,d.u); p.dims=p.dims||[]; p.dims.push(d); sv=null }
       if(a==="reset"){ delete p.mc[d.id] }
-      else { var n={}; if(sv!=null&&sv!==d.v) n.soll=sv; if(iv!=null) n.ist=iv; if(a==="ok") n.ok=true; else if(cur.ok&&iv==null) n.ok=true; if(n.ist==null&&!n.ok&&n.soll==null){ toast("Bitte Ist-Wert eintragen oder „Passt“ wählen."); return } n.t=Date.now(); p.mc[d.id]=n }
+      else { var n={}; if(sv!=null&&sv!==d.v) n.soll=sv; if(iv!=null) n.ist=iv; if(a==="ok") n.ok=true; else if(cur.ok&&iv==null) n.ok=true; if(n.ist==null&&!n.ok&&n.soll==null&&!nd){ toast("Bitte Ist-Wert eintragen oder „Passt“ wählen."); return } n.t=Date.now(); p.mc[d.id]=n }
       save(p).then(function(){ closeSheet() });
     });
   }
@@ -124,20 +136,26 @@
   bt.addEventListener("click",function(){ on=!on; bt.classList.toggle("on",on); bt.setAttribute("aria-pressed",on?"true":"false"); if(!on) closeSheet(); paint() });
   document.addEventListener("click",function(e){
     var b=e.target.closest&&e.target.closest("[data-mc]"); if(!b||!document.getElementById("mcBar")||!document.getElementById("mcBar").contains(b)) return;
-    var a=b.getAttribute("data-mc"); if(a==="pdf") report(); else if(a==="reread") reread();
+    var a=b.getAttribute("data-mc"); if(a==="pdf") report(); else if(a==="reread") reread(); else if(a==="add"){ adding=!adding; if(adding) toast("Tippe im Plan auf die Stelle des Maßes."); paint() }
   });
   document.addEventListener("change",function(e){ if(e.target&&e.target.id==="mcInt") store.set("bf_mcint",!!e.target.checked) });
-  var fin=document.createElement("input"); fin.type="file"; fin.accept="application/pdf,.pdf"; fin.hidden=true; document.body.appendChild(fin);
+  var stg=document.getElementById("pvStage");
+  stg.addEventListener("click",function(e){
+    if(!adding||!on||!pv.plan) return; if(e.target.closest&&(e.target.closest(".mcb")||e.target.closest("#mcSheet"))) return;
+    e.stopPropagation(); e.preventDefault(); adding=false; var q=plToPlan(e.clientX,e.clientY); if(q.x<0||q.y<0||q.x>1||q.y>1){ paint(); return }
+    closeSheet(); openSheet(null,{id:"m"+Date.now().toString(36),t:"",v:null,u:"m",x:+q.x.toFixed(5),y:+q.y.toFixed(5),w:0.03,h:0.016,man:1});
+  },true);
+  var fin=document.createElement("input"); fin.type="file"; fin.id="mcFile"; fin.accept="application/pdf,.pdf"; fin.hidden=true; document.body.appendChild(fin);
   function reread(){ fin.value=""; fin.click() }
   fin.addEventListener("change",function(){
     var f=fin.files&&fin.files[0], p=pv.plan; if(!f||!p) return;
     var pgNo=1, mm=/ S\.(\d+)$/.exec(nz(p.name)); if(mm) pgNo=parseInt(mm[1],10)||1;
     plPdfLoad().then(function(L){ return f.arrayBuffer().then(function(ab){ return L.getDocument({data:ab,isEvalSupported:false,standardFontDataUrl:"pdfjs/standard_fonts/",useSystemFonts:false}).promise }) }).then(function(doc){
-      return doc.getPage(Math.min(pgNo,doc.numPages)).then(function(pg){ return extract(pg,store.get("bf_mcint",false)===true) });
+      var dg={items:0}; return doc.getPage(Math.min(pgNo,doc.numPages)).then(function(pg){ return extract(pg,store.get("bf_mcint",false)===true,dg) }).then(function(d){ d.diag=dg; return d });
     }).then(function(d){
-      if(!d.length){ toast("Im PDF-Text wurden keine Maßzahlen gefunden (evtl. ist der Plan ein Bild oder die Zahlen sind Linien)."); return }
-      var old=p.mc||{}, keep={}; d.forEach(function(n){ (p.dims||[]).forEach(function(o){ if(old[o.id]&&Math.abs(o.x-n.x)<0.004&&Math.abs(o.y-n.y)<0.004&&o.v===n.v) keep[n.id]=old[o.id] }) });
-      p.dims=d; p.mc=keep; return save(p).then(function(){ toast(d.length+" Maße erkannt."); paint() });
+      if(!d.length){ var n=d.diag?d.diag.items:0; toast(n?("Im PDF stehen "+n+" Textstücke, aber keine Maßzahlen wie 1,55. Die Zahlen sind wohl als Linien gezeichnet. Setze Maße mit „+ Maß selbst setzen“."):"Das PDF enthält keinen lesbaren Text (Bild oder Scan). Setze Maße mit „+ Maß selbst setzen“."); return }
+      var old=p.mc||{}, keep={}; (p.dims||[]).forEach(function(o){ if(o.man&&old[o.id]) keep[o.id]=old[o.id] }); d.forEach(function(n){ (p.dims||[]).forEach(function(o){ if(old[o.id]&&Math.abs(o.x-n.x)<0.004&&Math.abs(o.y-n.y)<0.004&&o.v===n.v) keep[n.id]=old[o.id] }) });
+      p.dims=(p.dims||[]).filter(function(x){ return x.man }).concat(d.map(function(x){ return x })); p.mc=keep; return save(p).then(function(){ toast(d.length+" Maße erkannt."); paint() });
     }).catch(function(er){ toast("PDF konnte nicht gelesen werden: "+((er&&er.message)||er)) });
   });
   /* ---------- Bericht (PDF) ---------- */
