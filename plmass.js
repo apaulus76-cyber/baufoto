@@ -13,46 +13,64 @@
   function tol(){ var t=parseFloat(store.get("bf_mctol",10)); return isNaN(t)||t<0?10:t }
   /* ---------- Maße im PDF-Text erkennen ---------- */
   function parseM(s,withInt){
-    s=nz(s).trim(); var m=/^(\d{1,2})[,.](\d{2})$/.exec(s), v;
+    s=nz(s).trim(); var m=/^(\d{1,2})[,.](\d{2,3})$/.exec(s), v;
     if(m){ v=parseFloat(m[1]+"."+m[2]); if(v>=0.05&&v<=40) return {mm:Math.round(v*1000),u:"m"} }
     if(withInt){ m=/^(\d{2,4})$/.exec(s); if(m){ v=parseInt(m[1],10); if(v>=10&&v<=999) return {mm:v*10,u:"cm"} } }
     return null;
   }
-  function extract(pg,withInt,diag){
-    var L=window.pdfjsLib; if(!L||!L.Util) return Promise.resolve([]);
+  /* Rohdaten: alle zahlenähnlichen Textstücke einer Seite (Position in PDF-Punkten) – werden am Plan gespeichert, damit „neu erkennen“ ohne PDF geht */
+  function rawOf(pg,diag){
+    var L=window.pdfjsLib; if(!L||!L.Util) return Promise.resolve({vw:1,vh:1,a:[]});
     var v1=pg.getViewport({scale:1});
     return pg.getTextContent().then(function(tc){
-      var out=[], seen={}, its=[];
-      tc.items.forEach(function(it){ if(it&&typeof it.str==="string"&&it.str.replace(/\s+/g,"")!=="") its.push(it) });
-      if(diag) diag.items=its.length;
-      /* Benachbarte Stücke auf gleicher Grundlinie zusammenfügen (CAD-PDFs zerlegen „1,55“ oft in „1“, „,“, „55“) */
-      var merged=[], cur=null;
-      its.forEach(function(it){
+      var a=[], all=0;
+      tc.items.forEach(function(it){
+        if(!it||typeof it.str!=="string") return; var t=it.str.replace(/[\u201a\u2019\u00b4`]/g,",").replace(/[\s\u2009\u00a0]+/g,""); if(!t) return; all++;
+        if(!/^[\d,.]{1,12}(c?m)?$/i.test(t)) return;
         var m=L.Util.transform(v1.transform,it.transform), n=Math.hypot(m[0],m[1])||1, h=Math.hypot(m[2],m[3])||8;
-        var o={str:String(it.str).replace(/[\u201a\u2019]/g,",").replace(/\s+/g,""),m:m,ux:m[0]/n,uy:m[1]/n,h:h,len:it.width||h*0.6*String(it.str).length};
-        if(cur){ var dx=o.m[4]-cur.m[4], dy=o.m[5]-cur.m[5], along=dx*cur.ux+dy*cur.uy, across=-dx*cur.uy+dy*cur.ux;
-          if(Math.abs(across)<cur.h*0.35&&Math.abs(o.ux-cur.ux)<0.05&&Math.abs(o.uy-cur.uy)<0.05&&along>-cur.h*0.3&&along-cur.len<cur.h*0.8&&cur.str.length<9){ cur.str+=o.str; cur.len=Math.max(cur.len,along+o.len); return } }
-        merged.push(o); cur=o;
+        a.push([t.replace(/c?m$/i,""),+m[4].toFixed(2),+m[5].toFixed(2),+(m[0]/n).toFixed(3),+(m[1]/n).toFixed(3),+h.toFixed(2),+((it.width||h*0.55*t.length)).toFixed(2)]);
       });
-      merged.forEach(function(o){
-        var r=parseM(o.str,withInt); if(!r) return;
-        var m=o.m, ux=o.ux, uy=o.uy, h=o.h, len=o.len;
-        var cx=m[4]+ux*len/2+uy*h/2, cy=m[5]+uy*len/2-ux*h/2;
-        var ex=Math.abs(ux)*len+Math.abs(uy)*h, ey=Math.abs(uy)*len+Math.abs(ux)*h;
-        var key=Math.round(cx)+"_"+Math.round(cy); if(seen[key]) return; seen[key]=1;
-        out.push({id:"d"+out.length,t:o.str,v:r.mm,u:r.u,x:+(cx/v1.width).toFixed(5),y:+(cy/v1.height).toFixed(5),w:+(ex/v1.width).toFixed(5),h:+(ey/v1.height).toFixed(5)});
-      });
-      return out.slice(0,400);
+      if(diag){ diag.items=all; diag.num=a.length }
+      return {vw:v1.width,vh:v1.height,a:a.slice(0,4000)};
     });
+  }
+  /* Aus den Rohdaten Maße bilden: benachbarte Stücke gleicher Ausrichtung werden zu einer Zahl zusammengefasst, egal in welcher Reihenfolge sie im PDF stehen */
+  function clusters(txt){
+    var it=(txt.a||[]).map(function(r){ return {s:r[0],x:r[1],y:r[2],ux:r[3],uy:r[4],h:r[5],len:r[6]} }), n=it.length, par=[]; for(var i=0;i<n;i++) par[i]=i;
+    function f(x){ while(par[x]!==x){ par[x]=par[par[x]]; x=par[x] } return x }
+    for(var a=0;a<n;a++) for(var b=a+1;b<n;b++){
+      var p=it[a], q=it[b]; if(Math.abs(p.ux-q.ux)>0.2||Math.abs(p.uy-q.uy)>0.2) continue;
+      var h=Math.max(p.h,q.h), dx=q.x-p.x, dy=q.y-p.y; if(Math.abs(dx)>h*14||Math.abs(dy)>h*14) continue;
+      var along=dx*p.ux+dy*p.uy, across=Math.abs(-dx*p.uy+dy*p.ux); if(across>h*0.55) continue;
+      var gap=Math.max(along-p.len,-(along+q.len)); if(gap<h*0.75) par[f(a)]=f(b);
+    }
+    var g={}; it.forEach(function(o,k){ var r=f(k); (g[r]=g[r]||[]).push(o) });
+    return Object.keys(g).map(function(k){
+      var m=g[k], o=m[0], u={x:o.ux,y:o.uy}; m.forEach(function(e){ e.pos=e.x*u.x+e.y*u.y }); m.sort(function(a,b){ return a.pos-b.pos });
+      var h=0, s="", e0=m[0], e1=m[0]; m.forEach(function(e){ h=Math.max(h,e.h); s+=e.s; if(e.pos+e.len>e1.pos+e1.len) e1=e });
+      var len=(e1.pos+e1.len)-e0.pos, cx=e0.x+u.x*len/2+u.y*h/2, cy=e0.y+u.y*len/2-u.x*h/2;
+      return {s:s,cx:cx,cy:cy,ex:Math.abs(u.x)*len+Math.abs(u.y)*h,ey:Math.abs(u.y)*len+Math.abs(u.x)*h,n:m.length};
+    });
+  }
+  function dimsFrom(txt,withInt){
+    var out=[], seen={}, vw=txt.vw||1, vh=txt.vh||1;
+    clusters(txt).forEach(function(c){
+      var r=parseM(c.s,withInt); if(!r) return; var key=Math.round(c.cx)+"_"+Math.round(c.cy); if(seen[key]) return; seen[key]=1;
+      out.push({id:"d"+out.length,t:c.s,v:r.mm,u:r.u,x:+(c.cx/vw).toFixed(5),y:+(c.cy/vh).toFixed(5),w:+(c.ex/vw).toFixed(5),h:+(c.ey/vh).toFixed(5)});
+    });
+    return out.slice(0,400);
+  }
+  function extract(pg,withInt,diag){
+    return rawOf(pg,diag).then(function(txt){ var d=dimsFrom(txt,withInt); d.txt=txt; return d });
   }
   var _rp=plRenderPage; plRenderPage=function(doc,i){
     return _rp(doc,i).then(function(c){
-      return doc.getPage(i).then(function(pg){ return extract(pg,store.get("bf_mcint",false)===true) }).then(function(d){ c.__dims=d; return c },function(){ return c });
+      return doc.getPage(i).then(function(pg){ return extract(pg,store.get("bf_mcint",false)===true) }).then(function(d){ c.__dims=d; c.__txt=d.txt; return c },function(){ return c });
     });
   };
   var _pa=plAdd; plAdd=function(name,canvas,silent){
     return _pa(name,canvas,silent).then(function(p){
-      if(p&&canvas&&canvas.__dims&&canvas.__dims.length){ p.dims=canvas.__dims; return savePlan(p).then(function(){ return p }) }
+      if(p&&canvas&&canvas.__txt&&canvas.__txt.a&&canvas.__txt.a.length){ p.txt=canvas.__txt; p.dims=canvas.__dims||[]; return savePlan(p).then(function(){ return p }) }
       return p;
     });
   };
@@ -72,7 +90,7 @@
   function save(p){ return savePlan(p) }
   /* ---------- Darstellung ---------- */
   var st=document.createElement("style");
-  st.textContent="#pvMcL{position:absolute;left:0;top:0;width:0;height:0}.mcb{position:absolute;transform:translate(-50%,-50%);border:calc(2px*var(--inv)) solid #667085;background:rgba(102,112,133,.16);border-radius:calc(4px*var(--inv));padding:0;min-width:calc(30px*var(--inv));min-height:calc(24px*var(--inv));cursor:pointer;color:#111}"
+  st.textContent="#pvMcL{position:absolute;left:0;top:0;width:0;height:0}.mcb{position:absolute;transform:translate(-50%,-50%);border:calc(2px*var(--inv)) solid #667085;background:rgba(102,112,133,.16);border-radius:calc(4px*var(--inv));padding:0;min-width:calc(30px*var(--inv));min-height:calc(24px*var(--inv));cursor:pointer;color:#111;touch-action:none}.mcb.man{background:rgba(102,112,133,.08)}.mcb.man.g{background:rgba(46,125,50,.10)}.mcb.man.r{background:rgba(179,38,30,.12)}"
     +".mcb.g{border-color:#2e7d32;background:rgba(46,125,50,.22)}.mcb.r{border-color:#b3261e;background:rgba(179,38,30,.25)}.mcb.sel{outline:calc(3px*var(--inv)) solid #1f6fd1}"
     +".mcb i{position:absolute;left:50%;top:100%;transform:translateX(-50%);white-space:nowrap;font:700 calc(13px*var(--inv))/1.2 system-ui,sans-serif;font-style:normal;background:#fff;border:calc(1px*var(--inv)) solid currentColor;border-radius:calc(4px*var(--inv));padding:0 calc(3px*var(--inv));pointer-events:none}"
     +".mcb.g i{color:#2e7d32}.mcb.r i{color:#b3261e}.mcb.c i{color:#a15c00}"
@@ -89,14 +107,15 @@
     layer.innerHTML=dims.map(function(d){
       var s=state(p,d), c=chk(p,d), e=c&&c.soll!=null&&c.soll!==d.v, lab="";
       if(c&&c.ist!=null) lab=(e?"▲ ":"")+fmt(soll(p,d),d.u)+" → "+fmt(c.ist,d.u)+(c.ok&&s==="g"&&Math.abs(c.ist-soll(p,d))>tol()?" ✓":"");
-      else if(c&&c.ok) lab=(e?"▲ "+fmt(soll(p,d),d.u)+" ":"")+"✓";
+      else if(c&&c.ok) lab=((e||d.man)?(e?"▲ ":"")+fmt(soll(p,d),d.u)+" ":"")+"✓";
       else if(e) lab="▲ "+fmt(soll(p,d),d.u);
-      return '<button type="button" class="mcb '+s+(e?" c":"")+(selId===d.id?" sel":"")+'" data-d="'+d.id+'" aria-label="Maß '+esc(d.t)+'" style="left:'+(d.x*p.w)+'px;top:'+(d.y*p.h)+'px;width:'+Math.max(d.w*p.w,4)+'px;height:'+Math.max(d.h*p.h,4)+'px">'+(lab?'<i>'+esc(lab)+'</i>':"")+'</button>';
+      if(!lab&&d.man) lab=fmt(soll(p,d),d.u);
+      return '<button type="button" class="mcb '+s+(d.man?" man":"")+(e?" c":"")+(selId===d.id?" sel":"")+'" data-d="'+d.id+'" aria-label="Maß '+esc(d.t)+'" style="left:'+(d.x*p.w)+'px;top:'+(d.y*p.h)+'px;width:'+Math.max(d.w*p.w,4)+'px;height:'+Math.max(d.h*p.h,4)+'px">'+(lab?'<i>'+esc(lab)+'</i>':"")+'</button>';
     }).join("");
     if(!bar){ bar=document.createElement("div"); bar.id="mcBar"; var stg=document.getElementById("pvStage"); stg.parentNode.insertBefore(bar,stg) }
     bar.hidden=false; var k=counts(p);
-    bar.innerHTML=dims.length?('<span><b>Maße: '+k.done+' von '+k.n+' geprüft</b>'+(k.bad?' · <span style="color:#b3261e;font-weight:700">'+k.bad+' mit Abweichung</span>':"")+(k.chg?' · '+k.chg+' Soll geändert':"")+'</span><button type="button" class="small'+(adding?' primary':'')+'" data-mc="add">+ Maß selbst setzen</button><button type="button" class="small" data-mc="pdf">Maß-Bericht (PDF)</button><button type="button" class="small" data-mc="reread">Maße neu aus PDF</button>')
-      :('<span>Für diesen Plan sind noch keine Maße erkannt.</span><label class="chk" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="mcInt"'+(store.get("bf_mcint",false)===true?" checked":"")+'> auch ganze Zahlen (cm)</label><button type="button" class="small" data-mc="reread">Maße aus PDF holen</button><button type="button" class="small'+(adding?' primary':'')+'" data-mc="add">+ Maß selbst setzen</button>');
+    bar.innerHTML=dims.length?('<span><b>Maße: '+k.done+' von '+k.n+' geprüft</b>'+(k.bad?' · <span style="color:#b3261e;font-weight:700">'+k.bad+' mit Abweichung</span>':"")+(k.chg?' · '+k.chg+' Soll geändert':"")+'</span><button type="button" class="small'+(adding?' primary':'')+'" data-mc="add">+ Maß selbst setzen</button><button type="button" class="small" data-mc="pdf">Maß-Bericht (PDF)</button><button type="button" class="small" data-mc="reread">Maße neu erkennen</button><button type="button" class="small" data-mc="diag">Diagnose</button>')
+      :('<span>Für diesen Plan sind noch keine Maße erkannt.</span><label class="chk" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="mcInt"'+(store.get("bf_mcint",false)===true?" checked":"")+'> auch ganze Zahlen (cm)</label><button type="button" class="small" data-mc="reread">'+(p.txt?"Maße neu erkennen":"Maße aus PDF holen (einmalig)")+'</button><button type="button" class="small" data-mc="diag">Diagnose</button><button type="button" class="small'+(adding?' primary':'')+'" data-mc="add">+ Maß selbst setzen</button>');
   }
   var _prp=plRenderPins; plRenderPins=function(){ _prp(); paint() };
   var _po=null; try{ _po=window.plViewOpen||null }catch(e){}
@@ -129,14 +148,26 @@
       save(p).then(function(){ closeSheet() });
     });
   }
-  layer.addEventListener("click",function(e){ var b=e.target.closest&&e.target.closest(".mcb"); if(b) openSheet(b.getAttribute("data-d")) });
+  var drag=null, noClick=false;
+  layer.addEventListener("pointerdown",function(e){ var b=e.target.closest&&e.target.closest(".mcb"); if(!b||!pv.plan) return; drag={b:b,id:b.getAttribute("data-d"),x0:e.clientX,y0:e.clientY,moved:false,pid:e.pointerId}; try{ b.setPointerCapture(e.pointerId) }catch(x){} });
+  layer.addEventListener("pointermove",function(e){
+    if(!drag||!pv.plan) return; if(!drag.moved&&Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)<8) return; drag.moved=true;
+    var q=plToPlan(e.clientX,e.clientY), p=pv.plan; drag.q=q; drag.b.style.left=(q.x*p.w)+"px"; drag.b.style.top=(q.y*p.h)+"px";
+  });
+  function endDrag(e){
+    if(!drag) return; var d0=drag; drag=null; if(!d0.moved) return; noClick=true; setTimeout(function(){ noClick=false },400);
+    var p=pv.plan, dm=(p.dims||[]).filter(function(x){ return x.id===d0.id })[0]; if(!dm||!d0.q) return;
+    dm.x=+Math.max(0,Math.min(1,d0.q.x)).toFixed(5); dm.y=+Math.max(0,Math.min(1,d0.q.y)).toFixed(5); save(p).then(function(){ paint() });
+  }
+  layer.addEventListener("pointerup",endDrag); layer.addEventListener("pointercancel",endDrag);
+  layer.addEventListener("click",function(e){ if(noClick) return; var b=e.target.closest&&e.target.closest(".mcb"); if(b) openSheet(b.getAttribute("data-d")) });
   /* ---------- Knopf und Leiste ---------- */
   var anchor=document.getElementById("pvRep")||document.getElementById("pvDel")||document.getElementById("pvAdd");
   var bt=document.createElement("button"); bt.type="button"; bt.id="pvMc"; bt.className="tool"; bt.textContent="Maße prüfen"; anchor.parentNode.insertBefore(bt,anchor);
   bt.addEventListener("click",function(){ on=!on; bt.classList.toggle("on",on); bt.setAttribute("aria-pressed",on?"true":"false"); if(!on) closeSheet(); paint() });
   document.addEventListener("click",function(e){
     var b=e.target.closest&&e.target.closest("[data-mc]"); if(!b||!document.getElementById("mcBar")||!document.getElementById("mcBar").contains(b)) return;
-    var a=b.getAttribute("data-mc"); if(a==="pdf") report(); else if(a==="reread") reread(); else if(a==="add"){ adding=!adding; if(adding) toast("Tippe im Plan auf die Stelle des Maßes."); paint() }
+    var a=b.getAttribute("data-mc"); if(a==="pdf") report(); else if(a==="reread") reread(); else if(a==="diag") diagnose(); else if(a==="add"){ adding=!adding; if(adding) toast("Tippe im Plan auf die Stelle des Maßes."); paint() }
   });
   document.addEventListener("change",function(e){ if(e.target&&e.target.id==="mcInt") store.set("bf_mcint",!!e.target.checked) });
   var stg=document.getElementById("pvStage");
@@ -146,18 +177,35 @@
     closeSheet(); openSheet(null,{id:"m"+Date.now().toString(36),t:"",v:null,u:"m",x:+q.x.toFixed(5),y:+q.y.toFixed(5),w:0.03,h:0.016,man:1});
   },true);
   var fin=document.createElement("input"); fin.type="file"; fin.id="mcFile"; fin.accept="application/pdf,.pdf"; fin.hidden=true; document.body.appendChild(fin);
-  function reread(){ fin.value=""; fin.click() }
+  function applyDims(p,d,diag){
+    if(!d.length){ var n=diag?diag.items:(p.txt?p.txt.a.length:0); toast(n?("Gefunden wurden "+n+" Textstücke, aber keine Maßzahlen wie 1,55. Vermutlich sind die Zahlen im PDF als Linien gezeichnet. Setze Maße mit „+ Maß selbst setzen“."):"Das PDF enthält keinen lesbaren Text (Bild oder Scan). Setze Maße mit „+ Maß selbst setzen“."); paint(); return Promise.resolve() }
+    var old=p.mc||{}, keep={}; (p.dims||[]).forEach(function(o){ if(o.man&&old[o.id]) keep[o.id]=old[o.id] });
+    d.forEach(function(n){ (p.dims||[]).forEach(function(o){ if(!o.man&&old[o.id]&&Math.abs(o.x-n.x)<0.004&&Math.abs(o.y-n.y)<0.004&&o.v===n.v) keep[n.id]=old[o.id] }) });
+    p.dims=(p.dims||[]).filter(function(x){ return x.man }).concat(d.map(function(x){ return x })); p.mc=keep;
+    return save(p).then(function(){ toast(d.length+" Maße erkannt."); paint() });
+  }
+  function reread(){
+    var p=pv.plan; if(!p) return;
+    if(p.txt&&p.txt.a&&p.txt.a.length){ var d=dimsFrom(p.txt,store.get("bf_mcint",false)===true); applyDims(p,d,null); return }
+    toast("Für diesen Plan ist das PDF nicht gespeichert. Bitte einmal das Original-PDF wählen, danach geht „neu erkennen“ ohne Datei.");
+    fin.value=""; fin.click();
+  }
   fin.addEventListener("change",function(){
     var f=fin.files&&fin.files[0], p=pv.plan; if(!f||!p) return;
     var pgNo=1, mm=/ S\.(\d+)$/.exec(nz(p.name)); if(mm) pgNo=parseInt(mm[1],10)||1;
     plPdfLoad().then(function(L){ return f.arrayBuffer().then(function(ab){ return L.getDocument({data:ab,isEvalSupported:false,standardFontDataUrl:"pdfjs/standard_fonts/",useSystemFonts:false}).promise }) }).then(function(doc){
       var dg={items:0}; return doc.getPage(Math.min(pgNo,doc.numPages)).then(function(pg){ return extract(pg,store.get("bf_mcint",false)===true,dg) }).then(function(d){ d.diag=dg; return d });
-    }).then(function(d){
-      if(!d.length){ var n=d.diag?d.diag.items:0; toast(n?("Im PDF stehen "+n+" Textstücke, aber keine Maßzahlen wie 1,55. Die Zahlen sind wohl als Linien gezeichnet. Setze Maße mit „+ Maß selbst setzen“."):"Das PDF enthält keinen lesbaren Text (Bild oder Scan). Setze Maße mit „+ Maß selbst setzen“."); return }
-      var old=p.mc||{}, keep={}; (p.dims||[]).forEach(function(o){ if(o.man&&old[o.id]) keep[o.id]=old[o.id] }); d.forEach(function(n){ (p.dims||[]).forEach(function(o){ if(old[o.id]&&Math.abs(o.x-n.x)<0.004&&Math.abs(o.y-n.y)<0.004&&o.v===n.v) keep[n.id]=old[o.id] }) });
-      p.dims=(p.dims||[]).filter(function(x){ return x.man }).concat(d.map(function(x){ return x })); p.mc=keep; return save(p).then(function(){ toast(d.length+" Maße erkannt."); paint() });
-    }).catch(function(er){ toast("PDF konnte nicht gelesen werden: "+((er&&er.message)||er)) });
+    }).then(function(d){ if(d.txt&&d.txt.a&&d.txt.a.length) p.txt=d.txt; return applyDims(p,d,d.diag) })
+    .catch(function(er){ toast("PDF konnte nicht gelesen werden: "+((er&&er.message)||er)) });
   });
+  /* Diagnose: zeigt, welche Zahlenstücke im Plan gefunden und wie sie zusammengesetzt wurden */
+  function diagnose(){
+    var p=pv.plan; if(!p) return; var cl=p.txt?clusters(p.txt):[];
+    var rows=cl.filter(function(c){ return /\d/.test(c.s) }).slice(0,80).map(function(c){ var r=parseM(c.s,store.get("bf_mcint",false)===true); return (r?"✓ ":"  ")+c.s+"   (Stücke: "+c.n+", x "+Math.round(c.cx)+", y "+Math.round(c.cy)+")" });
+    var d=document.createElement("div"); d.style.cssText="position:fixed;inset:0;z-index:9100;background:rgba(15,23,42,.5);display:flex;justify-content:center;padding:12px;overflow:auto";
+    d.innerHTML='<div style="background:var(--surface,#fff);color:var(--ink,#1a1a1a);border-radius:14px;max-width:560px;width:100%;padding:14px;height:fit-content"><b>Diagnose Maßerkennung</b><div class="help">'+(p.txt?(p.txt.a.length+" Zahlenstücke im Plan-Text, "+cl.length+" Zahlengruppen. ✓ = als Maß erkannt."):"Für diesen Plan ist kein PDF-Text gespeichert. Bitte erst „Maße aus PDF holen“.")+'</div><pre style="white-space:pre-wrap;font-size:12px;max-height:60vh;overflow:auto">'+esc(rows.join("\n")||"(keine)")+'</pre><button type="button" class="primary" id="mcDgX">Schließen</button></div>';
+    document.body.appendChild(d); d.querySelector("#mcDgX").addEventListener("click",function(){ d.remove() });
+  }
   /* ---------- Bericht (PDF) ---------- */
   function report(){
     var p=pv.plan; if(!p||!p.dims||!p.dims.length||typeof OdPdf!=="function") return;
