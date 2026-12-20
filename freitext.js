@@ -183,7 +183,7 @@
       k2Save({t:"Demontage – "+pr,d:r.d,s:"",e:"",ad:true,c:"orange",loc:"",pr:pr,nt:r.txt,tp:1}); return "Demontage";
     }
     var a=(r.a&&window.k2Art&&k2Art[r.a]&&!store.get("bf_k2artoff",false))?r.a:"";
-    o={t:r.txt||"Termin",d:r.d,s:r.s,e:r.e,ad:!r.s,c:a?(COL[a]||"gruen"):"gruen",loc:r.loc,pr:pr,nt:""}; if(a) o.a=a; if(r.tp) o.tp=1;
+    o={t:r.txt||"Termin",d:r.d,s:r.s,e:r.e,ad:!r.s,c:a?(COL[a]||"gruen"):"gruen",loc:r.loc,pr:pr,nt:nz(r.nt).slice(0,1500)}; if(a) o.a=a; if(r.tp) o.tp=1;
     k2Save(o); return a&&k2Art[a]?k2Art[a][0]:"Termin";
   }
 
@@ -212,6 +212,7 @@
     h+=fld("wer",'Zuständig / Gewerk','<input type="text" data-f="wer" maxlength="80" value="'+esc(r.wer)+'" style="'+st+'">',"task anm mangel");
     h+=fld("loc",'Ort','<input type="text" data-f="loc" maxlength="60" value="'+esc(r.loc)+'" style="'+st+'">',"mangel term");
     h+='</div><label class="ftf" style="display:flex;flex-direction:column;gap:2px;font-size:12px;margin-top:6px"><span data-lb="txt">Text</span><input type="text" data-f="txt" maxlength="300" value="'+esc(r.txt)+'" style="width:100%;font:inherit;min-height:38px"></label>';
+    h+=fld("nt",'Hinweise zum Termin (was ist zu tun?)','<textarea data-f="nt" rows="3" maxlength="1500" style="width:100%;font:inherit;padding:8px">'+esc(r.nt||"")+'</textarea>',"term").replace('<label class="ftf"','<label class="ftf" style="margin-top:6px"').replace('style="margin-top:6px" style="display:flex','style="margin-top:6px;display:flex');
     if(r.mine&&!r.wer) h+='<div class="sub" style="margin-top:4px">„für mich“ erkannt. Trage unter Einstellungen / Kollegen deinen Namen ein, dann wird er hier automatisch gesetzt.</div>';
     h+='<div class="help bad ftErr" style="margin-top:4px" hidden></div></div>';
     return h;
@@ -225,7 +226,7 @@
   }
   function readRow(row){
     var g=function(f){ return nz((row.querySelector('[data-f="'+f+'"]')||{}).value).trim() };
-    return {ok:row.querySelector('[data-f="ok"]').checked,ty:g("ty"),pr:g("pr"),a:g("a"),d:g("d"),d2:g("d2"),s:g("s"),e:g("e"),rm:g("rm"),wer:g("wer"),loc:g("loc"),txt:g("txt"),tp:g("tp")};
+    return {ok:row.querySelector('[data-f="ok"]').checked,ty:g("ty"),pr:g("pr"),a:g("a"),d:g("d"),d2:g("d2"),s:g("s"),e:g("e"),rm:g("rm"),wer:g("wer"),loc:g("loc"),txt:g("txt"),tp:g("tp"),nt:g("nt")};
   }
   function check(r){
     if(!r.pr) return "Projekt fehlt.";
@@ -292,6 +293,12 @@
     ftDialog(ft.text.trim()?ftParse(ft.text):[],{});
   }
 
+  /* Fertige Punkte (z. B. von der Sprach-KI) als Prüfkarten zeigen; gespeichert wird erst nach „Übernehmen“ */
+  function ftOpenRows(rows,src){
+    if(ftOff()||!rows||!rows.length) return false; ft.fromBf=false; ft.text="";
+    ftDialog(rows.map(function(r){ var x={src:src||"",ty:"task",known:true,tp:"",pr:S.project||"",txt:"",wer:"",d:"",d2:"",s:"",e:"",rm:"",a:"",loc:"",mine:false,nt:""}; for(var k in r) x[k]=r[k]; return x }),{}); return true;
+  }
+
   /* ---------- Einstieg ---------- */
   function today(){ return iso(addD(0)) }
   function ftWant(q){
@@ -323,5 +330,5 @@
     if(!tx||(typeof ktLooks==="function"&&ktLooks(tx))) return;   /* Kontaktdaten übernimmt kontakte.js */
     if(/\n/.test(tx)||ftSplit(tx).length>=2){ e.preventDefault(); ftOpen(tx,true) }
   },true);
-  window.ftParse=ftParse; window.ftSplit=ftSplit; window.ftOpen=ftOpen; window.ftDates=ftDates;
+  window.ftParse=ftParse; window.ftSplit=ftSplit; window.ftOpen=ftOpen; window.ftOpenRows=ftOpenRows; window.ftDates=ftDates;
 })();
