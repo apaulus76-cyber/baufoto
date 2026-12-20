@@ -37,9 +37,9 @@ function ncStart(){
   var pr=S.project; if(!pr){ toast("Bitte zuerst ein Projekt wählen."); return }
   if(!ncWin()){ toast("Der Netzwerkcheck läuft nur am Windows-Laptop, nicht am iPad."); return }
   var kd=ncKd(itV("it.kd")||pr); if(!itV("it.kd")) itSet("it.kd",kd);   /* Kd.-Nr. = Projektname, außer es ist schon eine eingetragen */
-  nc.watch={pr:pr,kd:kd,t0:Date.now(),seen:{}}; nc.msg="Netzwerkcheck für „"+pr+"“ gestartet. Chrome fragt beim ersten Mal, ob die App geöffnet werden darf: „Öffnen“ und am besten „Immer erlauben“. BauLog wartet auf das Ergebnis …"; ncPaint();
+  var t0x=Date.now(); nc.watch={pr:pr,kd:kd,t0:t0x,seen:{}}; nc.msg="Netzwerkcheck für „"+pr+"“ gestartet. Chrome fragt beim ersten Mal, ob die App geöffnet werden darf: „Öffnen“ und am besten „Immer erlauben“. BauLog wartet auf das Ergebnis …"; ncPaint();
   window.bfNoUnload=true; setTimeout(function(){ window.bfNoUnload=false },4000); try{ var a=document.createElement("a"); a.href="baulognc:start?kd="+encodeURIComponent(kd); a.rel="noopener"; document.body.appendChild(a); a.click(); a.remove() }catch(e){ location.href="baulognc:start?kd="+encodeURIComponent(kd) }
-  ncLoop();
+  ncLoop(); setTimeout(function(){ if(nc.watch&&nc.watch.t0===t0x){ nc.msg+=" Hat sich kein Fenster geöffnet? Tippe „Einrichtung prüfen“."; ncPaint() } },20000);
 }
 function ncLoop(){ clearTimeout(nc.timer); if(!nc.watch) return; if(Date.now()-nc.watch.t0>90*60000){ nc.msg="Kein Ergebnis nach 90 Minuten. Mit „Ergebnis jetzt einlesen“ kannst du es von Hand holen."; nc.watch=null; ncPaint(); return } nc.timer=setTimeout(function(){ ncPoll().then(ncLoop,ncLoop) },8000) }
 function ncPoll(){
@@ -92,18 +92,39 @@ function ncFlush(){
 setInterval(function(){ if(document.visibilityState!=="hidden") ncFlush() },60000);
 window.addEventListener("online",function(){ setTimeout(ncFlush,4000) });
 /* Oberfläche im Bereich Netzwerkcheck */
+/* Einrichtung prüfen: zeigt, was im verbundenen Ordner fehlt (ob Windows „baulognc:“ kennt, kann eine Webseite nicht sehen) */
+function ncCheck(){
+  var out=[]; function say(t){ nc.msg=t; ncPaint() }
+  if(!ncWin()){ say("Der Netzwerkcheck läuft nur am Windows-Laptop in Chrome oder Edge, nicht am iPad."); return }
+  itnHGet().then(function(h){
+    if(!h){ say("✗ Kein Team-Ordner verbunden. Oben „Anderen Ordner wählen“ und den Kanalordner „6 Netzwerkcheck-Tool“ wählen."); return }
+    return h.queryPermission({mode:"read"}).then(function(p){
+      if(p!=="granted"){ say("✗ BauLog darf den Ordner „"+h.name+"“ gerade nicht lesen. Tippe oben „Ergebnisse aus Team-Ordner einlesen“ und erlaube den Zugriff, dann hier noch einmal prüfen."); return }
+      function has(dir,n){ return dir.getFileHandle(n).then(function(){ return true },function(){ return false }) }
+      return Promise.all([has(h,"BauLog-Start.ps1"),has(h,"BauLog-Einrichten.cmd"),h.getDirectoryHandle("tool").then(function(t){ return has(t,"HS-Netzwerkcheck.ps1") },function(){ return false })]).then(function(r){
+        out.push((r[0]?"✓":"✗")+" BauLog-Start.ps1 im Ordner"); out.push((r[1]?"✓":"✗")+" BauLog-Einrichten.cmd im Ordner"); out.push((r[2]?"✓":"✗")+" Werkzeug (tool\\HS-Netzwerkcheck.ps1) im Ordner");
+        var t="Verbundener Ordner: „"+h.name+"“. "+out.join(" · ")+". ";
+        if(!r[0]||!r[1]) t+="Tippe „Einrichtung erneuern“. ";
+        if(!r[2]) t+="Das Werkzeug fehlt in diesem Ordner. Entweder ist der falsche Ordner verbunden (es muss der Kanalordner sein, in dem „tool“ liegt) oder du liest unten das Werkzeug (ZIP) ein und tippst „Werkzeug in Team-Ordner schreiben“. ";
+        if(/^ergebnisse$/i.test(h.name)) t+="Achtung: „Ergebnisse“ ist nur der Unterordner. Verbinde den Kanalordner darüber. ";
+        t+="Danach einmal BauLog-Einrichten.cmd im Explorer doppelklicken: Es muss ein Fenster mit „BauLog kann den Netzwerkcheck jetzt direkt starten“ erscheinen. Ob Windows das schon kennt, sieht BauLog nicht. Wenn nach „Netzwerkcheck starten“ gar kein Fenster aufgeht, fehlt dieser Doppelklick oder Chrome hat „baulognc“ gesperrt (Adressleiste: Schloss/Symbol rechts, „Immer erlauben“).";
+        say(t);
+      });
+    });
+  }).catch(function(e){ say("Prüfung nicht möglich: "+((e&&e.message)||e)) });
+}
 function ncPaint(){ var e=$("ncMsg"); if(e) e.textContent=nc.msg }
 function ncHtml(pr){
   var win=ncWin(), ready=ncReady();
   var h='<div class="rmc"><b>Direkt aus BauLog starten (Windows-Laptop)</b>';
   if(!win) return h+'<div class="help" style="margin:4px 0 0">Am iPad nicht möglich. Am Laptop startest du den Check hier mit einem Tipp; die Protokolle findest du danach auch am iPad unter Projekt → Teams-Dateien → Protokolle.</div></div>';
   h+='<div class="help" style="margin:4px 0 8px">Kd.-Nr.: „'+esc(ncKd(itV("it.kd")||pr))+'“ (Projektname, falls oben keine eingetragen ist). Nach der Messung liest BauLog das Ergebnis selbst ein, trägt die Werte ins IT-Formular ein und legt Messprotokoll und Formular als Word unter „Protokolle“ ab.</div>';
-  h+='<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="primary" data-nca="start"'+(ready?'':' disabled')+'>Netzwerkcheck starten</button><button type="button" data-nca="read">Ergebnis jetzt einlesen</button><button type="button" data-nca="setup">'+(ready?"Einrichtung erneuern":"Laptop einrichten (einmalig)")+'</button></div>';
+  h+='<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="primary" data-nca="start"'+(ready?'':' disabled')+'>Netzwerkcheck starten</button><button type="button" data-nca="read">Ergebnis jetzt einlesen</button><button type="button" data-nca="setup">'+(ready?"Einrichtung erneuern":"Laptop einrichten (einmalig)")+'</button><button type="button" data-nca="check">Einrichtung prüfen</button></div>';
   if(!ready) h+='<div class="help" style="margin:6px 0 0">Einmalig: 1. Team-Ordner verbinden (oben), 2. „Laptop einrichten“, 3. im Explorer BauLog-Einrichten.cmd doppelklicken.</div>';
   return h+'<div class="help" id="ncMsg" style="margin:6px 0 0">'+esc(nc.msg)+'</div></div>';
 }
 (function(){
   var _h=itnHtml; itnHtml=function(pr){ var s=_h(pr), i=s.indexOf('<div class="rmc"><b>1 · Werkzeug'); var x=ncHtml(pr); return i>0?s.slice(0,i)+x+s.slice(i):s+x };
   $("pjBody").addEventListener("click",function(e){ var b=e.target.closest("[data-nca]"); if(!b) return; var a=b.getAttribute("data-nca");
-    if(a==="setup") ncSetup(); else if(a==="start") ncStart(); else if(a==="read") ncManual() });
+    if(a==="setup") ncSetup(); else if(a==="start") ncStart(); else if(a==="read") ncManual(); else if(a==="check") ncCheck() });
 })();
