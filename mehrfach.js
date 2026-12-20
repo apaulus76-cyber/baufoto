@@ -8,10 +8,10 @@
   function bar(){
     var b=document.getElementById("mfBar");
     if(!b){ b=document.createElement("div"); b.id="mfBar"; b.hidden=true;
-      b.innerHTML='<span id="mfN">0 ausgewählt</span><button type="button" data-mf="all">Alle</button><button type="button" data-mf="loc">Ort ändern</button><button type="button" data-mf="del" class="mf-del">Löschen</button><button type="button" data-mf="end">Fertig</button>';
+      b.innerHTML='<span id="mfN">0 ausgewählt</span><button type="button" data-mf="all">Alle</button><button type="button" data-mf="loc">Ort ändern</button><button type="button" data-mf="pj">Anderes Projekt</button><button type="button" data-mf="share">Teilen</button><button type="button" data-mf="del" class="mf-del">Löschen</button><button type="button" data-mf="end">Fertig</button>';
       document.body.appendChild(b);
       b.addEventListener("click",function(e){ var a=e.target.closest("[data-mf]"); if(!a) return; var k=a.getAttribute("data-mf");
-        if(k==="all") selAll(); else if(k==="end") stop(); else if(k==="loc") pickLoc(); else if(k==="del") del(); });
+        if(k==="all") selAll(); else if(k==="end") stop(); else if(k==="loc") pickLoc(); else if(k==="pj"){ if(window.vsPhotosMove) vsPhotosMove(photos()) } else if(k==="share"){ if(window.vsPhotosShare) vsPhotosShare(photos()) } else if(k==="del") del(); });
     }
     return b;
   }
@@ -20,7 +20,7 @@
     document.body.classList.toggle("mf-on",M.on);
     Array.prototype.forEach.call(document.querySelectorAll("#list .ph"),function(el){ el.classList.toggle("mf-sel",!!M.sel[el.getAttribute("data-id")]) });
     var tg=document.getElementById("mfTog"); if(tg) tg.textContent=M.on?"Auswahl beenden":"Auswählen";
-    ["loc","del"].forEach(function(k){ var x=document.querySelector('#mfBar [data-mf="'+k+'"]'); if(x) x.disabled=!n });
+    ["loc","del","pj","share"].forEach(function(k){ var x=document.querySelector('#mfBar [data-mf="'+k+'"]'); if(x){ x.disabled=!n; if(k==="pj"||k==="share") x.hidden=!(k==="pj"?window.vsPhotosMove:window.vsPhotosShare) } });
   }
   function start(){ M.on=true; M.sel={}; paint() }
   function stop(){ M.on=false; M.sel={}; paint() }

@@ -11,6 +11,8 @@
 (function(){
   var ft={text:"",rows:[],fromBf:false};
   function ftOff(){ return !!store.get("bf_ftoff",0) }
+  /* Vorgewählte Art aus der Auswahl „Art“ im Befehlsfeld (leer = automatisch erkennen) */
+  function ftForce(){ var s=document.getElementById("bfArt"); var v=s?String(s.value||""):""; return /^(task|term|mo|an|dem|note|mangel|anm)$/.test(v)?v:"" }
   function nz(s){ return String(s==null?"":s) }
   function cutm(s,m){ return (s.slice(0,m.index)+" "+s.slice(m.index+m[0].length)).replace(/\s+/g," ").trim() }
   function iso(d){ return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()) }
@@ -18,7 +20,7 @@
 
   /* ---------- Schlüsselwörter und Gewerke ---------- */
   var GW="sanit(?:ä|ae)r|elektro|heizung|l(?:ü|ue)ftung|klima|k(?:ä|ae)lte|trockenbau|maler|fliesen(?:leger)?|estrich|boden(?:leger)?|schreiner|tischler|schlosser|netzwerk|it|bauleitung|rohbau|ger(?:ü|ue)stbau|dachdecker|zimmerer";
-  var KW="mein\\s+termin|aufgabe|todo|to-do|erinnerung|anmerkung|hinweis|mangel|demontage(?:termin)?|montage(?:termin)?|anlieferung|lieferung|kundentermin|baustellenbesuch|baustellentermin|besprechung|meeting|termin";
+  var KW="mein\\s+termin|notiz|aufgabe|todo|to-do|erinnerung|anmerkung|hinweis|mangel|demontage(?:termin)?|montage(?:termin)?|anlieferung|lieferung|kundentermin|baustellenbesuch|baustellentermin|besprechung|meeting|termin";
   var KWONLY=new RegExp("(?:^|[^A-Za-zÄÖÜäöüß])("+KW+")(?=[\\s:,\\-–.]|$)","i");
   function canon(g){ g=nz(g).toLowerCase().replace(/ae/g,"ä").replace(/ue/g,"ü"); if(g==="it") return "IT"; if(g==="sanitär"||g==="lüftung"||g==="kälte") return g.charAt(0).toUpperCase()+g.slice(1); return nz(g).charAt(0).toUpperCase()+nz(g).slice(1) }
   function typeOf(k){
@@ -26,6 +28,7 @@
     if(/^(aufgabe|todo|to-do|erinnerung)$/.test(k)) return "task";
     if(/^(anmerkung|hinweis)$/.test(k)) return "anm";
     if(k==="mangel") return "mangel";
+    if(k==="notiz") return "note";
     if(/^demontage/.test(k)) return "dem";
     if(/^montage/.test(k)) return "mo";
     if(/^(anlieferung|lieferung)$/.test(k)) return "an";
@@ -126,12 +129,15 @@
   /* ---------- Einen Abschnitt erkennen ---------- */
   function ftParseSeg(seg){
     var H=window.bfH||{}, c=ftClass(seg), pre="", body=seg;
-    var r={src:seg,ty:c.ty||"task",known:!!c.ty,pr:S.project||"",txt:"",wer:"",d:"",d2:"",s:"",e:"",rm:"",a:"",loc:"",mine:false};
+    var fo=c.ty?"":ftForce();
+    var r={src:seg,ty:c.ty||fo||"task",known:!!(c.ty||fo),tp:"",pr:S.project||"",txt:"",wer:"",d:"",d2:"",s:"",e:"",rm:"",a:"",loc:"",mine:false};
     if(c.ty){ pre=seg.slice(0,c.kwStart).trim(); body=seg.slice(c.kwEnd).replace(/^[\s:,\-–]+/,"") }
     var preWer=""; if(pre){ if(new RegExp("^(?:"+GW+")$","i").test(pre)) preWer=canon(pre); else body=pre+" "+body }
+    if(r.ty==="note"){ var pjn=H.projectOf?H.projectOf(body):{pr:S.project,rest:body,explicit:false}; if(pjn.explicit){ r.pr=pjn.pr; body=pjn.rest } r.txt=nz(H.wasOf?H.wasOf(body):body.trim()).slice(0,1500); return r }
     var pj=H.projectOf?H.projectOf(body):{pr:S.project,rest:body,explicit:false}; if(pj.explicit){ r.pr=pj.pr; body=pj.rest }
     var dd=ftDates(body); r.d=dd.d; r.d2=dd.d2; body=dd.rest;
-    if(r.ty==="term"){ var tm=H.timeOf?H.timeOf(body):{s:"",e:"",rest:body}; r.s=tm.s; r.e=tm.e; body=tm.rest; r.a=artOf(seg); if(c.mein&&!r.a) r.a="" }
+    if(r.ty==="term"){ var tm=H.timeOf?H.timeOf(body):{s:"",e:"",rest:body}; r.s=tm.s; r.e=tm.e; body=tm.rest; r.a=artOf(seg); if(c.mein&&!r.a) r.a=""; r.tp=r.a?"1":"" }
+    if(r.ty==="dem") r.tp="1";
     if(r.ty==="mo"||r.ty==="dem"||r.ty==="an"||r.ty==="mangel"){
       var rr=ftRoom(r.pr,body,r.ty==="mangel"); body=rr.rest;
       if(rr.rm){ r.rm=rr.rm.id; if(r.ty==="an"){ body="Raum: "+nz(rr.rm.n)+(body?". "+body:"") } if(r.ty==="mangel") r.loc=nz(rr.rm.n) } else if(rr.loc) r.loc=rr.loc;
@@ -154,8 +160,16 @@
 
   /* ---------- Speichern ---------- */
   var COL={kd:"lila",bb:"blau",me:"grau"};
+  /* Notiz (nur Text) im Projekt anlegen, wie die Übernahme aus dem Notizbuch */
+  function ftNote(pr,txt){
+    if(!pr||!txt||typeof noteBlank!=="function"||typeof saveNote!=="function") return false;
+    var d=new Date(), first=String(txt).split(/\n/)[0].slice(0,60);
+    var n={id:"n"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),project:pr,time:d.getTime(),title:first||("Notiz "+pad(d.getDate())+"."+pad(d.getMonth()+1)+"."+d.getFullYear()),folder:"",pages:[noteBlank()],rev:1,ready:false,edited:true,up:{},fail:null,loc:"",photoId:"",photoName:"",text:txt};
+    S.notes.push(n); saveNote(n); try{ if(typeof renderNotes==="function") renderNotes() }catch(e){} return true;
+  }
   function ftSave(r){
     var pr=r.pr, t, o;
+    if(r.ty==="note"){ return ftNote(pr,r.txt)?"Notiz":"" }
     if(r.ty==="task"){ t=tkAdd(pr,{was:r.txt,wer:r.wer,bis:r.d,src:"app"}); return t?"Aufgabe":"" }
     if(r.ty==="anm"){ t=tkAdd(pr,{was:"Anmerkung"+(r.wer?" "+r.wer:"")+": "+r.txt,wer:r.wer,bis:"",src:"app"}); return t?"Anmerkung":"" }
     if(r.ty==="mangel"){ t=tkAdd(pr,{was:"Mangel "+(r.loc?r.loc+": ":"")+r.txt,wer:r.wer,bis:r.d,src:"app"}); if(t) tkUpdate(pr,t.id,{mg:1,lc:r.loc}); return t?"Mangel":"" }
@@ -166,20 +180,20 @@
     if(r.ty==="dem"){
       var rm=null; if(r.rm) rooms(pr).forEach(function(x){ if(x.id===r.rm) rm=x });
       if(rm){ var cp=Object.assign({},rm); cp.ds=r.d; if(r.txt) cp.dmi=nz(cp.dmi)?nz(cp.dmi)+"\n"+r.txt:r.txt; pjSet(pr,"rm",cp); return "Demontage (Raum "+nz(rm.n)+")" }
-      k2Save({t:"Demontage – "+pr,d:r.d,s:"",e:"",ad:true,c:"orange",loc:"",pr:pr,nt:r.txt}); return "Demontage";
+      k2Save({t:"Demontage – "+pr,d:r.d,s:"",e:"",ad:true,c:"orange",loc:"",pr:pr,nt:r.txt,tp:1}); return "Demontage";
     }
     var a=(r.a&&window.k2Art&&k2Art[r.a]&&!store.get("bf_k2artoff",false))?r.a:"";
-    o={t:r.txt||"Termin",d:r.d,s:r.s,e:r.e,ad:!r.s,c:a?(COL[a]||"gruen"):"gruen",loc:r.loc,pr:pr,nt:""}; if(a) o.a=a;
+    o={t:r.txt||"Termin",d:r.d,s:r.s,e:r.e,ad:!r.s,c:a?(COL[a]||"gruen"):"gruen",loc:r.loc,pr:pr,nt:""}; if(a) o.a=a; if(r.tp) o.tp=1;
     k2Save(o); return a&&k2Art[a]?k2Art[a][0]:"Termin";
   }
 
   /* ---------- Dialog ---------- */
-  var TY=[["task","Aufgabe"],["anm","Anmerkung (Gewerk)"],["mangel","Mangel"],["mo","Montage"],["dem","Demontage"],["an","Anlieferung"],["term","Termin"]];
+  var TY=[["task","Aufgabe"],["anm","Anmerkung (Gewerk)"],["mangel","Mangel"],["mo","Montage"],["dem","Demontage"],["an","Anlieferung"],["term","Termin"],["note","Notiz"]];
   var AR=[["","Eigener Termin"],["kd","Kundentermin"],["bb","Baustellenbesuch"],["me","Meeting"]];
   function projList(){ var l=[]; try{ l=tkProjects().slice() }catch(e){} (S.plist||[]).forEach(function(n){ if(l.indexOf(n)<0) l.push(n) }); if(S.project&&l.indexOf(S.project)<0) l.push(S.project); return l.sort(function(a,b){ return a.localeCompare(b,"de") }) }
   function opts(a,cur){ return a.map(function(o){ return '<option value="'+esc(o[0])+'"'+(String(cur||"")===o[0]?" selected":"")+'>'+esc(o[1])+'</option>' }).join("") }
   function fld(k,lab,inner,show){ return '<label class="ftf" data-k="'+show+'" style="display:flex;flex-direction:column;gap:2px;font-size:12px">'+lab+inner+'</label>' }
-  function ftClose(){ var d=document.getElementById("ftDlg"); if(d) d.remove() }
+  function ftClose(){ var d=document.getElementById("ftDlg"); if(d){ d.remove(); try{ if(window.bfArtReset) bfArtReset() }catch(e){} } }
   function rowHtml(r,i){
     var pl=projList().map(function(n){ return [n,n] }), rs=rooms(r.pr).map(function(x){ return [x.id,nz(x.n)||"Raum"] });
     var st='width:100%;font:inherit;min-height:38px', h='<div class="ftr" data-i="'+i+'" style="border:1px solid var(--line,#ddd);border-radius:12px;padding:10px;margin:0 0 8px">';
@@ -187,8 +201,9 @@
     h+='<div class="sub" style="margin:0 0 6px;opacity:.8">Erkannt aus: „'+esc(r.src)+'“</div>';
     h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px">';
     h+=fld("ty",'Art','<select data-f="ty" style="'+st+'">'+opts(TY,r.ty)+'</select>',"task anm mangel mo dem an term");
-    h+=fld("pr",'Projekt','<select data-f="pr" style="'+st+'"><option value="">– wählen –</option>'+opts(pl,r.pr)+'</select>',"task anm mangel mo dem an term");
+    h+=fld("pr",'Projekt','<select data-f="pr" style="'+st+'"><option value="">– wählen –</option>'+opts(pl,r.pr)+'</select>',"task anm mangel mo dem an term note");
     h+=fld("a",'Terminart','<select data-f="a" style="'+st+'">'+opts(AR,r.a)+'</select>',"term");
+    h+=fld("tp",'Im Terminplan des Projekts','<select data-f="tp" style="'+st+'"><option value="1'+'"'+(r.tp?" selected":"")+'>Ja (alle im Team sehen ihn)</option><option value=""'+(r.tp?"":" selected")+'>Nein, nur mein Kalender</option></select>',"term");
     h+=fld("d",'<span data-lb="d">Datum</span>','<input type="date" data-f="d" value="'+esc(r.d)+'" style="'+st+'">',"task mangel mo dem an term");
     h+=fld("d2",'bis (Datum)','<input type="date" data-f="d2" value="'+esc(r.d2)+'" style="'+st+'">',"mo");
     h+=fld("s",'von (Uhrzeit)','<input type="time" data-f="s" value="'+esc(r.s)+'" style="'+st+'">',"term");
@@ -206,16 +221,16 @@
     [].forEach.call(row.querySelectorAll(".ftf[data-k]"),function(f){ f.hidden=(" "+f.getAttribute("data-k")+" ").indexOf(" "+ty+" ")<0 });
     var lb=function(n,t){ var e=row.querySelector('[data-lb="'+n+'"]'); if(e) e.textContent=t };
     lb("d",ty==="task"||ty==="mangel"?"Frist (bis)":ty==="mo"?"von (Datum)":"Datum");
-    lb("txt",ty==="term"?"Titel":ty==="task"?"Aufgabe":ty==="anm"?"Anmerkung":ty==="mangel"?"Mangel":"Hinweis (optional)");
+    lb("txt",ty==="note"?"Notiz":ty==="term"?"Titel":ty==="task"?"Aufgabe":ty==="anm"?"Anmerkung":ty==="mangel"?"Mangel":"Hinweis (optional)");
   }
   function readRow(row){
     var g=function(f){ return nz((row.querySelector('[data-f="'+f+'"]')||{}).value).trim() };
-    return {ok:row.querySelector('[data-f="ok"]').checked,ty:g("ty"),pr:g("pr"),a:g("a"),d:g("d"),d2:g("d2"),s:g("s"),e:g("e"),rm:g("rm"),wer:g("wer"),loc:g("loc"),txt:g("txt")};
+    return {ok:row.querySelector('[data-f="ok"]').checked,ty:g("ty"),pr:g("pr"),a:g("a"),d:g("d"),d2:g("d2"),s:g("s"),e:g("e"),rm:g("rm"),wer:g("wer"),loc:g("loc"),txt:g("txt"),tp:g("tp")};
   }
   function check(r){
     if(!r.pr) return "Projekt fehlt.";
-    if((r.ty==="task"||r.ty==="anm"||r.ty==="mangel")&&!r.txt) return "Text fehlt.";
-    if(r.ty!=="anm"&&r.ty!=="task"&&r.ty!=="mangel"&&!/^\d{4}-\d{2}-\d{2}$/.test(r.d)) return "Datum fehlt.";
+    if((r.ty==="task"||r.ty==="anm"||r.ty==="mangel"||r.ty==="note")&&!r.txt) return "Text fehlt.";
+    if(r.ty!=="anm"&&r.ty!=="task"&&r.ty!=="mangel"&&r.ty!=="note"&&!/^\d{4}-\d{2}-\d{2}$/.test(r.d)) return "Datum fehlt.";
     if(r.ty==="mo"&&r.d2&&r.d2<r.d) return "Das Ende liegt vor dem Start.";
     if(r.ty==="term"&&r.s&&!/^\d{2}:\d{2}$/.test(r.s)) return "Uhrzeit prüfen.";
     if(r.ty==="term"&&r.s&&!r.e){ var q=r.s.split(":"), tt=+q[0]*60+ +q[1]+60; r.e=tt<24*60?pad(Math.floor(tt/60))+":"+pad(tt%60):"23:59" }
@@ -280,7 +295,7 @@
   /* ---------- Einstieg ---------- */
   function today(){ return iso(addD(0)) }
   function ftWant(q){
-    if(ftOff()) return false; var segs=ftSplit(q); if(!segs.length) return false;
+    if(ftOff()) return false; if(ftForce()&&nz(q).trim()) return true; var segs=ftSplit(q); if(!segs.length) return false;
     if(segs.length>=2) return true;
     var c=ftClass(segs[0]); if(!c.ty) return false;
     if(c.ty==="dem"||c.ty==="anm"||c.mein) return true;

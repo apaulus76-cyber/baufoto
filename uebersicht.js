@@ -53,7 +53,7 @@ function ovEvents(){
     if(live.length){
       var C=null; try{ C=schCompute(s,today,schTaskMap(pr),pr) }catch(e){}
       if(C) live.forEach(function(x){
-        if(x.ph||!C.res[x.id]) return; if(me&&!ovHas(x.wv,me)&&!ovHas(x.g,me)) return;
+        if(x.ph||(x.oe&&window.tlHas&&tlHas(x.oe))||!C.res[x.id]) return; if(me&&!ovHas(x.wv,me)&&!ovHas(x.g,me)) return;
         var r=C.res[x.id], c=x.g?schGColor(s,x.g):"#667085";
         for(var n=r.s;n<=(x.ms?r.s:r.e)&&n-r.s<200;n++) add(n,{t:x.n,pr:pr,c:c,k:x.ms?"ms":"vg"});
       });

@@ -85,11 +85,13 @@
     var was=wasOf(body); if(!was&&kind==="mangel") was="siehe Foto"; if(!was) return {kind:"leer",text:s};
     return {kind:kind,pr:pr,was:(kind==="mangel"?"Mangel "+(lc?lc+": ":"")+was:was).slice(0,300),wer:w.wer,bis:dt.iso,lc:lc,explicit:pj.explicit};
   }
-  var st={prev:null,msg:""};
+  var st={prev:null,msg:"",art:""};
+  var ARTS=[["","Art: automatisch"],["task","Aufgabe"],["term","Termin"],["mo","Montage"],["an","Anlieferung"],["dem","Demontage"],["mangel","Mangel"],["note","Notiz"]];
   function fmtD(i){ if(!i) return "ohne Frist"; var p=i.split("-"); return p[2]+"."+p[1]+"."+p[0] }
   function html(){
     var mic=dictClass(); var h='<section class="cp-card cp-wide" id="bfX"><h2>Befehl</h2>'
       +'<div class="row" style="gap:6px;align-items:stretch"><input id="bfQ" name="bf_befehl_zeile" readonly type="text" maxlength="400" autocomplete="off" data-lpignore="true" data-form-type="other" spellcheck="false" placeholder="z. B. Aufgabe Lüftung prüfen an Gerd bis Freitag" style="flex:1;min-height:46px;font:inherit">'
+      +(window.ftParse?'<select id="bfArt" aria-label="Art des Eintrags" style="min-height:46px;font:inherit;max-width:150px">'+ARTS.map(function(a){ return '<option value="'+a[0]+'"'+(st.art===a[0]?' selected':'')+'>'+a[1]+'</option>' }).join("")+'</select>':'')
       +(mic?'<button type="button" id="bfMic" class="small" aria-label="Diktieren">Diktieren</button>':'')
       +'<button type="button" class="small primary" data-bf="go">OK</button></div>'
       +(mic?'':'<div class="sub" style="margin-top:4px">Tipp: Auf iPhone und iPad das Mikrofon der Tastatur zum Sprechen nutzen.</div>');
@@ -151,13 +153,13 @@
     else if(a==="bd"){ if(window.bhOpen) bhOpen(""); else toast("Nicht verfügbar") }
     else if(a==="qr"){ if(window.rqOpen) rqOpen(); else toast("Nicht verfügbar") }
   });
-  document.addEventListener("change",function(e){ if(e.target&&e.target.id==="bfSq") store.set("bf_sqoff",!e.target.checked) });
+  document.addEventListener("change",function(e){ if(e.target&&e.target.id==="bfArt") st.art=e.target.value; if(e.target&&e.target.id==="bfSq") store.set("bf_sqoff",!e.target.checked) });
   document.addEventListener("keydown",function(e){ if(e.key==="Enter"&&e.target&&e.target.id==="bfQ"){ e.preventDefault(); run() } });
   document.addEventListener("click",function(e){
     var b=e.target.closest&&e.target.closest("#bfMic"); if(!b) return; e.preventDefault(); e.stopPropagation(); var i=document.getElementById("bfQ"); if(i) dictToggle(b,i,function(m){ st.msg=m; var h=document.querySelector("#bfX .sub.bfm"); if(!h){ h=document.createElement("div"); h.className="sub bfm"; h.style.marginTop="6px"; document.getElementById("bfX").appendChild(h) } h.textContent=m });
   },true);
   var o6=window.v6Start; window.v6Start=v6Start=function(){ var r=o6.apply(this,arguments); setTimeout(function(){ try{ paint(true) }catch(e){} },0); return r };
   setTimeout(function(){ try{ paint(false) }catch(e){} },1150);
-  window.bfParse=parse; window.bfDate=dateOf;
+  window.bfParse=parse; window.bfDate=dateOf; window.bfArtReset=function(){ st.art=""; var a=document.getElementById("bfArt"); if(a) a.value="" };
   window.bfH={projectOf:projectOf,locOf:locOf,timeOf:timeOf,werOf:werOf,wasOf:wasOf,dateOf:dateOf,iso:iso,addD:addD};   /* Hilfen für freitext.js */
 })();

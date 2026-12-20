@@ -23,7 +23,7 @@ function kalPost(b){
 /* Abgleich eines Projekts: neue anlegen, geänderte aktualisieren, gelöschte entfernen */
 function kalSyncPr(pr){
   var s=schGet(pr), C=null; try{ C=schCompute(s,sdToday(),schTaskMap(pr),pr) }catch(e){ return Promise.resolve(0) }
-  var ol=s.ol&&typeof s.ol==="object"?s.ol:{}, live=schLive(s).filter(function(i){return !i.ph&&C.res[i.id]}), jobs=[], seen={};
+  var ol=s.ol&&typeof s.ol==="object"?s.ol:{}, live=schLive(s).filter(function(i){return !i.ph&&!i.oe&&C.res[i.id]}), jobs=[], seen={};
   live.forEach(function(it){ seen[it.id]=1; var pl=kalPayload(pr,it,C.res[it.id]), h=kalHash(pl), e=ol[it.id];
     if(!e||!e.id||e.x) jobs.push({op:"create",it:it.id,pl:pl,h:h}); else if(e.h!==h) jobs.push({op:"update",it:it.id,pl:pl,h:h,id:e.id}) });
   Object.keys(ol).forEach(function(k){ if(!seen[k]&&ol[k]&&ol[k].id&&!ol[k].x) jobs.push({op:"delete",it:k,id:ol[k].id}) });
