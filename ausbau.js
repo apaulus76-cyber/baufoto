@@ -221,7 +221,10 @@
   document.addEventListener("dragover",function(e){ if(hasFiles(e)&&e.target.closest&&e.target.closest("#s3X")){ e.preventDefault(); e.dataTransfer.dropEffect=target(e)?"copy":"none" } });
   document.addEventListener("drop",function(e){
     if(!hasFiles(e)||!e.target.closest||!e.target.closest("#s3X")) return; e.preventDefault(); e.stopPropagation();
-    var pr=target(e), files=[].slice.call(e.dataTransfer.files||[]); if(!pr||!files.length||typeof dkUpload!=="function") return;
+    var pr=target(e), files=[].slice.call(e.dataTransfer.files||[]);
+    var o=document.getElementById("dkDrop"); if(o) o.hidden=true;
+    if(window.eAblage&&files.length&&eAblage(files,pr)) return;   /* ohne Projekt (auf „Heute“) wird eines vorgeschlagen */
+    if(!pr||!files.length||typeof dkUpload!=="function") return;
     if(!confirm(files.length+(files.length===1?" Datei":" Dateien")+" in „"+pr+"“ unter Dokumente ablegen?\n"+files.map(function(f){ return f.name }).slice(0,8).join("\n"))) return;
     if(S.project!==pr) pickProject(pr);
     files.reduce(function(ch,f){ return ch.then(function(){ if(S.project!==pr) pickProject(pr); return dkUpload(f) }) },Promise.resolve()).then(function(){ A.paint() });

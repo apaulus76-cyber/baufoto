@@ -207,6 +207,7 @@ function dkUpload(file){
   document.addEventListener("dragenter",function(e){ if(!hasFiles(e)||inPlans(e)) return; dragN++; show(true) });
   document.addEventListener("dragleave",function(e){ if(!hasFiles(e)) return; dragN=Math.max(0,dragN-1); if(!dragN) show(false) });
   document.addEventListener("dragover",function(e){ if(!hasFiles(e)||inPlans(e)) return; e.preventDefault(); e.dataTransfer.dropEffect=S.project?"copy":"none" });
+  window.addEventListener("drop",function(){ dragN=0; show(false) },true);   /* auch wenn ein anderer Teil die Ablage übernimmt */
   document.addEventListener("drop",function(e){
     dragN=0; show(false);
     if(e.defaultPrevented||inPlans(e)) return;
@@ -217,6 +218,7 @@ function dkUpload(file){
       return;
     }
     e.preventDefault();
+    if(window.eAblage&&$("doks").hidden&&eAblage(fs,"")) return;
     if(!S.project){ toast("Bitte zuerst ein Projekt wählen."); return }
     var ok=fs.filter(function(f){ return /^image\//i.test(f.type||"")||/pdf/i.test(f.type||"")||/\.(pdf|png|jpe?g|webp|heic)$/i.test(f.name||"") });
     if(!ok.length){ toast("Bitte ein PDF oder ein Foto hineinziehen (Word, Excel und Mails gehen hier nicht)."); return }
