@@ -60,7 +60,7 @@
     if(!list.length){ window.newProject(); return }
     navCloseAll(function(){ A.open(list.indexOf(S.project)>=0?S.project:list[0],"ueb") });
   });
-  var MORE=[["protBtn","Protokoll","--i-sched"],["notesBtn","Gespräch und Notizen","--i-chat"],["plansBtn","Pläne und Pins","--i-plans"],["floorBtn","Grundriss zeichnen","--i-plans"],["projSetBtn","Projekt: Angaben und Einstellungen","--i-proj"],["itBtn","IT und Technik","--i-set"],["chatBtn","Teams-Chat","--i-chat"],["vlBtn","Verlauf","--i-sched"],["searchBtn","Suche","--i-search"],["calBtn","Kalenderansicht","--i-sched"],["ovBtn","Übersicht, Berichte, Sicherung","--i-home"],["statBtn","Statistik","--i-stat"],["a9tools","Werkzeuge: Sprache, Listen, Arbeitszeit","--i-home"],["a9profile","Mein Profil","--i-proj"],["settingsBtn","Einstellungen","--i-set"],["lvBtn","Live-Übersicht","--i-home"],["wnBtn","Neues Fenster","--i-home"]];
+  var MORE=[["protBtn","Protokoll","--i-sched"],["notesBtn","Gespräch und Notizen","--i-chat"],["plansBtn","Pläne und Pins","--i-plans"],["floorBtn","Grundriss zeichnen","--i-plans"],["projSetBtn","Projekt: Angaben und Einstellungen","--i-proj"],["itBtn","IT und Technik","--i-set"],["chatBtn","Teams-Chat","--i-chat"],["vlBtn","Verlauf","--i-sched"],["searchBtn","Suche","--i-search"],["ovBtn","Übersicht: Kalender, Berichte, Statistik","--i-stat"],["a9tools","Werkzeuge: Sprache, Listen, Arbeitszeit","--i-home"],["a9profile","Mein Profil","--i-proj"],["settingsBtn","Einstellungen","--i-set"],["lvBtn","Live-Übersicht","--i-home"],["wnBtn","Neues Fenster","--i-home"]];
   function menu(){
     if(typeof V6_MORE==="undefined") return;
     V6_MORE.forEach(function(m){ var b=byId(m[0]); if(b) b.classList.remove("v6more") });
@@ -240,7 +240,7 @@
   document.head.appendChild(css);
 
   var PJ=[["Kunde",["ob","ppl","cr","chat"]],["Planung",["rm","pi","ax","rl"]],["Baustelle",["eb","bs"]],["Lieferung",["lf","dc","tf"]],["Verwaltung",["st","tpl","bu"]]];
-  var OV=[["Stand",["dash","od","nv"]],["Termine und Zeit",["cal","zeit"]],["Berichte",["rep","bd","mg","logb","bst"]],["Daten",["bak","spei"]]];
+  var OV=[["Stand",["dash","stat","od","nv"]],["Termine und Zeit",["cal","zeit"]],["Berichte",["rep","bd","mg","logb","bst"]],["Daten",["bak","spei"]]];
   var open={};
   function group(box,attr,def,name){
     var tabs=[].filter.call(box.children,function(b){ return b.hasAttribute(attr) }); if(tabs.length<6) return;
@@ -326,7 +326,7 @@
     +'#neListHelp,#prtTabs,#prtNote,#fvCmd{display:none!important}'
     +'body:not(.a9m-prot) #protModal [data-a9x]{display:none!important}'
     +'body:not(.a9m-plan) #planView :is(.pcw,.pcx,#pvVerBtn,#pvMp,#pvMc,#pvDel,#planView .edtop .small){display:none!important}'
-    +'body:not(.a9m-floor) #floorView .edtools>:not(#fvSel,#fvDrawB,#fvRoomB,#fvObjB,#fvTxB,#fvMvB,.fvzrow,#fvFitB,#fvBgB,#fvMeasB,[data-a9more]){display:none!important}'
+    +'body:not(.a9m-floor) #floorView .edtools>:not(#fvSel,#fvDrawB,#fvRoomB,#fvObjB,#fvTxB,#fvMvB,.fvzrow,#fvFitB,#fvBgB,#fvMeasB,[data-a9more],.fvgh:not([data-g=g6])){display:none!important}'
     +'#floorView .edtools>[data-a9more]{grid-column:1 / -1;order:999;width:100%}@media (max-width:699px){#noteEd [data-a9more],#planView [data-a9more],#floorView .edtools>[data-a9more]{order:-1;width:auto;flex:none}}'
     +'[data-a9more]{font-weight:600;border-style:dashed!important}.a9lbl{font-size:12px;font-weight:700;opacity:.65;padding:4px 2px;text-transform:uppercase;align-self:center}'
     +'#a9fg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,88%);background:var(--surface,#fff);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.18);z-index:5;display:flex;flex-direction:column;gap:8px}#a9fg button{min-height:46px}#a9fg[hidden]{display:none}';
@@ -444,16 +444,19 @@
   if(old){ var b=document.createElement("button"); b.type="button"; b.id="a9meet"; b.className="small primary"; b.textContent=LBL; old.parentNode.insertBefore(b,old); old.hidden=true; old.style.display="none"; b.addEventListener("click",function(){ start() }) }
   /* Projekt → Besprechung */
   if(typeof window.rmBsTab==="function"){
+    var orig=window.rmBsTab, altOpen=false;
+    document.addEventListener("toggle",function(e){ if(e.target&&e.target.id==="a9alt") altOpen=e.target.open },true);
     window.rmBsTab=function(pr){
       var notes=S.notes.filter(function(n){ return n.project===pr&&!n.deleted }).sort(function(a,b){ return b.time-a.time });
       var h='<div class="acts" style="margin-bottom:10px"><button type="button" class="primary" data-a9bs="new" data-pr="'+esc(pr)+'">'+LBL+'</button></div>';
       h+=notes.length?notes.map(function(n){ return '<button type="button" data-a9bs="open" data-id="'+esc(n.id)+'" style="display:block;width:100%;text-align:left;min-height:48px;margin-bottom:6px">'+esc(n.title||"Notiz")+'</button>' }).join("")
         :'<div class="help">Noch keine Mitschrift in diesem Projekt. Offene Aufgaben werden automatisch in die neue Mitschrift übernommen.</div>';
-      var alt=rmBsList(pr);
-      if(alt.length) h+='<h3 style="margin:14px 0 6px">Frühere Einträge</h3>'+alt.map(function(x){
-        var pts=(x.p||[]).map(function(q){ return '<li>'+esc(q.t||"")+(q.w?' ('+esc(q.w)+')':'')+' · '+esc(q.st||"offen")+'</li>' }).join("");
-        return '<details class="rmc" style="border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:8px"><summary>'+esc(x.ty||"Besprechung")+' · '+esc(x.d||"")+'</summary>'+(x.tn?'<div class="help">'+esc(x.tn)+'</div>':'')+'<ul>'+pts+'</ul></details>';
-      }).join("");
+      /* frühere Einträge bleiben voll bearbeitbar (Punkte, Protokolltext, E-Mail); nur „neu“ läuft jetzt über die Mitschrift */
+      if(rmBsList(pr).length){
+        var box=document.createElement("div"); box.innerHTML=orig(pr);
+        [].forEach.call(box.querySelectorAll(":scope>.help, [data-r=bsNew]"),function(el){ (el.matches("[data-r=bsNew]")?el.closest(".acts"):el).remove() });
+        h+='<details id="a9alt"'+(altOpen?' open':'')+'><summary style="font-weight:700;margin:14px 0 8px">Frühere Einträge ('+rmBsList(pr).length+')</summary>'+box.innerHTML+'</details>';
+      }
       return h;
     };
   }
@@ -491,4 +494,37 @@
   }).observe(e,{childList:true,characterData:true,subtree:true}) });
   new MutationObserver(function(){ if(!pm.hidden){ d.open=false; upd() } }).observe(pm,{attributes:true,attributeFilter:["hidden"]});
   d.addEventListener("change",upd); nr.addEventListener("input",upd); upd();
+})();
+
+/* 9.8: Statistik ist ein Reiter in der Übersicht (bei Kalender und Berichten). Der alte Bildschirm bleibt für Verweise bestehen. */
+(function(){
+  if(typeof OV_TABS==="undefined"||typeof OV_EXT==="undefined"||typeof stRender!=="function") return;
+  OV_TABS.push(["stat","Statistik"]);
+  OV_EXT.stat=function(){
+    var b=document.getElementById("stBody"); if(!S.project) return '<div class="empty">Bitte zuerst ein Projekt wählen.</div>';
+    stRender(); var h=b.innerHTML; b.innerHTML="";
+    return '<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><b style="flex:1">Statistik · '+esc(S.project)+'</b><button type="button" class="small" data-a9csv="t">Aufgaben CSV</button><button type="button" class="small" data-a9csv="s">Termine CSV</button></div>'+h;
+  };
+  document.addEventListener("click",function(e){
+    var t=e.target.closest&&e.target.closest("[data-a9csv]"); if(!t) return;
+    if(t.getAttribute("data-a9csv")==="t") stCsvTasks(); else schCsv();
+  });
+})();
+
+/* 9.8: Werkzeuge in Plan und Grundriss nach Arbeitsschritten überschrieben */
+(function(){
+  var tl=document.querySelector("#planView .edtools"), $=function(i){ return document.getElementById(i) };
+  if(tl&&!tl.querySelector(".a9grp")){
+    [["Pins",["pvAdd","pvCat","pvProg"]],["Ansicht",["pvMinus","pvZoom","pvPlus","pvFit"]],["Weitergeben",["pvRep","pvMp"]],["Plan",["pvVerBtn","pvMc","pvDel"]]].forEach(function(g){
+      var h=document.createElement("div"); h.className="a9grp"; h.textContent=g[0]; h.setAttribute("data-g",g[0]); tl.appendChild(h);
+      g[1].forEach(function(id){ var el=$(id); if(el) tl.appendChild(el) });
+    });
+    [].forEach.call(tl.querySelectorAll(":scope>[data-a9more]"),function(el){ tl.appendChild(el) });
+  }
+  var st=document.createElement("style"); st.textContent=
+    '#planView .a9grp{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.65;border-bottom:1px solid var(--line);padding:8px 2px 2px;align-self:stretch;flex:0 0 100%;width:100%;grid-column:1/-1;box-sizing:border-box}'
+    +'body:not(.a9m-plan) #planView .a9grp[data-g=Plan]{display:none}'
+    +'@media (max-width:699px){#planView .a9grp{display:none}}'
+    +'';
+  document.head.appendChild(st);
 })();
