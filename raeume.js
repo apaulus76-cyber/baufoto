@@ -10,7 +10,7 @@ var RM_GW=[["","–"],["Elektro","Elektro"],["Sanitär","Sanitär"],["Lüftung/K
 var RM_DF={art:"",hk:"",gw:"",rm:"",grp:"art"};
 var RM_ST=[["","nicht vorgewählt"],["mon","bei Montagestart"],["dem","bei Demontagestart"],["both","bei Montage und Demontage"]];
 var RM_BT=["Planungsbesprechung","Baubesprechung","Abnahme","Sonstige"];
-var RM_EB=["Zufahrt","Aufzug","Treppenhaus","Anlieferung","Parken","Lager","Arbeitszeiten","Schlüssel","Sicherheit"];
+var RM_EB=["Zufahrt und Parken","Türen, Aufzug, Treppenhaus","Lagerplatz","Zugang, Schlüssel, Arbeitszeiten","Sicherheit"];
 var RM_PS=[["zur Freigabe","zur Freigabe"],["freigegeben","freigegeben"],["Änderung nötig","Änderung nötig"]];
 var rm={bsNew:null,out:"",crV:"pr"};
 var RM_EXT={};
@@ -309,7 +309,7 @@ $("pjBody").addEventListener("click",function(e){
     var rows=rmDevFromPlans(pr,rr); if(!rows.length){ toast("Kein Grundriss-Raum mit dem Namen „"+(rr.n||"")+"“ gefunden. Der Raumname muss gleich lauten."); return }
     rr.dev=rows.join("\n").slice(0,1500); pjSet(pr,"rm",rr); pjRender(); toast(rows.length+" Geräte übernommen."); return;
   }
-  if(a==="ebStd"){ var have={}; pjLive(p,"eb").forEach(function(x){have[x.t]=1}); RM_EB.forEach(function(s){ if(!have[s]) pjSet(pr,"eb",{id:rmId("eb"),t:s}) }); pjRender(); return }
+  if(a==="ebStd"){ var have={}; pjLive(p,"eb").forEach(function(x){have[x.t]=1}); if(["Zufahrt","Aufzug","Treppenhaus","Parken","Lager","Schlüssel"].some(function(s){return have[s]})){ toast("Die bisherigen Standardpunkte sind schon vorhanden."); return } RM_EB.forEach(function(s){ if(!have[s]) pjSet(pr,"eb",{id:rmId("eb"),t:s}) }); pjRender(); return }
   if(a==="crV"){ rm.crV=t.getAttribute("data-v"); pjRender(); return }
   if(a==="stAdd"){
     var n=$("stN").value.trim(); if(!n){toast("Bitte einen Namen eintragen.");return}

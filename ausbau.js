@@ -1,6 +1,6 @@
 "use strict";
 /* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
-/* BauLog 8.5: Geräte aus Excel einfügen, sortierbare Projekttabelle auf „Heute“, Raumansicht mit Geräten, Aufgaben und Fotos.
+/* BauLog 8.6: Notizen je Raum, Fotos im Anlieferblatt, Dateien auf ein Projekt ziehen. BauLog 8.5: Geräte aus Excel einfügen, sortierbare Projekttabelle auf „Heute“, Raumansicht mit Geräten, Aufgaben und Fotos.
    Aufgaben werden dem Raum über die Liste tk am Raum zugeordnet; die Aufgabe selbst bleibt unverändert. */
 (function(){
   var A=window.s3api; if(!A||!A.views) return;
@@ -25,7 +25,8 @@
   /* ---------- Excel einfügen ---------- */
   var COLS=[["n","Gerät",/^(ger[aä]t|bezeichnung|artikel|produkt|beschreibung)$/],["rm","Raum",/^(raum|zimmer)/],["hs","Hersteller",/^(hersteller|marke)/],["sn","Seriennummer",/^(serien|sn$|s\/n)/],
     ["ab","AB-Nr.",/^(ab\b|ab-|auftragsbest)/],["li","Liefertermin",/^(liefer(termin|datum)?|termin)$/],["st","Status",/^status/],["nt","Notiz",/^(notiz|bemerkung|hinweis)/],
-    ["typ","Typ",/^(typ|modell)/],["art","Art.-Nr.",/^(art\.?-?\s?n|artikel-?n|materialn)/]];
+    ["typ","Typ",/^(typ|modell)/],["art","Art.-Nr.",/^(art\.?-?\s?n|artikel-?n|materialn)/],
+    ["ang","Angebot",/^angebot/],["ls","Lieferschein",/^(lieferschein|ls\b|ls-)/],["an","Anschlüsse",/^(anschl)/]];
   function cells(text){
     var sep=text.indexOf("\t")>=0?"\t":";", rows=[], row=[], c="", q=false;
     for(var i=0;i<text.length;i++){ var ch=text[i];
@@ -47,7 +48,7 @@
     var warn=[], items=[];
     rows.forEach(function(r,i){
       var o={}, extra=[];
-      map.forEach(function(k,j){ var x=r[j]||""; if(!k||!x) return; if(k==="typ") extra.push("Typ: "+x); else if(k==="art") extra.push("Art.-Nr.: "+x); else if(!o[k]) o[k]=x });
+      map.forEach(function(k,j){ var x=r[j]||""; if(!k||!x) return; if(!o[k]) o[k]=x });
       var line="Zeile "+(i+(head?2:1));
       if(!o.n){ warn.push(line+": ohne Gerätename, wird ausgelassen."); return }
       if(o.li){ var d=date(o.li); if(!d){ warn.push(line+": Datum „"+o.li+"“ nicht erkannt, steht in der Notiz."); extra.push("Liefertermin: "+o.li) } o.li=d }
@@ -75,6 +76,7 @@
     p.add.forEach(function(o,i){ pjSet(pr,"gr",Object.assign({id:"g"+Date.now().toString(36)+i.toString(36)+Math.random().toString(36).slice(2,6),st:"geplant"},o,o.st?{}:{st:"geplant"})) });
     p.upd.forEach(function(o){ pjSet(pr,"gr",o) });
   }
+  function used(items){ return COLS.filter(function(c,i){ return i<8||items.some(function(o){ return o[c[0]] }) }) }
   var dlg=null, dpr="", cur=null;
   function preview(){
     var r=parse(dlg.querySelector("textarea").value); cur=r.items.length?plan(dpr,r.items):null;
@@ -83,8 +85,8 @@
     if(!r.items.length){ out.innerHTML=r.warn.map(v).join("<br>"); return }
     out.innerHTML='<p><b>'+cur.add.length+' neu · '+cur.upd.length+' werden ergänzt · '+cur.same+' schon vorhanden</b><br>'+(r.head?"Spalten aus der Überschrift erkannt.":"Keine Überschrift erkannt, Reihenfolge wie oben beschrieben.")+'</p>'
       +(r.warn.length?'<p style="color:var(--bad,#B3261E)">'+r.warn.slice(0,8).map(v).join("<br>")+(r.warn.length>8?"<br>… "+(r.warn.length-8)+" weitere":"")+'</p>':"")
-      +'<div style="overflow:auto;max-height:32vh"><table><tr>'+COLS.slice(0,8).map(function(c){ return "<th>"+c[1]+"</th>" }).join("")+'</tr>'
-      +r.items.slice(0,30).map(function(o){ return "<tr>"+COLS.slice(0,8).map(function(c){ return "<td>"+v(c[0]==="li"?full(o.li):o[c[0]])+"</td>" }).join("")+"</tr>" }).join("")+'</table></div>'+(r.items.length>30?"<div>… und "+(r.items.length-30)+" weitere Zeilen</div>":"");
+      +'<div style="overflow:auto;max-height:32vh"><table><tr>'+used(r.items).map(function(c){ return "<th>"+c[1]+"</th>" }).join("")+'</tr>'
+      +r.items.slice(0,30).map(function(o){ return "<tr>"+used(r.items).map(function(c){ return "<td>"+v(c[0]==="li"?full(o.li):o[c[0]])+"</td>" }).join("")+"</tr>" }).join("")+'</table></div>'+(r.items.length>30?"<div>… und "+(r.items.length-30)+" weitere Zeilen</div>":"");
   }
   function excel(pr){
     dpr=pr; cur=null;
@@ -145,7 +147,7 @@
     var info=[["Etage",r.fl],["Montagestart",full(r.ms)],["Geplante Geräte",r.dev],["Besonderheiten",r.bes]].filter(function(x){ return x[1] });
     if(info.length) h+='<section><dl>'+info.map(function(x){ return '<dt>'+x[0]+'</dt><dd style="white-space:pre-line">'+v(x[1])+'</dd>' }).join("")+'</dl></section>';
     h+='<section><h2>Geräte ('+gr.length+')</h2>'+(gr.length?gr.map(function(g){
-        return '<div class="b4-item"><div><b>'+v(g.n)+'</b><div style="opacity:.75">'+v([g.hs,g.sn&&"SN "+g.sn,g.li&&"Lieferung "+full(g.li),g.nt].filter(Boolean).join(" · "))+'</div></div>'
+        return '<div class="b4-item"><div><b>'+v(g.n)+'</b><div style="opacity:.75">'+v([g.hs,g.typ,g.sn&&"SN "+g.sn,g.an,g.li&&"Lieferung "+full(g.li),g.nt].filter(Boolean).join(" · "))+'</div></div>'
           +'<select data-b4st="gr" data-pr="'+v(pr)+'" data-id="'+v(g.id)+'" aria-label="Status von '+v(g.n)+'">'+GST.map(function(s){ return '<option'+(s===(g.st||"geplant")?" selected":"")+'>'+s+'</option>' }).join("")+'</select>'
           +'<button type="button" class="small" data-b4="edit-gr" data-pr="'+v(pr)+'" data-id="'+v(g.id)+'">Bearbeiten</button></div>' }).join(""):'<div class="s3-empty">Keine Geräte in diesem Raum.</div>')
       +(r.n?'<div class="s3-bar"><button type="button" class="small" data-b4="new-gr" data-pr="'+v(pr)+'" data-rm="'+v(r.n)+'">+ Gerät in '+v(name)+'</button></div>':"")+'</section>';
@@ -153,6 +155,7 @@
         return '<div class="s3-row"><button type="button" class="s3-ok" data-s3="done" data-pr="'+v(pr)+'" data-id="'+v(t.id)+'" aria-label="Erledigt">✓</button><button type="button" class="s3-main" data-s3="task" data-pr="'+v(pr)+'" data-id="'+v(t.id)+'"><b>'+v(t.was)+'</b><span>'+v([t.wer,t.bis&&"bis "+(full(t.bis)||t.bis),t.status].filter(Boolean).join(" · "))+'</span></button></div>' }).join(""):'<div class="s3-empty">Keine offenen Aufgaben.</div>')
       +'<div class="a5-add"><input data-a5new maxlength="300" placeholder="Neue Aufgabe für diesen Raum" aria-label="Neue Aufgabe"><button type="button" data-a5="add"'+d+'>+ Aufgabe</button></div>'
       +(rest.length?'<div class="a5-add"><select data-a5pick'+d+' aria-label="Vorhandene Aufgabe zuordnen"><option value="">Vorhandene Aufgabe zuordnen …</option>'+rest.map(function(t){ return '<option value="'+v(t.id)+'">'+v(t.was)+'</option>' }).join("")+'</select></div>':"")+'</section>';
+    h+='<section><h2>Notizen</h2><textarea data-a6nz data-pr="'+v(pr)+'" data-id="'+v(r.id)+'" rows="3" maxlength="3000" aria-label="Notizen zum Raum" placeholder="Was zu diesem Raum wichtig ist" style="width:100%;box-sizing:border-box;font:inherit;padding:8px">'+v(r.nz)+'</textarea></section>';
     h+='<section><h2>Fotos ('+ph.length+')</h2>'+(ph.length?'<div class="a5-ph">'+ph.slice(0,24).map(function(p){ return '<img src="'+thumb(p)+'" alt="'+v(p.loc+", "+new Date(p.time).toLocaleDateString("de-DE"))+'">' }).join("")+'</div>'
         :'<div class="s3-empty">'+(vo.length?"Auf diesem Gerät liegen keine Fotos zu "+v(vo.join(", "))+".":"Dem Raum ist noch keine Foto-Verortung zugeordnet. Das geht unter „Räume bearbeiten“.")+'</div>')
       +'<div class="s3-bar"><button type="button" class="small" data-s3="sec" data-pr="'+v(pr)+'" data-id="fotos">Alle Fotos öffnen</button><button type="button" class="small" data-s3="pj" data-pr="'+v(pr)+'" data-id="rm">Räume bearbeiten</button></div></section>';
@@ -179,6 +182,55 @@
   });
   document.addEventListener("keydown",function(e){ if(e.key==="Enter"&&e.target.hasAttribute&&e.target.hasAttribute("data-a5new")){ e.preventDefault(); var b=e.target.parentNode.querySelector("[data-a5=add]"); e.target.blur(); addTask(b) } });
   document.addEventListener("change",function(e){ var el=e.target; if(el&&el.hasAttribute&&el.hasAttribute("data-a5pick")&&el.value){ link(el.getAttribute("data-pr"),el.getAttribute("data-id"),el.value); el.blur(); A.paint() } });
+
+  /* ---------- Notiz am Raum ---------- */
+  document.addEventListener("change",function(e){
+    var el=e.target; if(!el||!el.hasAttribute||!el.hasAttribute("data-a6nz")) return;
+    var pr=el.getAttribute("data-pr"), r=room(pr,el.getAttribute("data-id")); if(!r) return;
+    var c=Object.assign({},r); c.nz=el.value.trim(); pjSet(pr,"rm",c); toast("Notiz gespeichert.");
+  });
+
+  /* ---------- Fotos im Anlieferblatt (höchstens 6; die Fotos selbst liegen nur auf diesem Gerät) ---------- */
+  function local(pr){ return (S.photos||[]).filter(function(p){ return p&&p.project===pr&&p.blob&&!p.deleted }).sort(function(a,b){ return (b.time||0)-(a.time||0) }) }
+  function chosen(pr){ var l=[]; try{ l=(pjGet(pr).lf||{}).ph||[] }catch(e){} return Array.isArray(l)?l:[] }
+  var oL=A.views.liefer;
+  A.views.liefer=function(pr){
+    var all=local(pr), c=chosen(pr), show=all.filter(function(p){ return c.indexOf(p.id)>=0 }).concat(all.filter(function(p){ return c.indexOf(p.id)<0 }).slice(0,18));
+    return oL(pr)+'<section><h2>Fotos fürs Anlieferblatt</h2>'+(show.length?'<div style="opacity:.75">Bis zu 6 Fotos ankreuzen. Sie werden mitgedruckt bzw. im PDF gespeichert, nicht an die E-Mail angehängt.</div><div class="a5-ph">'
+      +show.map(function(p){ return '<label><input type="checkbox" data-a6ph="'+v(p.id)+'" data-pr="'+v(pr)+'"'+(c.indexOf(p.id)>=0?" checked":"")+'> '+v(p.loc||"Foto")+'<br><img src="'+thumb(p)+'" alt=""></label>' }).join("")+'</div>'
+      :'<div class="s3-empty">Auf diesem Gerät liegen keine Fotos zu diesem Projekt.</div>')+'</section>';
+  };
+  window.a6Photos=function(pr){
+    var c=chosen(pr), l=local(pr).filter(function(p){ return c.indexOf(p.id)>=0 });
+    return l.length?'<h2>Fotos</h2>'+l.map(function(p){ return '<figure style="display:inline-block;width:46%;margin:0 2% 12px 0;vertical-align:top;break-inside:avoid"><img src="'+thumb(p)+'" style="width:100%"><figcaption>'+v([p.loc,p.note].filter(Boolean).join(": "))+'</figcaption></figure>' }).join(""):"";
+  };
+  document.addEventListener("change",function(e){
+    var el=e.target; if(!el||!el.hasAttribute||!el.hasAttribute("data-a6ph")) return;
+    var pr=el.getAttribute("data-pr"), id=el.getAttribute("data-a6ph"), here=local(pr).map(function(p){ return p.id }), l=chosen(pr).filter(function(x){ return x!==id });
+    if(el.checked){ if(l.filter(function(x){ return here.indexOf(x)>=0 }).length>=6){ el.checked=false; toast("Höchstens 6 Fotos."); return } l.push(id) }
+    var p=pjGet(pr), o=p.lf||{}; o.ph=l; o.m=Date.now(); p.lf=o; pjPut(pr,p); el.blur(); A.paint();
+  });
+
+  /* ---------- PDF oder Foto auf ein Projekt ziehen ---------- */
+  function target(e){
+    var t=e.target&&e.target.closest?e.target:null; if(!t||!t.closest("#s3X")) return "";
+    var n=t.closest(".s3-tree [data-pr]"); if(n&&n.getAttribute("data-pr")) return n.getAttribute("data-pr");
+    return t.closest(".s3-pane")&&A.sel()?A.sel().pr:"";
+  }
+  function hasFiles(e){ return e.dataTransfer&&[].indexOf.call(e.dataTransfer.types||[],"Files")>=0 }
+  document.addEventListener("dragover",function(e){ if(hasFiles(e)&&e.target.closest&&e.target.closest("#s3X")){ e.preventDefault(); e.dataTransfer.dropEffect=target(e)?"copy":"none" } });
+  document.addEventListener("drop",function(e){
+    if(!hasFiles(e)||!e.target.closest||!e.target.closest("#s3X")) return; e.preventDefault(); e.stopPropagation();
+    var pr=target(e), files=[].slice.call(e.dataTransfer.files||[]); if(!pr||!files.length||typeof dkUpload!=="function") return;
+    if(!confirm(files.length+(files.length===1?" Datei":" Dateien")+" in „"+pr+"“ unter Dokumente ablegen?\n"+files.map(function(f){ return f.name }).slice(0,8).join("\n"))) return;
+    if(S.project!==pr) pickProject(pr);
+    files.reduce(function(ch,f){ return ch.then(function(){ if(S.project!==pr) pickProject(pr); return dkUpload(f) }) },Promise.resolve()).then(function(){ A.paint() });
+  },true);
+
+  /* ---------- Weniger Einstiege: auf „Heute“ und in der Projektansicht ohne Stift und Seitenlasche ---------- */
+  css.textContent+='body.a6-clean #nbFab,body.a6-clean #qkH{display:none!important}';
+  function clean(){ var x=document.getElementById("s3X"), s=document.getElementById("startView"); document.body.classList.toggle("a6-clean",!!(x&&x.offsetParent&&s&&!s.classList.contains("s3-all"))) }
+  setInterval(clean,400); document.addEventListener("click",function(){ setTimeout(clean,150) });
 
   A.views.table=table; A.views.room=roomView; window.a5={parse:parse,plan:plan};
   A.paint();

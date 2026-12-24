@@ -65,7 +65,7 @@
   function bar(){
     var old=document.getElementById("tplBar"); if(old) old.remove();
     var pr=S.project; if(!pr||!on()||typeof $!=="function"||!$("sched")||$("sched").hidden||!canOffer(pr)) return;
-    var ask=!noAsk(pr)&&!later[pr], d=document.createElement("div"); d.id="tplBar"; d.className="help";
+    var ask=false, d=document.createElement("div"); d.id="tplBar"; d.className="help";
     d.style.cssText="margin:8px 10px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface)";
     d.innerHTML=ask?'<b>Standardphasen anlegen?</b> 5 Phasen, 14 Vorgänge und 6 Meilensteine. Daten und Dauern passt du danach an.<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="small primary" data-tpl="ja">Anlegen</button><button type="button" class="small" data-tpl="later">Später</button><button type="button" class="small" data-tpl="no">Nicht mehr fragen</button></div>':'<button type="button" class="small" data-tpl="ja">Standardphasen</button>';
     d.addEventListener("click",function(e){

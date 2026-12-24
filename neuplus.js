@@ -33,11 +33,13 @@
     var h='<label class="b4-wide">Projekt<select id="b4Pr"'+(st.id?" disabled":"")+'>'+opts(A.projects(),st.pr)+'</select></label>';
     var rl=t==="gr"||t==="ae"?'<label>Raum<input id="b4Rm" list="b4Rms" value="'+v(x.rm||st.rm)+'"><datalist id="b4Rms">'+rooms(st.pr).map(function(n){ return '<option value="'+v(n)+'">' }).join("")+'</datalist></label>':"";
     if(t==="task") h+=field("b4N","Was ist zu tun?","text","",'maxlength="300"')+field("b4W","Wer?")+field("b4D","Bis","date");
-    if(t==="term") h+=field("b4N","Termin","text","")+field("b4D","Datum","date",isoToday())+field("b4S","Von","time")+field("b4E","Bis","time");
+    if(t==="term") h+=field("b4N","Termin","text","")+field("b4D","Datum","date",isoToday())+field("b4S","Von","time")+field("b4E","Bis","time")+'<label>Art<select id="b4Art">'+opts(["Termin","Montage","Anlieferung","Abnahme","Besprechung"],"Termin")+'</select></label>'+field("b4W","Wer?");
     if(t==="note") h+='<label class="b4-wide">Notiz<textarea id="b4N" rows="4"></textarea></label>';
     if(t==="gr") h+=field("b4N","Gerät","text",x.n)+rl+field("b4Hs","Hersteller","text",x.hs)+field("b4Sn","Seriennummer","text",x.sn)+field("b4Ab","Auftragsbestätigung Nr.","text",x.ab)+field("b4D","Liefertermin","date",x.li)
-      +'<label>Status<select id="b4St">'+opts(GST,x.st||"geplant")+'</select></label><label class="b4-wide">Notiz<textarea id="b4Nt" rows="2">'+v(x.nt)+'</textarea></label>';
-    if(t==="ae") h+='<label class="b4-wide">Was soll geändert werden?<textarea id="b4N" rows="3">'+v(x.n)+'</textarea></label>'+rl+field("b4Bg","Grund","text",x.bg)+field("b4D","Antwort benötigt bis","date",x.fr)+'<label>Status<select id="b4St">'+opts(AST,x.st||"offen")+'</select></label>';
+      +'<label>Status<select id="b4St">'+opts(GST,x.st||"geplant")+'</select></label>'
+      +'<details class="b4-wide"'+(x.typ||x.art||x.ang||x.ls||x.an||x.nt?" open":"")+'><summary style="min-height:32px;cursor:pointer">Mehr Angaben</summary><div class="b4-form">'+field("b4Typ","Typ","text",x.typ)+field("b4Art","Artikelnummer","text",x.art)+field("b4Ang","Angebot Nr.","text",x.ang)+field("b4Ls","Lieferschein Nr.","text",x.ls)+field("b4An","Anschlüsse (Strom, Wasser, Luft, Netz)","text",x.an)
+      +'<label class="b4-wide">Notiz<textarea id="b4Nt" rows="2">'+v(x.nt)+'</textarea></label></div></details>';
+    if(t==="ae") h+='<label class="b4-wide">Was soll geändert werden?<textarea id="b4N" rows="3">'+v(x.n)+'</textarea></label>'+rl+'<label>Plan (Name, Index)<input id="b4Pl" list="b4Pls" value="'+v(x.pl)+'"><datalist id="b4Pls">'+live(st.pr,"dc").filter(function(d){ return d.k==="Plan" }).map(function(d){ return '<option value="'+v([d.n,d.sd].filter(Boolean).join(", "))+'">' }).join("")+'</datalist></label>'+field("b4Bg","Grund","text",x.bg)+field("b4D","Antwort benötigt bis","date",x.fr)+'<label>Status<select id="b4St">'+opts(AST,x.st||"offen")+'</select></label>';
     return h;
   }
   function draw(){
@@ -68,13 +70,13 @@
     var t=st.type, pr=val("b4Pr")||st.pr, n=val("b4N");
     if(!n){ toast("Bitte das erste Feld ausfüllen."); return false }
     if(t==="task") tkAdd(pr,{was:n,wer:val("b4W"),bis:val("b4D"),src:"app"});
-    if(t==="term"){ if(!val("b4D")){ toast("Bitte ein Datum wählen."); return false } var s=val("b4S"); k2Save({t:n,d:val("b4D"),s:s,e:s?val("b4E"):"",ad:!s,c:"gruen",loc:"",pr:pr,nt:""}) }
+    if(t==="term"){ if(!val("b4D")){ toast("Bitte ein Datum wählen."); return false } var s=val("b4S"); var art=val("b4Art"); k2Save({t:(art&&art!=="Termin"?art+": ":"")+n,d:val("b4D"),s:s,e:s?val("b4E"):"",ad:!s,c:"gruen",loc:"",pr:pr,nt:val("b4W")?"Wer: "+val("b4W"):""}) }
     if(t==="note"){
       var d=new Date(), note={id:nid("n"),project:pr,time:d.getTime(),title:n.split(/\n/)[0].slice(0,60),folder:"",pages:[noteBlank()],rev:1,ready:false,edited:true,up:{},fail:null,loc:"",photoId:"",photoName:"",text:n};
       S.notes.push(note); saveNote(note); try{ renderNotes() }catch(e){}
     }
-    if(t==="gr"){ var g=st.id?find(pr,"gr",st.id):null; pjSet(pr,"gr",Object.assign({},g||{id:nid("g")},{n:n,rm:val("b4Rm"),hs:val("b4Hs"),sn:val("b4Sn"),ab:val("b4Ab"),li:val("b4D"),st:val("b4St"),nt:val("b4Nt")})) }
-    if(t==="ae"){ var a=st.id?find(pr,"ae",st.id):null; pjSet(pr,"ae",Object.assign({d:isoToday()},a||{id:nid("a")},{n:n,rm:val("b4Rm"),bg:val("b4Bg"),fr:val("b4D"),st:val("b4St")})) }
+    if(t==="gr"){ var g=st.id?find(pr,"gr",st.id):null; pjSet(pr,"gr",Object.assign({},g||{id:nid("g")},{n:n,rm:val("b4Rm"),hs:val("b4Hs"),sn:val("b4Sn"),ab:val("b4Ab"),li:val("b4D"),st:val("b4St"),nt:val("b4Nt"),typ:val("b4Typ"),art:val("b4Art"),ang:val("b4Ang"),ls:val("b4Ls"),an:val("b4An")})) }
+    if(t==="ae"){ var a=st.id?find(pr,"ae",st.id):null; pjSet(pr,"ae",Object.assign({d:isoToday()},a||{id:nid("a")},{n:n,rm:val("b4Rm"),bg:val("b4Bg"),pl:val("b4Pl"),fr:val("b4D"),st:val("b4St")})) }
     toast("Gespeichert."); return true;
   }
 
@@ -91,19 +93,19 @@
     var count=GST.map(function(s){ var c=l.filter(function(g){ return (g.st||"geplant")===s }).length; return c?c+" "+s:"" }).filter(Boolean).join(" · ");
     return '<div class="s3-bar">'+btn("new-gr",pr,"","+ Gerät","primary")+btn("rooms",pr,"","Aus Räumen übernehmen")+btn("excel",pr,"","Aus Excel einfügen")+'</div><section>'+(count?'<div style="opacity:.75">'+count+'</div>':"")
       +(l.length?l.map(function(g){
-        return '<div class="b4-item"><div><b>'+v(g.n)+'</b><div style="opacity:.75">'+v([g.rm,g.hs,g.sn&&"SN "+g.sn,g.ab&&"AB "+g.ab,g.li&&"Lieferung "+A.de(g.li),g.nt].filter(Boolean).join(" · "))+'</div></div>'
+        return '<div class="b4-item"><div><b>'+v(g.n)+'</b><div style="opacity:.75">'+v([g.rm,g.hs,g.typ,g.art&&"Art. "+g.art,g.sn&&"SN "+g.sn,g.ang&&"Angebot "+g.ang,g.ab&&"AB "+g.ab,g.ls&&"LS "+g.ls,g.an,g.li&&"Lieferung "+A.de(g.li),g.nt].filter(Boolean).join(" · "))+'</div></div>'
           +'<select data-b4st="gr" data-pr="'+v(pr)+'" data-id="'+v(g.id)+'" aria-label="Status von '+v(g.n)+'">'+opts(GST,g.st||"geplant")+'</select>'+btn("edit-gr",pr,g.id,"Bearbeiten")+'</div>';
       }).join(""):'<div class="s3-empty">Noch keine Geräte.</div>')+'</section>';
   }
 
   /* ---------- Änderungen an die Planung ---------- */
   function mailText(pr,l){
-    return "Hallo,\n\nfür das Projekt "+pr+" bitte folgende Planänderung:\n\n"+l.map(function(a,i){ return (i+1)+". "+(a.rm?a.rm+": ":"")+a.n+(a.bg?"\n   Grund: "+a.bg:"")+(a.fr?"\n   Rückmeldung bitte bis "+A.de(a.fr):"") }).join("\n")+"\n\nViele Grüße";
+    return "Hallo,\n\nfür das Projekt "+pr+" bitte folgende Planänderung:\n\n"+l.map(function(a,i){ return (i+1)+". "+(a.rm?a.rm+": ":"")+a.n+(a.pl?"\n   Plan: "+a.pl:"")+(a.bg?"\n   Grund: "+a.bg:"")+(a.fr?"\n   Rückmeldung bitte bis "+A.de(a.fr):"") }).join("\n")+"\n\nViele Grüße";
   }
   function changes(pr){
     var l=live(pr,"ae"), open=l.filter(function(a){ return (a.st||"offen")==="offen" });
     return '<section><h2>Änderungswünsche</h2>'+(l.length?l.map(function(a){
-        return '<div class="b4-item"><div><b>'+v((a.rm?a.rm+": ":"")+a.n)+'</b><div style="opacity:.75">'+v([a.d&&"erfasst "+A.de(a.d),a.bg,a.fr&&"bis "+A.de(a.fr)].filter(Boolean).join(" · "))+'</div></div>'
+        return '<div class="b4-item"><div><b>'+v((a.rm?a.rm+": ":"")+a.n)+'</b><div style="opacity:.75">'+v([a.d&&"erfasst "+A.de(a.d),a.pl&&"Plan "+a.pl,a.bg,a.fr&&"bis "+A.de(a.fr)].filter(Boolean).join(" · "))+'</div></div>'
           +'<select data-b4st="ae" data-pr="'+v(pr)+'" data-id="'+v(a.id)+'" aria-label="Status der Änderung">'+opts(AST,a.st||"offen")+'</select>'+btn("edit-ae",pr,a.id,"Bearbeiten")+'</div>';
       }).join(""):'<div class="s3-empty">Keine Änderungswünsche.</div>')
       +'<div class="s3-bar">'+btn("new-ae",pr,"","+ Änderung","primary")+(open.length?btn("mail-ae",pr,"","E-Mail mit "+open.length+" offenen vorbereiten")+btn("copy-ae",pr,"","Text kopieren"):"")+'</div></section>';
@@ -123,8 +125,9 @@
   }
   function print(pr){
     var d=$("b4Print"); if(!d){ d=document.createElement("div"); d.id="b4Print"; document.body.appendChild(d) }
-    d.innerHTML='<h1>Anlieferblatt</h1><h2>'+v(pr)+'</h2><table>'+sheetRows(pr).map(function(r){ return '<tr><td><b>'+v(r[0])+'</b></td><td style="white-space:pre-line">'+v(r[1]||"–")+'</td></tr>' }).join("")+'</table>';
-    document.body.classList.add("b4printing"); window.addEventListener("afterprint",function(){ document.body.classList.remove("b4printing") },{once:true}); window.print();
+    d.innerHTML='<h1>Anlieferblatt</h1><h2>'+v(pr)+'</h2><table>'+sheetRows(pr).map(function(r){ return '<tr><td><b>'+v(r[0])+'</b></td><td style="white-space:pre-line">'+v(r[1]||"–")+'</td></tr>' }).join("")+'</table>'+(window.a6Photos?a6Photos(pr):"");
+    document.body.classList.add("b4printing"); window.addEventListener("afterprint",function(){ document.body.classList.remove("b4printing") },{once:true});
+    Promise.all([].map.call(d.querySelectorAll("img"),function(i){ return i.decode().catch(function(){}) })).then(function(){ window.print() });
   }
   function mail(subject,body){ var a=document.createElement("a"); a.href="mailto:?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body.replace(/\n/g,"\r\n")); a.click() }
   function copy(t){ navigator.clipboard.writeText(t).then(function(){ toast("Text kopiert.") },function(){ toast("Kopieren nicht möglich.") }) }
@@ -132,7 +135,7 @@
   document.addEventListener("click",function(e){
     var b=e.target.closest&&e.target.closest("[data-b4]"); if(!b) return;
     var a=b.getAttribute("data-b4"), pr=b.getAttribute("data-pr"), id=b.getAttribute("data-id");
-    if(a==="neu") openNew("task",A.sel()?A.sel().pr:"");
+    if(a==="neu") openNew(b.getAttribute("data-type")||"task",A.sel()?A.sel().pr:"");
     else if(a==="new-gr") openNew("gr",pr,"",b.getAttribute("data-rm")||"");
     else if(a==="new-ae") openNew("ae",pr);
     else if(a==="edit-gr") openNew("gr",pr,id);
@@ -159,7 +162,7 @@
     function sec(pr,s){ return function(){ A.open(pr,s) } }
     A.projects().forEach(function(pr){
       if(hit(pr)) add("Projekt",pr,"",pr,sec(pr,"ueb"));
-      live(pr,"gr").forEach(function(g){ if(hit([pr,g.n,g.rm,g.hs,g.sn,g.ab,g.st,g.nt].join(" "))) add("Gerät",g.n,[g.rm,g.sn&&"SN "+g.sn,g.st].filter(Boolean).join(" · "),pr,sec(pr,"geraete")) });
+      live(pr,"gr").forEach(function(g){ if(hit([pr,g.n,g.rm,g.hs,g.typ,g.art,g.sn,g.ang,g.ab,g.ls,g.an,g.st,g.nt].join(" "))) add("Gerät",g.n,[g.rm,g.sn&&"SN "+g.sn,g.st].filter(Boolean).join(" · "),pr,sec(pr,"geraete")) });
       live(pr,"ae").forEach(function(a){ if(hit([pr,a.n,a.rm,a.bg].join(" "))) add("Änderung",a.n,a.st,pr,sec(pr,"plan")) });
       live(pr,"rm").forEach(function(r){ if(hit([pr,r.n,r.dev,r.bes,r.mat].join(" "))) add("Raum",r.n||"Raum","",pr,sec(pr,"raum")) });
       live(pr,"dc").forEach(function(d){ if(hit([pr,d.n,d.k,d.pn,d.nt].join(" "))) add("Dokument",d.n||"Dokument",d.k,pr,sec(pr,d.k==="Plan"?"plan":"einr")) });
