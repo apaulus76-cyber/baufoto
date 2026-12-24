@@ -16,7 +16,7 @@
     if(!b){ b=document.createElement("button"); b.id="stDot"; b.type="button"; b.setAttribute("data-v6a","upl"); document.body.appendChild(b) }
     var ed=document.querySelector(".editor:not([hidden]),#live:not([hidden])"); b.style.display=ed?"none":"";
     var c=counts(),k=c.fail?"bad":(c.un?(c.on?"warn":"off"):(c.on?"ok":"off"));
-    var t=c.fail?c.fail+" Übertragung(en) mit Fehler. Antippen für Details.":(c.un?c.un+" Datei(en) warten auf Übertragung"+(c.on?"":" (offline)")+". Antippen für Details.":(c.on?"Alles übertragen, online.":"Offline, nichts wartet."));
+    var t=c.fail?c.fail+" Übertragung(en) mit Fehler. Antippen für Details.":(c.un?c.un+" Datei(en) warten auf Übertragung"+(c.on?"":" (offline)")+". Antippen für Details.":(!getCfg()?"Teams nicht eingerichtet. Daten liegen nur auf diesem Gerät.":(c.on?"Alles übertragen, online.":"Offline, nichts wartet.")));
     if(b._k!==k+c.un+c.fail){ b._k=k+c.un+c.fail; b.className="st-"+k; b.title=t; b.setAttribute("aria-label",t); b.innerHTML='<i></i>'+(c.un?'<span>'+c.un+'</span>':'') }
   }
   setInterval(dot,2500); setTimeout(dot,600);
@@ -29,7 +29,7 @@
     var pn=0; S.notes.forEach(function(n){ if(n.project===pr&&!n.deleted&&!noteEmpty(n)&&(!n.ready||!noteAllUp(n))) pn++ });
     h+='<div class="tg-sec"><div class="v6-lbl">Noch nicht übertragen</div>';
     if(pend.length||pn){ h+='<button type="button" class="v6-rowi" data-v6a="upl"><div><b>'+pend.length+' Foto'+(pend.length===1?"":"s")+(pn?' und '+pn+' Notiz'+(pn===1?"":"en"):"")+'</b><span>'+(online()?"Antippen: Liste ansehen und jetzt senden":"Offline: wird gesendet, sobald Netz da ist")+'</span></div></button>' }
-    else h+='<div class="v6-sub">Alles ist im Team.</div>';
+    else h+='<div class="v6-sub">'+(getCfg()?"Alles ist im Team.":"Teams ist nicht eingerichtet. Deine Daten liegen nur auf diesem Gerät.")+'</div>';
     h+='</div>';
     try{ if(window.sp2Warn&&sp2Warn()) h+='<div class="tg-sec"><button type="button" class="v6-rowi tg-late" data-tg="spei"><div><b>Speicher auf dem Gerät wird knapp</b><span>Antippen: Übersicht und Aufräumen</span></div></button></div>' }catch(e){}
     var dates=[]; try{ schLive(schGet(pr)).forEach(function(i){ if(i.ph||!/^\d{4}-\d{2}-\d{2}$/.test(i.s||"")||i.s<today()) return; dates.push(i) }) }catch(e){}
