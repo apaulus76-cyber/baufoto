@@ -428,3 +428,67 @@
     setTimeout(function t(){ if(document.getElementById("sqSheet")) return setTimeout(t,1000); var a=document.getElementById("ztAsk"); if(a) a.style.zIndex="50"; orig(pr,why) },1200);
   };
 })();
+
+/* 9.7: Ein Weg zur Besprechung. Jeder Knopf öffnet dieselbe Mitschrift (Schritt 1). Alte Einträge bleiben erhalten. */
+(function(){
+  if(typeof newNote!=="function") return;
+  var $=function(i){ return document.getElementById(i) };
+  var LBL="Besprechung mitschreiben";
+  function start(pr){
+    var go=function(){ if(pr&&pr!==S.project){ S.project=pr; store.set("bf_project",pr); renderAll() } newNote("",null,"meeting") };
+    ["projSet","protModal","notes"].forEach(function(i){ var e=$(i); if(e) e.hidden=true });
+    if(typeof navCloseAll==="function") navCloseAll(go); else go();
+  }
+  /* Protokoll: statt des zweiten Besprechungsmodus derselbe Weg. Ein schon laufender Modus lässt sich weiter beenden. */
+  var old=$("mtStart");
+  if(old){ var b=document.createElement("button"); b.type="button"; b.id="a9meet"; b.className="small primary"; b.textContent=LBL; old.parentNode.insertBefore(b,old); old.hidden=true; old.style.display="none"; b.addEventListener("click",function(){ start() }) }
+  /* Projekt → Besprechung */
+  if(typeof window.rmBsTab==="function"){
+    window.rmBsTab=function(pr){
+      var notes=S.notes.filter(function(n){ return n.project===pr&&!n.deleted }).sort(function(a,b){ return b.time-a.time });
+      var h='<div class="acts" style="margin-bottom:10px"><button type="button" class="primary" data-a9bs="new" data-pr="'+esc(pr)+'">'+LBL+'</button></div>';
+      h+=notes.length?notes.map(function(n){ return '<button type="button" data-a9bs="open" data-id="'+esc(n.id)+'" style="display:block;width:100%;text-align:left;min-height:48px;margin-bottom:6px">'+esc(n.title||"Notiz")+'</button>' }).join("")
+        :'<div class="help">Noch keine Mitschrift in diesem Projekt. Offene Aufgaben werden automatisch in die neue Mitschrift übernommen.</div>';
+      var alt=rmBsList(pr);
+      if(alt.length) h+='<h3 style="margin:14px 0 6px">Frühere Einträge</h3>'+alt.map(function(x){
+        var pts=(x.p||[]).map(function(q){ return '<li>'+esc(q.t||"")+(q.w?' ('+esc(q.w)+')':'')+' · '+esc(q.st||"offen")+'</li>' }).join("");
+        return '<details class="rmc" style="border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:8px"><summary>'+esc(x.ty||"Besprechung")+' · '+esc(x.d||"")+'</summary>'+(x.tn?'<div class="help">'+esc(x.tn)+'</div>':'')+'<ul>'+pts+'</ul></details>';
+      }).join("");
+      return h;
+    };
+  }
+  document.addEventListener("click",function(e){
+    var t=e.target.closest&&e.target.closest("[data-a9bs]"); if(!t) return;
+    if(t.getAttribute("data-a9bs")==="new"){ start(t.getAttribute("data-pr")); return }
+    var n=S.notes.filter(function(x){ return x.id===t.getAttribute("data-id") })[0]; if(!n) return;
+    var go=function(){ if(n.project!==S.project){ S.project=n.project; store.set("bf_project",n.project); renderAll() } openNote(n) };
+    $("projSet")&&($("projSet").hidden=true); if(typeof navCloseAll==="function") navCloseAll(go); else go();
+  });
+  /* gleiche Beschriftung auf „Heute“ und im Projekt */
+  function label(){ [].forEach.call(document.querySelectorAll('[data-v6a=meeting]'),function(b){ if(b.textContent==="Besprechung starten") b.textContent=LBL }) }
+  new MutationObserver(label).observe(document.body,{childList:true,subtree:true}); label();
+})();
+
+/* 9.7: Protokoll kurz: Pflichtangaben und Punkte zuerst, Anlagen und Nummer zugeklappt. Nichts entfällt. */
+(function(){
+  var $=function(i){ return document.getElementById(i) };
+  var pm=$("protModal"), nr=$("protNr"), ph=$("protPhotos"); if(!pm||!nr||!ph) return;
+  var sheet=pm.querySelector(".sheet");
+  var d=document.createElement("details"); d.id="a9att"; d.className="pfd"; d.innerHTML="<summary></summary>";
+  var first=nr.closest(".field"), parts=[first], x=first; while(x!==ph&&x.nextElementSibling){ x=x.nextElementSibling; parts.push(x) }
+  if(x!==ph) return;
+  first.parentNode.insertBefore(d,first); parts.forEach(function(el){ d.appendChild(el) });
+  /* Erklärtexte und Copilot nur unter „Weitere Wege“ */
+  [$("protProj")&&$("protProj").closest(".help"),$("protCopD"),$("pfBox")&&$("pfBox").nextElementSibling].forEach(function(el){ if(el) el.setAttribute("data-a9x","") });
+  function upd(){
+    var n=ph.querySelectorAll("button[aria-pressed=true],.sel").length, total=ph.querySelectorAll("button[data-id]").length, tk=($("protTkN")||{}).textContent||"0";
+    var t="Aufgaben, Fotos, Nummer · "+($("protTk").checked?tk:0)+" Aufgaben, "+n+" von "+total+" Fotos"+(nr.value?", Nr. "+nr.value:"");
+    var s=d.querySelector("summary"); if(s.textContent!==t) s.textContent=t;
+  }
+  new MutationObserver(function(){ upd() }).observe(ph,{childList:true,subtree:true,attributes:true});
+  ["protTkN","protMsg","protInfo"].forEach(function(i){ var e=$(i); if(e) new MutationObserver(function(){
+    upd(); if(i==="protMsg"&&/Nummer von Hand|Protokollnummer fehlt|Nummer eintragen/.test(e.textContent)) d.open=true;
+  }).observe(e,{childList:true,characterData:true,subtree:true}) });
+  new MutationObserver(function(){ if(!pm.hidden){ d.open=false; upd() } }).observe(pm,{attributes:true,attributeFilter:["hidden"]});
+  d.addEventListener("change",upd); nr.addEventListener("input",upd); upd();
+})();

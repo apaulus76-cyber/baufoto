@@ -67,10 +67,15 @@
     return ev;
   };
   function planOl(){ var m={}; try{ (S.plist||[]).forEach(function(pr){ var o=schGet(pr).ol||{}; Object.keys(o).forEach(function(k){ if(o[k]&&o[k].id) m[o[k].id]=1 }) }) }catch(e){} return m }
+  /* 9.7: in der engen Monatsansicht steht vorn das Projekt, sonst sind gleiche Aufgaben nicht zu unterscheiden */
+  function a9short(e){
+    var t=String(e.t), pr=e.pr&&e.pr!=="Outlook"?String(e.pr).split("/").pop():""; if(!pr||t.indexOf(pr)>=0) return t;
+    var m=/^(\d\d:\d\d )?(?:Aufgabe: )?([\s\S]*)$/.exec(t); return (m[1]||"")+pr+": "+m[2];
+  }
   window.ovDayHtml=ovDayHtml=function(n,ev,full){
     var hol=sdHolName(n), l=ev[n]||[];
     return (hol?'<div class="ovhol">'+esc(hol)+'</div>':'')+l.slice(0,full?99:3).map(function(e){ var ib=!e.oe&&/^(vg|ms|rm|ol)$/.test(e.k||"");
-      return '<div class="ove" style="border-left:3px solid '+esc(e.c)+(e.oe||ib?";cursor:pointer":"")+'" title="'+esc(e.pr)+'"'+(e.oe?' data-oe="'+esc(e.oe)+'"':"")+(ib?' data-ibd="'+esc(sdStr(n))+'" data-ibt="'+esc(String(e.t).replace(/^\d\d:\d\d /,""))+'" data-ibp="'+esc(e.pr==="Outlook"?"":(e.pr||""))+'" data-ibm="'+esc(e.tm||"")+'"':"")+'>'+esc(e.t)+(full&&e.pr?' · '+esc(e.pr):'')+'</div>' }).join("")+(!full&&l.length>3?'<div class="ovmore">+'+(l.length-3)+'</div>':'');
+      return '<div class="ove" style="border-left:3px solid '+esc(e.c)+(e.oe||ib?";cursor:pointer":"")+'" title="'+esc(e.pr)+'"'+(e.oe?' data-oe="'+esc(e.oe)+'"':"")+(ib?' data-ibd="'+esc(sdStr(n))+'" data-ibt="'+esc(String(e.t).replace(/^\d\d:\d\d /,""))+'" data-ibp="'+esc(e.pr==="Outlook"?"":(e.pr||""))+'" data-ibm="'+esc(e.tm||"")+'"':"")+'>'+esc(full?e.t+(e.pr?' · '+e.pr:''):a9short(e))+'</div>' }).join("")+(!full&&l.length>3?'<div class="ovmore">+'+(l.length-3)+'</div>':'');
   };
   /* ---------- Werkzeugleiste ---------- */
   var oC=window.ovCal; window.ovCal=ovCal=function(){
