@@ -8,10 +8,45 @@
   function v(x){ return esc(x==null?"":String(x)) }
 
   /* ---------- Neues Projekt ---------- */
+  /* 9.5: „Neues Projekt“ öffnet gleich das Formular statt der Projektauswahl mit Hinweis */
   window.newProject=function(){
-    var b=byId("projBtn"); if(b) b.click();
-    setTimeout(function(){ var i=byId("projSearch"); if(i){ i.value=""; i.focus() } toast("Namen des Projekts oben eintippen, dann „Neues Projekt …“.") },150);
+    var m=byId("projModal"), bt=byId("projBtn"), go=byId("projNew"); if(!m||!bt||!go) return;
+    bt.click(); m.classList.add("a9neu"); go.click();
+    var h=m.querySelector("h2"), y=byId("projNewYes"); h.textContent="Neues Projekt"; y.setAttribute("data-a9t",y.textContent); y.textContent="Anlegen";
+    setTimeout(function(){
+      var i=byId("projInfo"); i.removeAttribute("data-msg"); i.textContent="";
+      if(byId("kdBox")){ byId("projNewWarn").textContent=""; byId("kdPrj").focus() } else m.classList.remove("a9neu");
+    },30);
   };
+  (function(){
+    var m=byId("projModal"); if(!m) return;
+    new MutationObserver(function(){
+      if(!m.hidden||!m.classList.contains("a9neu")) return;
+      m.classList.remove("a9neu"); m.querySelector("h2").textContent="Projekt wählen"; var y=byId("projNewYes"); y.textContent=y.getAttribute("data-a9t")||y.textContent;
+    }).observe(m,{attributes:true,attributeFilter:["hidden"]});
+    byId("projNewNo").addEventListener("click",function(){ if(m.classList.contains("a9neu")) m.hidden=true });
+    var st=document.createElement("style"); st.textContent=
+      '#projModal.a9neu #projSearch,#projModal.a9neu #projList,#projModal.a9neu #projInfo,#projModal.a9neu #projClose,#projModal.a9neu #projRefresh,#projModal.a9neu #projNew,#projModal.a9neu #projNewWarn:empty,#projModal.a9neu #gdProjBtn,#projModal.a9neu #ptOpenBtn{display:none!important}'
+      +'#projModal.a9neu .acts:not(#projNewBox .acts),#projModal.a9neu button[id$=Trash],#projModal.a9neu #projNewBox~*{display:none!important}';
+    document.head.appendChild(st);
+  })();
+
+  /* 9.5: Protokoll-Knöpfe lesbar, gesperrte Knöpfe erklärt; Aufgabenliste am Handy nicht verdeckt */
+  (function(){
+    var st=document.createElement("style"); st.textContent=
+      '#protModal .acts.a9pa{flex-wrap:wrap;align-items:center;gap:8px}#protModal .acts.a9pa>button{flex:0 0 auto;width:auto;min-height:44px;height:auto;white-space:nowrap}'
+      +'#protModal .acts.a9pa>label{flex:1 0 100%;order:9;margin:0}#a9ph{margin:10px 0 6px;font-weight:600}#a9ph[hidden]{display:none}'
+      +'body:has(#stDot) #v6tk .top{padding-right:56px}';
+    document.head.appendChild(st);
+    function hook(){
+      var pv=byId("protPrevBtn"), ck=byId("protCheck"); if(!pv||!ck||byId("a9ph")) return;
+      var box=pv.parentNode; box.classList.add("a9pa");
+      var h=document.createElement("div"); h.id="a9ph"; h.textContent="Zuerst „Prüfen“. Danach sind Vorschau, Word, Teilen und Teams frei."; box.parentNode.insertBefore(h,box);
+      function upd(){ h.hidden=!pv.disabled; ck.classList.toggle("primary",pv.disabled) }
+      new MutationObserver(upd).observe(pv,{attributes:true,attributeFilter:["disabled"]}); upd();
+    }
+    hook(); window.addEventListener("load",hook);
+  })();
 
   /* ---------- Menü ---------- */
   var rail=byId("rail");
