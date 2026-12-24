@@ -131,9 +131,10 @@
     var r={name:pr,ort:kd.o||"",term:next?next.d:"",tname:next?next.t:"",open:t.length,late:late,total:g.length,
       dev:g.filter(function(x){ return GST.indexOf(x.st)>=3 }).length,lf:lf.d||"",ph:phase(p,g,dc),wait:wait.length,
       wdays:wait.length&&wait[0].m?Math.floor((now-wait[0].m)/864e5):0,wwho:wait.length?(wait[0].wer||wait[0].t):"",
-      next:t.length?t[0].was:"",closed:lf.closed==="1",data:!!(t.length||g.length||dc.length||lf.d||kd.k||kd.o||next||live(pr,"rm").length)};
+      next:lf.ns||(t.length?t[0].was:""),nextby:lf.ns?[lf.nsw,lf.nsd?full(lf.nsd):""].filter(Boolean).join(" · "):"",nextlate:!!(lf.ns&&lf.nsd&&lf.nsd<today),closed:lf.closed==="1",data:!!(lf.ns||t.length||g.length||dc.length||lf.d||kd.k||kd.o||next||live(pr,"rm").length)};
     var red=[], yel=[], miss=[];
     if(late) red.push(late+" überfällig");
+    if(r.nextlate) red.push("Nächster Schritt überfällig");
     if(dev) red.push(dev+(dev===1?" Gerät":" Geräte")+" mit Abweichung");
     if(rlLate) red.push("Freigabefrist überschritten");
     if(r.term&&r.term<=week) yel.push("Termin in 7 Tagen");
@@ -178,7 +179,7 @@
         +td("Wartet auf",r.wait?v(r.wwho)+'<small>'+(r.wdays>0?"seit "+r.wdays+(r.wdays===1?" Tag":" Tagen"):"seit heute")+(r.wait>1?" · +"+(r.wait-1)+" weitere":"")+'</small>':"")
         +td("Geräte",r.total?r.dev+" von "+r.total+" geliefert":"")
         +td("Liefertermin",full(r.lf))
-        +td("Nächster Schritt",v(r.next),"a9-s")+'</tr>' }).join("")
+        +td("Nächster Schritt",v(r.next)+(r.nextby?'<small'+(r.nextlate?' style="color:#B3261E"':"")+'>'+v(r.nextby)+'</small>':""),"a9-s")+'</tr>' }).join("")
       +'</table></div>'+(rest||full_?'<button type="button" class="small" data-a5="all">'+(full_?"Nur Projekte mit Daten":"Alle "+open_.length+" Projekte zeigen")+'</button> ':"")+(closed?'<button type="button" class="small" data-a5="closed">'+(show?"Abgeschlossene ausblenden":"Abgeschlossene zeigen ("+closed+")")+'</button>':"")+'</section>';
   }
   css.textContent+='#s3X .a9 h2{display:flex;flex-wrap:wrap;gap:12px;align-items:center}#s3X .a9-sum{display:flex;gap:10px;font-size:13px;font-weight:400}#s3X .a9-sum i,#s3X .a9-amp{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:4px}'

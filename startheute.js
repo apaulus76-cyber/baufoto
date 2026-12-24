@@ -166,6 +166,15 @@
     h+=dl([["Geräte",g.length?atLeast(1)+" bestellt · "+atLeast(3)+" geliefert · "+atLeast(4)+" montiert (von "+g.length+")":"keine erfasst"]].concat(docs));
     return h+node("sec",pr,"geraete","Geräte",false,' class="small"')+' '+node("sec",pr,"einr","Dokumente",false,' class="small"');
   }
+  function nextStep(pr,lf){
+    function inp(k,label,type){ return '<label style="display:block;margin-bottom:6px">'+label+'<input type="'+type+'" data-b4f="lf.'+k+'" data-pr="'+esc(pr)+'" value="'+esc(lf[k]||"")+'" maxlength="120" autocomplete="off" style="display:block;width:100%;box-sizing:border-box;min-height:40px;font:inherit;padding:0 8px"></label>' }
+    return inp("ns","Was ist als Nächstes zu tun?","text")+inp("nsw","Wer","text")+inp("nsd","Bis","date")
+      +(lf.ns?'<button type="button" class="small" data-a9done="'+esc(pr)+'">✓ Erledigt</button>':'<div class="s3-empty">Leer: die Tabelle zeigt die erste offene Aufgabe.</div>');
+  }
+  document.addEventListener("click",function(e){
+    var b=e.target.closest&&e.target.closest("[data-a9done]"); if(!b) return;
+    var pr=b.getAttribute("data-a9done"), p=pjGet(pr), o=p.lf||{}; o.ns=o.nsw=o.nsd=""; o.m=Date.now(); p.lf=o; pjPut(pr,p); b.blur(); toast("Nächster Schritt erledigt."); paint();
+  });
   function tel(n){ var t=String(n||"").replace(/[^0-9+]/g,""); return t.length>5?'<a href="tel:'+t+'" style="display:inline-block;min-height:32px;line-height:32px">'+esc(n)+'</a>':esc(n||"") }
   function contacts(pr,p){
     var kd=p.kd||{}, lf=p.lf||{};
@@ -186,6 +195,7 @@
       try{ var ev=window.hdEvents?hdEvents(isoToday(),iso(365)):{}; Object.keys(ev).sort().forEach(function(d){ ev[d].forEach(function(e){ if(e.pr===pr) te.push({d:d,t:e.t,s:e.s||""}) }) }) }catch(e){}
       try{ op=tkList(pr).filter(function(t){ return t.status!=="erledigt" }).sort(function(a,b){ return String(a.bis||"9999").localeCompare(String(b.bis||"9999")) }) }catch(e){}
       h+='<div class="s3-grid">'
+        +card("Nächster Schritt",nextStep(pr,lf))
         +card("Stand",stand(pr,p,te))
         +card("Kontakt",contacts(pr,p))
         +card("Kunde",dl([["Kunde",kd.k],["Straße",kd.s],["Ort",kd.o]])+edit(pr,"ob","Kunde bearbeiten"))
