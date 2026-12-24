@@ -273,3 +273,110 @@
   new MutationObserver(function(){ if(!due) due=setTimeout(run,30) }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["hidden","aria-selected"]});
   window.addEventListener("resize",function(){ if(!due) due=setTimeout(run,100) });
 })();
+/* BauLog 9.4: Ein klarer Ablauf für Gespräche (Mitschreiben → Aufgaben und Termine → Protokoll).
+   Notiz, Plan und Grundriss zeigen zuerst nur das Nötige; alles andere liegt unter „Mehr Werkzeuge“. */
+(function(){
+  if(typeof newNote!=="function") return;
+  var $=function(i){ return document.getElementById(i) };
+  var css=document.createElement("style");
+  css.textContent='.a9flow{display:flex;gap:6px;padding:6px 12px;flex:none;align-items:stretch;background:var(--surface,#fff);border-bottom:1px solid var(--line)}'
+    +'.a9flow button{flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;line-height:1.2;padding:2px 8px}'
+    +'.a9flow button b{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;flex:none;border-radius:50%;background:var(--line);font-size:13px}'
+    +'.a9flow button[aria-current=step]{border-color:var(--accent);color:var(--accent)}.a9flow button[aria-current=step] b{background:var(--accent);color:#fff}'
+    +'#protModal .a9flow{padding:0 0 10px;border:0;background:transparent}@media (max-width:699px){.a9flow{padding:6px}.a9flow button{font-size:13px;flex-direction:column;gap:2px}}'
+    +'#noteEd>.edtop{flex-wrap:wrap}#noteEd>.edtop>.a9flow{flex:1 0 100%;padding:2px 0 0;border:0;background:transparent}'
+    +'.a9start{display:flex;gap:10px;flex-wrap:wrap;padding:12px 16px 0}.a9start button{flex:1 1 240px;min-height:64px;text-align:left;padding:8px 14px}.a9start small{display:block;font-weight:400;opacity:.75}'
+    +'body:not(.a9m-note) #noteEd :is(#ntFocus,#nsRec,#ntW,#ntZoomOut,#ntZoomLbl,#ntZoomIn,#ntLkBtn,#ntMp,#bsProt,#bsKi,#ntSel,#ntGap,#ntSelDel,#ntDelPg,#ntInfo,.row.opts,#neOpt,#nsMore,#bsMode){display:none!important}'
+    +'body.a9m-note #noteEd #bsMode{margin-top:64px}'
+    +'#neListHelp,#prtTabs,#prtNote,#fvCmd{display:none!important}'
+    +'body:not(.a9m-prot) #protModal [data-a9x]{display:none!important}'
+    +'body:not(.a9m-plan) #planView :is(.pcw,.pcx,#pvVerBtn,#pvMp,#pvMc,#pvDel,#planView .edtop .small){display:none!important}'
+    +'body:not(.a9m-floor) #floorView .edtools>:not(#fvSel,#fvDrawB,#fvRoomB,#fvObjB,#fvTxB,#fvMvB,.fvzrow,#fvFitB,#fvBgB,#fvMeasB,[data-a9more]){display:none!important}'
+    +'#floorView .edtools>[data-a9more]{grid-column:1 / -1;order:999;width:100%}@media (max-width:699px){#noteEd [data-a9more],#planView [data-a9more],#floorView .edtools>[data-a9more]{order:-1;width:auto;flex:none}}'
+    +'[data-a9more]{font-weight:600;border-style:dashed!important}.a9lbl{font-size:12px;font-weight:700;opacity:.65;padding:4px 2px;text-transform:uppercase;align-self:center}'
+    +'#a9fg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,88%);background:var(--surface,#fff);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.18);z-index:5;display:flex;flex-direction:column;gap:8px}#a9fg button{min-height:46px}#a9fg[hidden]{display:none}';
+  document.head.appendChild(css);
+
+  function shown(id){ var e=$(id); return !!(e&&!e.hidden) }
+  /* nur selbst Geschriebenes: Überschriften der Vorlage und die mitgebrachten offenen Punkte zählen nicht (sonst entstehen Aufgaben doppelt) */
+  function noteText(){ try{ return String(ntTextForCopy()||"").split("\n").filter(function(l){ l=l.trim(); return !!l&&!/^\[Seite \d+\]$/.test(l)&&!/:$/.test(l)&&!/^-\s.*\([^()]*, bis [^()]*\)$/.test(l)&&!/^[-•]$/.test(l) }).join("\n").trim() }catch(e){ return "" } }
+  function press(id){ var b=$(id); if(b) b.click() }
+  function toProtocol(){ press("protBtn") }
+
+  /* ---------- Schrittleiste ---------- */
+  function step(n){
+    var inNote=shown("noteEd");
+    if(n===1){ if(!inNote) press("notesBtn"); return }
+    if(n===2){
+      var own=inNote?noteText():""; if(own&&typeof ftOpen==="function"){ ftOpen(own,false); return }
+      var t=document.createElement("button"); t.hidden=true; t.setAttribute("data-b4","neu"); t.setAttribute("data-type","task"); if(S.project) t.setAttribute("data-pr",S.project); document.body.appendChild(t); t.click(); t.remove(); return;
+    }
+    if(inNote){ if(noteText()) press("ntToProt"); else { press("ntDone"); setTimeout(toProtocol,700); setTimeout(function(){ toast("Die Mitschrift ist gespeichert. Ergänze hier Bautenstand und Punkte.") },900) } return }
+    toProtocol();
+  }
+  function flow(){
+    var f=document.createElement("nav"); f.className="a9flow"; f.setAttribute("aria-label","Ablauf Gespräch");
+    f.innerHTML=["Mitschreiben","Aufgaben und Termine","Protokoll"].map(function(t,i){ return '<button type="button" data-a9step="'+(i+1)+'"><b>'+(i+1)+'</b>'+t+'</button>' }).join("");
+    return f;
+  }
+  function place(host,after,cur){
+    if(!host) return;
+    var f=host.querySelector(".a9flow"); if(!f){ f=flow(); if(!after||!after.parentNode) return; if(host.id==="noteEd") after.appendChild(f); else after.parentNode.insertBefore(f,after.nextSibling) }
+    [].forEach.call(f.children,function(b){ var on=+b.getAttribute("data-a9step")===cur; if(on){ if(b.getAttribute("aria-current")!=="step") b.setAttribute("aria-current","step") } else b.removeAttribute("aria-current") });
+  }
+
+  /* ---------- „Mehr Werkzeuge“ ---------- */
+  var MORE={note:"a9m-note",prot:"a9m-prot",plan:"a9m-plan",floor:"a9m-floor"};
+  Object.keys(MORE).forEach(function(k){ if(store.get("bf_a9more_"+k,false)) document.body.classList.add(MORE[k]) });
+  function toggle(box,k,small){
+    if(!box) return;
+    var b=box.querySelector('[data-a9more="'+k+'"]');
+    if(!b){ b=document.createElement("button"); b.type="button"; b.setAttribute("data-a9more",k); if(small) b.className="small"; box.appendChild(b) }
+    var on=document.body.classList.contains(MORE[k]), t=k==="prot"?(on?"Weniger":"Weitere Wege (Copilot)"):(on?"Weniger":"Mehr Werkzeuge");
+    if(b.textContent!==t) b.textContent=t; b.setAttribute("aria-expanded",String(on));
+  }
+
+  function decorate(){
+    var ne=$("noteEd"), nl=$("notes"), pm=$("protModal"), pv=$("planView"), fvv=$("floorView");
+    if(ne&&!ne.hidden){
+      place(ne,ne.querySelector(".edtop"),1); toggle(ne.querySelector(".edtools"),"note");
+      var sm=$("ntCop")&&$("ntCop").querySelector("summary"); if(sm&&sm.textContent!=="Text tippen oder diktieren") sm.textContent="Text tippen oder diktieren";
+    }
+    if(nl&&!nl.hidden){
+      place(nl,nl.querySelector(".edtop"),1);
+      if(!nl.querySelector(".a9start")){ var s=document.createElement("div"); s.className="a9start";
+        s.innerHTML='<button type="button" class="primary" data-a9new="meeting">Besprechung mitschreiben<small>Vorlage mit Teilnehmern, Themen und offenen Aufgaben</small></button><button type="button" data-a9new="">Kurze Notiz<small>Leere Seite, z. B. für ein Telefonat</small></button>';
+        var l=$("noteList"); l.parentNode.insertBefore(s,l) }
+    }
+    if(pm&&!pm.hidden){
+      var h=pm.querySelector("h2"); place(pm,h,3);
+      var any=null; [].forEach.call(pm.querySelectorAll("button"),function(b){ if(/^(Copilot-Anweisung|Aus Zwischenablage)/.test(b.textContent.trim())){ if(!b.hasAttribute("data-a9x")) b.setAttribute("data-a9x",""); any=b } });
+      if(any) toggle(any.parentNode,"prot",true);
+    }
+    if(pv&&!pv.hidden){
+      var cat=$("pvCat"); if(cat&&!cat.querySelector(".a9lbl")){ var lb=document.createElement("span"); lb.className="a9lbl"; lb.textContent="Art wählen"; cat.insertBefore(lb,cat.firstChild) }
+      toggle(pv.querySelector(".edtools"),"plan");
+    }
+    if(fvv&&!fvv.hidden){
+      toggle(fvv.querySelector(".edtools"),"floor");
+      var st=$("fvStage"), g=$("a9fg");
+      if(st&&!g){ g=document.createElement("div"); g.id="a9fg"; g.hidden=true;
+        g.innerHTML='<b>Wie möchtest du beginnen?</b><button type="button" class="primary" data-a9fv="fvRoomB">Raum mit Maßen anlegen</button><button type="button" data-a9fv="fvDrawB">Wände selbst zeichnen</button><button type="button" data-a9fv="fvBgB">Plan als Unterlage laden</button><button type="button" class="small" data-a9fv="">Schließen</button>';
+        if(getComputedStyle(st).position==="static") st.style.position="relative"; st.appendChild(g) }
+      var f=window.fv&&fv.f, empty=!!f&&!(f.walls||[]).length&&!(f.objs||[]).length&&!f.bg;
+      if(g){ var hide=!empty||g.getAttribute("data-off")===f.id; if(g.hidden!==hide) g.hidden=hide }
+    }
+  }
+  document.addEventListener("click",function(e){
+    var t=e.target.closest&&e.target.closest("[data-a9step],[data-a9more],[data-a9new],[data-a9fv]"); if(!t) return;
+    if(t.hasAttribute("data-a9step")){ step(+t.getAttribute("data-a9step")); return }
+    if(t.hasAttribute("data-a9new")){ newNote("",null,t.getAttribute("data-a9new")); return }
+    if(t.hasAttribute("data-a9more")){ e.preventDefault(); var k=t.getAttribute("data-a9more"), on=document.body.classList.toggle(MORE[k]); store.set("bf_a9more_"+k,on); decorate(); window.dispatchEvent(new Event("resize")); return }
+    var id=t.getAttribute("data-a9fv"), g=$("a9fg"); if(g&&fv.f){ g.setAttribute("data-off",fv.f.id); g.hidden=true } if(id) press(id);
+  });
+  var due=0;
+  function run(){ due=0; try{ decorate() }catch(e){ console.error("a9",e) } }
+  new MutationObserver(function(){ if(!due) due=setTimeout(run,40) }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["hidden"]});
+  setInterval(function(){ if(!document.hidden&&(shown("floorView"))) run() },700);
+  run();
+})();
