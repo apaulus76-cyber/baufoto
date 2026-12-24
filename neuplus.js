@@ -31,7 +31,7 @@
   function form(){
     var t=st.type, x=st.id?find(st.pr,t,st.id)||{}:{};
     var h='<label class="b4-wide">Projekt<select id="b4Pr"'+(st.id?" disabled":"")+'>'+opts(A.projects(),st.pr)+'</select></label>';
-    var rl=t==="gr"||t==="ae"?'<label>Raum<input id="b4Rm" list="b4Rms" value="'+v(x.rm)+'"><datalist id="b4Rms">'+rooms(st.pr).map(function(n){ return '<option value="'+v(n)+'">' }).join("")+'</datalist></label>':"";
+    var rl=t==="gr"||t==="ae"?'<label>Raum<input id="b4Rm" list="b4Rms" value="'+v(x.rm||st.rm)+'"><datalist id="b4Rms">'+rooms(st.pr).map(function(n){ return '<option value="'+v(n)+'">' }).join("")+'</datalist></label>':"";
     if(t==="task") h+=field("b4N","Was ist zu tun?","text","",'maxlength="300"')+field("b4W","Wer?")+field("b4D","Bis","date");
     if(t==="term") h+=field("b4N","Termin","text","")+field("b4D","Datum","date",isoToday())+field("b4S","Von","time")+field("b4E","Bis","time");
     if(t==="note") h+='<label class="b4-wide">Notiz<textarea id="b4N" rows="4"></textarea></label>';
@@ -46,9 +46,9 @@
       +'<div class="b4-form">'+form()+'</div><div class="s3-bar" style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button type="submit" class="primary">Speichern</button><button type="button" data-b4type="cancel">Abbrechen</button>'
       +(st.id?'<button type="button" data-b4type="remove" style="margin-left:auto">Löschen</button>':"")+'</div></form>';
   }
-  function openNew(type,pr,id){
+  function openNew(type,pr,id,rm){
     var list=A.projects(); if(!list.length){ toast("Bitte zuerst ein Projekt anlegen."); return }
-    st={type:type||"task",pr:pr||(list.indexOf(S.project)>=0?S.project:list[0]),id:id||""};
+    st={type:type||"task",pr:pr||(list.indexOf(S.project)>=0?S.project:list[0]),id:id||"",rm:rm||""};
     if(!dlg){
       dlg=document.createElement("dialog"); dlg.id="b4Dlg"; document.body.appendChild(dlg);
       dlg.addEventListener("click",function(e){
@@ -89,7 +89,7 @@
   function devices(pr){
     var l=live(pr,"gr").slice().sort(function(a,b){ return String(a.rm||"").localeCompare(String(b.rm||""),"de")||String(a.n).localeCompare(String(b.n),"de") });
     var count=GST.map(function(s){ var c=l.filter(function(g){ return (g.st||"geplant")===s }).length; return c?c+" "+s:"" }).filter(Boolean).join(" · ");
-    return '<div class="s3-bar">'+btn("new-gr",pr,"","+ Gerät","primary")+btn("rooms",pr,"","Aus Räumen übernehmen")+'</div><section>'+(count?'<div style="opacity:.75">'+count+'</div>':"")
+    return '<div class="s3-bar">'+btn("new-gr",pr,"","+ Gerät","primary")+btn("rooms",pr,"","Aus Räumen übernehmen")+btn("excel",pr,"","Aus Excel einfügen")+'</div><section>'+(count?'<div style="opacity:.75">'+count+'</div>':"")
       +(l.length?l.map(function(g){
         return '<div class="b4-item"><div><b>'+v(g.n)+'</b><div style="opacity:.75">'+v([g.rm,g.hs,g.sn&&"SN "+g.sn,g.ab&&"AB "+g.ab,g.li&&"Lieferung "+A.de(g.li),g.nt].filter(Boolean).join(" · "))+'</div></div>'
           +'<select data-b4st="gr" data-pr="'+v(pr)+'" data-id="'+v(g.id)+'" aria-label="Status von '+v(g.n)+'">'+opts(GST,g.st||"geplant")+'</select>'+btn("edit-gr",pr,g.id,"Bearbeiten")+'</div>';
@@ -133,7 +133,7 @@
     var b=e.target.closest&&e.target.closest("[data-b4]"); if(!b) return;
     var a=b.getAttribute("data-b4"), pr=b.getAttribute("data-pr"), id=b.getAttribute("data-id");
     if(a==="neu") openNew("task",A.sel()?A.sel().pr:"");
-    else if(a==="new-gr") openNew("gr",pr);
+    else if(a==="new-gr") openNew("gr",pr,"",b.getAttribute("data-rm")||"");
     else if(a==="new-ae") openNew("ae",pr);
     else if(a==="edit-gr") openNew("gr",pr,id);
     else if(a==="edit-ae") openNew("ae",pr,id);

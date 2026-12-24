@@ -1,6 +1,6 @@
 "use strict";
 /* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
-/* BauLog 8.3: Projektsuche bleibt leer, Projekte mit offenen Aufgaben unter „Meine Projekte“. BauLog 8.2: eigene Projekte, Anlieferung und Geräte im Baum. BauLog 8.1: Projektbaum mit Projektübersicht. BauLog 8.0: Startseite „Heute“ mit drei Listen über alle Projekte (Termine, Fällig, Wartet auf) und aufgeräumtes Menü.
+/* BauLog 8.5: Räume im Baum, Projekttabelle. BauLog 8.4: Projekte eines Kunden stehen im Baum beim Kunden. BauLog 8.3: Projektsuche bleibt leer, Projekte mit offenen Aufgaben unter „Meine Projekte“. BauLog 8.2: eigene Projekte, Anlieferung und Geräte im Baum. BauLog 8.1: Projektbaum mit Projektübersicht. BauLog 8.0: Startseite „Heute“ mit drei Listen über alle Projekte (Termine, Fällig, Wartet auf) und aufgeräumtes Menü.
    Die bisherige Startseite bleibt erhalten und ist über „Alle Werkzeuge der Startseite“ erreichbar. Abschalten: localStorage bf_s3off = true. */
 (function(){
   if(typeof v6Start!=="function"||typeof tkProjects!=="function"||typeof tkList!=="function") return;
@@ -85,12 +85,16 @@
       return row(w.kind,w.pr,w.id,w.t,w.pr+(w.wer?" · "+w.wer:"")+(days>0?" · seit "+days+(days===1?" Tag":" Tagen"):"")+(late?" · Frist "+de(w.fr)+" überschritten":""),late,false) });
     var home='<div class="s3-bar"><button type="button" class="primary" data-v6a="task">+ Aufgabe</button><button type="button" data-v6a="termin">+ Termin</button><button type="button" data-v6a="note">+ Notiz</button><button type="button" data-v6a="cam">+ Foto</button><button type="button" data-v6a="meeting">Besprechung starten</button></div>'
       +'<div class="s3-grid">'+box("Termine",a,"Keine Termine in den nächsten 7 Tagen.")+box("Fällig",b,"Nichts fällig in den nächsten 7 Tagen.")+box("Wartet auf",c,"Niemand schuldet dir eine Antwort.")+'</div>'
+      +((window.s3api.views||{}).table?window.s3api.views.table():"")
       +'<div class="s3-bar"><button type="button" class="small" data-s3="all" aria-expanded="'+all+'">'+(all?"Werkzeuge ausblenden":"Alle Werkzeuge der Startseite anzeigen")+'</button></div>';
     return '<div class="s3-bar s3-toggle"><button type="button" data-s3="tree" aria-expanded="'+showTree+'">Projekte</button><button type="button" class="primary" data-b4="neu">+ Neu</button></div><div class="s3-wrap">'+tree()+'<div class="s3-pane">'+(sel?pane():home)+'</div></div>';
   }
   var sel=null, exp={}, grp={}, filter="", showTree=false;
   function pinned(){ var l=store.get("bf_s3pin",[]); return Array.isArray(l)?l:[] }
   var SEC=[["ueb","Übersicht"],["plan","Planung"],["einr","Einrichtung"],["liefer","Anlieferung"],["raum","Räume"],["geraete","Geräte"],["termine","Termine"],["aufgaben","Aufgaben"],["fotos","Fotos"],["protokoll","Protokoll"]];
+  /* "Kunde/Projekt …" gehört zum Kunden, sofern der Kunde selbst in der Liste steht */
+  function parentOf(n,list){ var i=n.indexOf("/"); if(i<1) return ""; var k=n.slice(0,i); return list.indexOf(k)>=0?k:"" }
+  function expand(pr){ exp={}; exp["_"+pr]=true; var k=parentOf(pr,allProjects()); if(k) exp["_"+k]=true }
   function allProjects(){
     var seen={}, out=[];
     function add(n){ n=typeof n==="string"?n:(n&&(n.n||n.name))||""; if(!n||seen["_"+n]) return; seen["_"+n]=1;
@@ -106,17 +110,22 @@
     var list=allProjects(), starred=pinned();
     function busy(n){ try{ return tkList(n).some(function(t){ return t.status!=="erledigt" }) }catch(e){ return false } }
     var pins=list.filter(function(n){ return starred.indexOf(n)>=0||busy(n) });
-    function folder(n){ return (/^\d/.test(n)||/^apps$/i.test(n)||n.indexOf("/")>=0) }
-    var rest=list.filter(function(n){ return pins.indexOf(n)<0&&!folder(n) }), other=list.filter(function(n){ return pins.indexOf(n)<0&&folder(n) });
-    function item(pr){
-        var o=!!exp["_"+pr];
-        return '<div class="s3-p" data-name="'+esc(pr.toLowerCase())+'">'+node("toggle",pr,"",(o?"▾ ":"▸ ")+esc(pr),sel&&sel.pr===pr,' aria-expanded="'+o+'"')
-          +(o?'<div class="s3-kids">'+SEC.map(function(c){ return node("sec",pr,c[0],c[1],sel&&sel.pr===pr&&sel.sec===c[0]) }).join("")+'</div>':"")+'</div>';
+    var kids={}; list.forEach(function(n){ var k=parentOf(n,list); if(k) (kids["_"+k]=kids["_"+k]||[]).push(n) });
+    function folder(n){ return !parentOf(n,list)&&(/^\d/.test(n)||/^apps$/i.test(n)||n.indexOf("/")>=0) }
+    var rest=list.filter(function(n){ return pins.indexOf(n)<0&&!folder(n)&&!parentOf(n,list) }), other=list.filter(function(n){ return pins.indexOf(n)<0&&folder(n) });
+    function item(pr,label){
+        var o=!!exp["_"+pr], sub=kids["_"+pr]||[];
+        var text=esc(label||pr)+(sub.length?" ("+sub.length+(sub.length===1?" Projekt)":" Projekte)"):"")+(label&&pins.indexOf(pr)>=0?" ★":"");
+        return '<div class="s3-p" data-name="'+esc([pr].concat(sub).join(" ").toLowerCase())+'">'+node("toggle",pr,"",(o?"▾ ":"▸ ")+text,sel&&sel.pr===pr,' aria-expanded="'+o+'"')
+          +(o?'<div class="s3-kids">'+sub.map(function(n){ return item(n,n.slice(pr.length+1)) }).join("")+SEC.map(function(c){
+              var on=sel&&sel.pr===pr&&sel.sec===c[0], h=node("sec",pr,c[0],c[1],on&&!sel.rid);
+              if(c[0]==="raum"&&on) h+='<div class="s3-kids">'+live(pr,"rm").map(function(r){ return node("room",pr,esc(r.id),esc(r.n||"Raum"),sel.rid===r.id) }).join("")+'</div>';
+              return h }).join("")+'</div>':"")+'</div>';
     }
     function group(key,title,items,openDefault){
       if(!items.length) return "";
       var o=grp[key]===undefined?openDefault:grp[key];
-      return '<div class="s3-g" data-open="'+o+'"><button type="button" data-s3="group" data-id="'+key+'" data-o="'+o+'" aria-expanded="'+o+'" style="opacity:.7">'+(o?"▾ ":"▸ ")+title+" ("+items.length+')</button><div class="s3-items"'+(o?"":" hidden")+'>'+items.map(item).join("")+'</div></div>';
+      return '<div class="s3-g" data-open="'+o+'"><button type="button" data-s3="group" data-id="'+key+'" data-o="'+o+'" aria-expanded="'+o+'" style="opacity:.7">'+(o?"▾ ":"▸ ")+title+" ("+items.length+')</button><div class="s3-items"'+(o?"":" hidden")+'>'+items.map(function(n){ return item(n) }).join("")+'</div></div>';
     }
     return '<nav class="s3-tree'+(showTree?" s3-show":"")+'" aria-label="Projektbaum" style="border:1px solid rgba(128,128,128,.25);border-radius:10px;background:var(--surface,#fff)">'
       +'<button type="button" class="primary" data-b4="neu" style="text-align:center">+ Neu</button>'
@@ -132,6 +141,7 @@
     if(!list.length) return '<div class="s3-empty">'+empty+'</div>';
     return list.map(function(d){ return row("docs",pr,d.id,d.n||"Dokument ohne Namen",[d.k,d.pn,d.sd?"Stand "+d.sd:""].filter(Boolean).join(" · "),false,false) }).join("");
   }
+  function find(pr,rid){ return live(pr,"rm").some(function(r){ return r.id===rid }) }
   function pane(){
     var pr=sel.pr, p={}; try{ p=pjGet(pr) }catch(e){}
     var kd=p.kd||{}, lf=p.lf||{}, h='<h2 style="margin:0;font-size:20px">'+esc(pr)+" · "+SEC.filter(function(c){ return c[0]===sel.sec })[0][1]+'</h2>';
@@ -157,9 +167,11 @@
       var dc=live(pr,"dc");
       h+='<div class="s3-grid">'+["Angebot","Auftragsbestätigung","Lieferschein"].map(function(k){ return card(k,docRows(pr,dc.filter(function(d){ return d.k===k }),"Noch nichts abgelegt.")) }).join("")+'</div>'
         +'<div class="s3-bar">'+edit(pr,"dc","Dokument eintragen")+node("docs",pr,"","PDF ablegen",false,' class="small"')+'</div>';
+    } else if(sel.sec==="raum"&&sel.rid&&V.room&&find(pr,sel.rid)){
+      h=V.room(pr,sel.rid);
     } else if(sel.sec==="raum"){
       var rm=live(pr,"rm");
-      h+='<div class="s3-grid">'+rm.map(function(r){ return card(esc(r.n||"Raum"),dl([["Etage",r.fl],["Montagestart",de(r.ms)],["Geräte",r.dev],["Besonderheiten",r.bes]]).replace(/<dd>/g,'<dd style="white-space:pre-line">')) }).join("")+'</div>'
+      h+='<div class="s3-grid">'+rm.map(function(r){ return card(esc(r.n||"Raum"),node("room",pr,esc(r.id),"Geräte, Aufgaben, Fotos öffnen",false,' class="small"')+dl([["Etage",r.fl],["Montagestart",de(r.ms)],["Geräte",r.dev],["Besonderheiten",r.bes]]).replace(/<dd>/g,'<dd style="white-space:pre-line">')) }).join("")+'</div>'
         +(rm.length?"":'<div class="s3-empty">Noch keine Räume.</div>')+'<div class="s3-bar">'+edit(pr,"rm","Räume bearbeiten")+'</div>';
     }
     return h;
@@ -169,7 +181,7 @@
   function applyFilter(x){ var q=filter.trim().toLowerCase(); [].forEach.call(x.querySelectorAll(".s3-p"),function(p){ p.hidden=!!q&&p.getAttribute("data-name").indexOf(q)<0 }) }
 
   function openSec(pr,s){
-    exp={}; exp["_"+pr]=true; sel={pr:pr,sec:s};
+    expand(pr); sel={pr:pr,sec:s};
     if(S.project!==pr) pickProject(pr);   /* Kopfzeile und Leiste zeigen dasselbe Projekt wie die Übersicht */
     paint(); window.scrollTo(0,0);
   }
@@ -195,8 +207,10 @@
     if(a==="home"){ sel=null; showTree=false; paint(); return }
     if(a==="group"){ grp[id]=b.getAttribute("data-o")!=="true"; paint(); return }
     if(a==="pin"){ var l=pinned(), i=l.indexOf(pr); if(i<0) l.push(pr); else l.splice(i,1); store.set("bf_s3pin",l); paint(); return }
-    if(a==="toggle"){ var was=!!exp["_"+pr]; exp={}; if(!was){ exp["_"+pr]=true; openSec(pr,"ueb") } else paint(); return }
+    if(a==="toggle"){ if(!exp["_"+pr]) openSec(pr,"ueb"); else { var k=parentOf(pr,allProjects()); exp={}; if(k) exp["_"+k]=true; paint() } return }
     if(a==="sec"&&["ueb","plan","einr","liefer","raum","geraete"].indexOf(id)>=0){ showTree=false; openSec(pr,id); return }
+    if(a==="room"){ showTree=false; openSec(pr,"raum"); sel.rid=id; paint(); return }
+    if(a==="prow"){ showTree=false; openSec(pr,"ueb"); return }
     if(a==="more"){ open[id]=true; paint(); return }
     if(a==="done"){ tkUpdate(pr,id,{status:"erledigt"}); try{ tkBar() }catch(x){} paint(); toast("Aufgabe erledigt."); return }
     go(pr);
