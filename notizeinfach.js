@@ -31,5 +31,5 @@
     else if(a==="prot"){ close(); var d=$("ntDone"); if(d) d.click(); setTimeout(function(){ var p=$("protBtn"); if(p) p.click() },500) }
   });
   /* 5. Kurzanleitung auf der Notizliste */
-  var list=$("noteList"), nt0=$("notes"); if(list&&nt0&&!$("neListHelp")){ var lh=document.createElement("div"); lh.id="neListHelp"; lh.className="sub"; lh.style.cssText="padding:6px 12px"; lh.innerHTML='<b>+ Neue Notiz</b>: Besprechung mit dem Apple Pencil mitschreiben oder Text tippen/diktieren. Danach in der Notiz <b>Protokoll vorbereiten</b>.'; list.parentNode.insertBefore(lh,list) }
+  var list=$("noteList"), nt0=$("notes"); if(list&&nt0&&!$("neListHelp")){ var lh=document.createElement("div"); lh.id="neListHelp"; lh.className="sub"; lh.style.cssText="padding:6px 12px"; lh.innerHTML='<b>+ Neue Notiz</b>: Besprechung mit Stift oder Maus mitschreiben oder Text tippen/diktieren. Danach in der Notiz <b>Protokoll vorbereiten</b>.'; list.parentNode.insertBefore(lh,list) }
 })();

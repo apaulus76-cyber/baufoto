@@ -177,3 +177,20 @@
   }
   setTimeout(clean,2500);
 })();
+/* BauLog 9.2: Überschrift in der Projektansicht, Profil-Knöpfe immer sichtbar, Kopfzeile am Handy schmaler. */
+(function(){
+  var css=document.createElement("style");
+  css.textContent='#a9Prof form>div:last-child{position:sticky;bottom:-16px;background:var(--surface,#fff);padding:10px 0;margin-bottom:-16px}'
+    +'@media (max-width:699px){#dkPill{display:none!important}}';
+  document.head.appendChild(css);
+  function fix(){
+    if(!window.v6on||!v6on()||!window.s3api) return;
+    var sv=document.getElementById("startView"), h=document.querySelector("header h1"), np=document.getElementById("navProj"), ns=document.getElementById("navStart");
+    if(!sv||!h||!np||!ns||(h.textContent!=="Start"&&h.textContent!=="Heute"&&h.textContent!=="Projekte")) return;
+    var inProj=!!s3api.sel()&&v6.view==="start";
+    var t=inProj?"Projekte":"Heute"; if(h.textContent!==t) h.textContent=t;
+    if(inProj){ if(ns.getAttribute("aria-current")) ns.removeAttribute("aria-current"); if(np.getAttribute("aria-current")!=="page") np.setAttribute("aria-current","page") }
+    else if(np.getAttribute("aria-current")){ np.removeAttribute("aria-current"); if(v6.view==="start") ns.setAttribute("aria-current","page") }
+  }
+  setInterval(function(){ if(!document.hidden) try{ fix() }catch(e){} },300);
+})();

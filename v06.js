@@ -74,7 +74,7 @@ function v6MoreClose(){ var m=$("v6more"); if(m){ m.hidden=true } var b=$("navMo
 function v6MoreOpen(){
   var m=$("v6more"); if(!m){ m=document.createElement("div"); m.id="v6more"; m.setAttribute("role","menu"); document.body.appendChild(m) }
   var h=V6_MORE.map(function(x){ return '<button type="button" role="menuitem" data-v6m="'+x[0]+'" style="--ic:var('+x[2]+')">'+esc(x[1])+'</button>' }).join("");
-  h+='<div class="sep"></div><button type="button" role="menuitem" data-v6m="netToggle" style="--ic:var(--i-set)">'+esc($("netToggle").textContent)+'</button>';
+  if(S.simOffline) h+='<div class="sep"></div><button type="button" role="menuitem" data-v6m="netToggle" style="--ic:var(--i-set)">'+esc($("netToggle").textContent)+'</button>';
   if(!$("retryBtn").hidden) h+='<button type="button" role="menuitem" data-v6m="retryBtn" style="--ic:var(--i-set)">Upload erneut versuchen</button>';
   m.innerHTML=h; m.hidden=false; $("navMore").setAttribute("aria-expanded","true");
 }

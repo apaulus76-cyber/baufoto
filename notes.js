@@ -214,7 +214,7 @@ function renderNoteList(){
   if(!$("notes")||$("notes").hidden) return;
   $("notesTitle").textContent="Notizen · "+S.project;
   var mine=S.notes.filter(function(n){return n.project===S.project&&!n.deleted}).sort(function(a,b){return b.time-a.time});
-  if(!mine.length){$("noteList").innerHTML='<div class="empty">Noch keine Notizen in diesem Projekt. Tippe auf „+ Neue Notiz“ und schreibe mit dem Apple Pencil.</div>';return}
+  if(!mine.length){$("noteList").innerHTML='<div class="empty">Noch keine Notizen in diesem Projekt. Tippe auf „+ Neue Notiz“ und schreibe mit Stift, Maus oder Tastatur.</div>';return}
   $("noteList").innerHTML=mine.map(function(n){
     var done=n.ready&&noteAllUp(n);
     var b=n.fail?'<span class="badge f">Fehler</span>':S.current===n.id?'<span class="badge p">lädt…</span>':done?'<span class="badge u">im Team</span>':n.ready?'<span class="badge w">wartet</span>':'<span class="badge w">Entwurf</span>';

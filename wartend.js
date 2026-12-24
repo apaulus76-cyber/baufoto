@@ -28,12 +28,14 @@
   function open(){
     var m=document.getElementById("wtModal"); if(!m){ m=document.createElement("div"); m.id="wtModal"; m.className="modal"; document.body.appendChild(m) }
     var l=items(),h='<div class="sheet" role="dialog" aria-modal="true" aria-label="Wartende Uploads"><h2 style="margin-top:0">Wartet auf Upload</h2>';
+    var noCfg=!getCfg(); if(noCfg) h+='<div class="help" style="color:#B3261E"><b>Teams ist noch nicht eingerichtet.</b> Ohne Adresse und Schlüssel kann nichts gesendet werden.</div>';
     h+=l.length?'<div class="help">'+l.length+' Eintrag/Einträge liegen nur auf diesem Gerät. '+(online()?'Das Gerät ist online.':'<b>Das Gerät ist offline.</b>')+'</div><div style="max-height:50vh;overflow:auto">'+l.map(function(i){ return '<div class="row" style="justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><div><b>'+esc2(i.k)+'</b> · '+esc2(i.p||"–")+'<br><span class="help" style="margin:0">'+esc2(dt(i.t))+(i.d?' · '+esc2(i.d):'')+(i.r?'<br><span class="help" style="margin:0;color:'+(i.f?'#B3261E':'inherit')+'">'+esc2(i.r)+'</span>':'')+'</span></div><span class="pill'+(i.f?' p-bad':'')+'">'+esc2(i.w)+'</span></div>' }).join("")+'</div>':'<div class="help">Alles ist hochgeladen.</div>';
-    h+='<div class="row" style="margin-top:10px"><button type="button" class="primary" id="wtGo">Jetzt senden</button><button type="button" id="wtX">Schließen</button></div></div>';
+    h+='<div class="row" style="margin-top:10px">'+(noCfg?'<button type="button" class="primary" id="wtSet">Einstellungen öffnen</button>':'<button type="button" class="primary" id="wtGo">Jetzt senden</button>')+'<button type="button" id="wtX">Schließen</button></div></div>';
     m.innerHTML=h; m.hidden=false;
   }
   document.addEventListener("click",function(e){
     var b=e.target.closest&&e.target.closest("[data-v6a=upl]"); if(b){ e.preventDefault(); e.stopImmediatePropagation(); open(); return }
+    if(e.target.id==="wtSet"){ document.getElementById("wtModal").hidden=true; $("settingsBtn").click() }
     if(e.target.id==="wtX"){ document.getElementById("wtModal").hidden=true }
     if(e.target.id==="wtGo"){ document.getElementById("wtModal").hidden=true; if(!$("retryBtn").hidden) $("retryBtn").click(); else { try{ pump() }catch(x){} toast("Upload wird angestoßen.") } }
   },true);

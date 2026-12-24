@@ -21,7 +21,8 @@
     var out={}, seen={}; function add(day,o){ var k=day+"|"+o.t+"|"+o.pr; if(seen[k]) return; seen[k]=1; (out[day]=out[day]||[]).push(o) }
     try{ if(window.k2Own) k2Own().forEach(function(x){ if(!x||x.del||!/^\d{4}-\d{2}-\d{2}$/.test(x.d||"")) return;
       var end=/^\d{4}-\d{2}-\d{2}$/.test(x.d2||"")&&x.d2>=x.d?x.d2:x.d;
-      for(var i=0;i<=7;i++){ var day=isoAdd(i); if(day<from||day>to) continue; if(x.d<=day&&day<=end) add(day,{t:nz(x.t)||"Termin",pr:nz(x.pr),s:x.ad?"":nz(x.s),e:x.ad?"":nz(x.e),k:"own"}) }
+      var a=x.d>from?x.d:from, z=end<to?end:to, p0=a.split("-"), dd=new Date(+p0[0],+p0[1]-1,+p0[2]);
+      for(var i=0;i<400;i++){ var day=dd.getFullYear()+"-"+pad(dd.getMonth()+1)+"-"+pad(dd.getDate()); if(day>z) break; add(day,{t:nz(x.t)||"Termin",pr:nz(x.pr),s:x.ad?"":nz(x.s),e:x.ad?"":nz(x.e),k:"own"}); dd.setDate(dd.getDate()+1) }
     }) }catch(e){}
     try{ if(typeof ovEvents==="function"&&typeof sdNum==="function"){ var ev=ovEvents(), a=sdNum(from), z=sdNum(to);
       Object.keys(ev).forEach(function(k){ var n=+k; if(n<a||n>z) return; var day=isoAdd(n-a);

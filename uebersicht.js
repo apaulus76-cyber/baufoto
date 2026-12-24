@@ -21,6 +21,8 @@ function ovStat(pr){
     prog=n?Math.round(sum/n):null;
     next=its.filter(function(x){var r=C.res[x.id]; return r.e>=today&&(r.prog||0)<100}).sort(function(a,b){return C.res[a.id].s-C.res[b.id].s}).slice(0,3).map(function(x){return {n:x.n,s:C.res[x.id].s,ms:!!x.ms}});
   }
+  try{ (window.k2Own?k2Own():[]).forEach(function(x){ if(x&&!x.del&&x.pr===pr&&/^\d{4}-\d{2}-\d{2}$/.test(x.d||"")&&sdNum(x.d)>=today) next.push({n:x.t||"Termin",s:sdNum(x.d),ms:false}) });
+    next.sort(function(a,b){ return a.s-b.s }); next=next.slice(0,3) }catch(e){}
   var p=pjGet(pr), rl=pjLive(p,"rl").filter(function(x){return x.st==="zur Freigabe"&&x.fr&&x.fr<ovToday()});
   return {pr:pr,open:open.length,late:late.length,next:next,prog:prog,rl:rl.length,rooms:pjLive(p,"rm").length};
 }
