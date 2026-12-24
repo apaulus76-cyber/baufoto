@@ -1,6 +1,6 @@
 "use strict";
 /* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
-/* BauLog 8.6: Zurück zu „Heute“, kurze Formulare, offene Aufgaben in der Übersicht. BauLog 8.5: Räume im Baum, Projekttabelle. BauLog 8.4: Projekte eines Kunden stehen im Baum beim Kunden. BauLog 8.3: Projektsuche bleibt leer, Projekte mit offenen Aufgaben unter „Meine Projekte“. BauLog 8.2: eigene Projekte, Anlieferung und Geräte im Baum. BauLog 8.1: Projektbaum mit Projektübersicht. BauLog 8.0: Startseite „Heute“ mit drei Listen über alle Projekte (Termine, Fällig, Wartet auf) und aufgeräumtes Menü.
+/* BauLog 8.7: Baum lässt sich einklappen. BauLog 8.6: Zurück zu „Heute“, kurze Formulare, offene Aufgaben in der Übersicht. BauLog 8.5: Räume im Baum, Projekttabelle. BauLog 8.4: Projekte eines Kunden stehen im Baum beim Kunden. BauLog 8.3: Projektsuche bleibt leer, Projekte mit offenen Aufgaben unter „Meine Projekte“. BauLog 8.2: eigene Projekte, Anlieferung und Geräte im Baum. BauLog 8.1: Projektbaum mit Projektübersicht. BauLog 8.0: Startseite „Heute“ mit drei Listen über alle Projekte (Termine, Fällig, Wartet auf) und aufgeräumtes Menü.
    Die bisherige Startseite bleibt erhalten und ist über „Alle Werkzeuge der Startseite“ erreichbar. Abschalten: localStorage bf_s3off = true. */
 (function(){
   if(typeof v6Start!=="function"||typeof tkProjects!=="function"||typeof tkList!=="function") return;
@@ -22,7 +22,7 @@
     +'#s3X #dkStartBtn{order:5;min-height:44px;width:auto;font-size:inherit}body[data-v6] #rail #navMore{display:flex!important}'
     +'body[data-v6] #rail #vlBtn,body[data-v6] #rail #lvBtn,body[data-v6] #rail #wnBtn,body[data-v6] #rail #statBtn,body[data-v6] #rail #chatBtn,body[data-v6] #rail #ovBtn,body[data-v6] #rail #calBtn{display:none!important}';
   css.textContent+='#s3X .s3-wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}'
-    +'@media (min-width:900px){#s3X .s3-wrap{grid-template-columns:260px minmax(0,1fr)}#s3X .s3-toggle{display:none}}'
+    +'@media (min-width:900px){#s3X .s3-wrap{grid-template-columns:260px minmax(0,1fr)}#s3X .s3-toggle{display:none}#s3X.s3-notree .s3-wrap{grid-template-columns:minmax(0,1fr)}#s3X.s3-notree .s3-tree{display:none}#s3X.s3-notree .s3-toggle{display:flex}}@media (max-width:899px){#s3X .s3-hide{display:none!important}}'
     +'@media (max-width:899px){#s3X .s3-tree:not(.s3-show){display:none}}'
     +'#s3X .s3-pane{display:flex;flex-direction:column;gap:14px;min-width:0}'
     +'#s3X .s3-tree{padding:10px;max-height:calc(100vh - 110px);overflow:auto}'
@@ -129,7 +129,7 @@
     }
     return '<nav class="s3-tree'+(showTree?" s3-show":"")+'" aria-label="Projektbaum" style="border:1px solid rgba(128,128,128,.25);border-radius:10px;background:var(--surface,#fff)">'
       +'<button type="button" class="primary" data-b4="neu" style="text-align:center">+ Neu</button>'
-      +node("home","","",'<b>Heute</b>',!sel)
+      +'<button type="button" class="s3-hide" data-s3="hidetree" style="opacity:.7">« Baum ausblenden</button>'+node("home","","",'<b>Heute</b>',!sel)
       +'<input type="search" data-s3f name="projektfilter" autocomplete="off" data-lpignore="true" data-1p-ignore readonly placeholder="Projekt suchen …" aria-label="Projekt suchen" value="'+esc(filter)+'">'
       +group("mine","Meine Projekte",pins,true)+group("all",pins.length?"Weitere Projekte":"Projekte",rest,!pins.length)+group("other","Sonstige Ordner",other,false)+'</nav>';
   }
@@ -202,6 +202,7 @@
     if(x._h!==h&&!x.contains(document.activeElement&&document.activeElement.matches("input,select,textarea")?document.activeElement:null)){
       var t=x.querySelector(".s3-tree"), top=t?t.scrollTop:0; x._h=h; x.innerHTML=h; var t2=x.querySelector(".s3-tree"); if(t2) t2.scrollTop=top; applyFilter(x) }
     cleanFilter(x);
+    x.classList.toggle("s3-notree",!!store.get("bf_notree",false));
     el.classList.toggle("s3-all",all&&!sel);
   }
   function go(pr){ if(pr&&pr!==S.project&&typeof pickProject==="function") pickProject(pr) }
@@ -209,7 +210,8 @@
     var b=e.target.closest&&e.target.closest("#s3X [data-s3]"); if(!b) return;
     var a=b.getAttribute("data-s3"), pr=b.getAttribute("data-pr"), id=b.getAttribute("data-id");
     if(a==="all"){ all=!all; paint(); return }
-    if(a==="tree"){ showTree=!showTree; paint(); return }
+    if(a==="tree"){ if(window.matchMedia("(min-width:900px)").matches) store.set("bf_notree",false); else showTree=!showTree; paint(); return }
+    if(a==="hidetree"){ store.set("bf_notree",true); paint(); return }
     if(a==="home"){ sel=null; showTree=false; paint(); return }
     if(a==="group"){ grp[id]=b.getAttribute("data-o")!=="true"; paint(); return }
     if(a==="pin"){ var l=pinned(), i=l.indexOf(pr); if(i<0) l.push(pr); else l.splice(i,1); store.set("bf_s3pin",l); paint(); return }

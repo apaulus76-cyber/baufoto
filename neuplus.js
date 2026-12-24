@@ -37,10 +37,17 @@
     if(t==="note") h+='<label class="b4-wide">Notiz<textarea id="b4N" rows="4"></textarea></label>';
     if(t==="gr") h+=field("b4N","Gerät","text",x.n)+rl+field("b4Hs","Hersteller","text",x.hs)+field("b4Sn","Seriennummer","text",x.sn)+field("b4Ab","Auftragsbestätigung Nr.","text",x.ab)+field("b4D","Liefertermin","date",x.li)
       +'<label>Status<select id="b4St">'+opts(GST,x.st||"geplant")+'</select></label>'
-      +'<details class="b4-wide"'+(x.typ||x.art||x.ang||x.ls||x.an||x.nt?" open":"")+'><summary style="min-height:32px;cursor:pointer">Mehr Angaben</summary><div class="b4-form">'+field("b4Typ","Typ","text",x.typ)+field("b4Art","Artikelnummer","text",x.art)+field("b4Ang","Angebot Nr.","text",x.ang)+field("b4Ls","Lieferschein Nr.","text",x.ls)+field("b4An","Anschlüsse (Strom, Wasser, Luft, Netz)","text",x.an)
-      +'<label class="b4-wide">Notiz<textarea id="b4Nt" rows="2">'+v(x.nt)+'</textarea></label></div></details>';
+      +'<details class="b4-wide"'+(x.typ||x.art||x.ang||x.ls||x.an||x.nt||x.ph?" open":"")+'><summary style="min-height:32px;cursor:pointer">Mehr Angaben</summary><div class="b4-form">'+field("b4Typ","Typ","text",x.typ)+field("b4Art","Artikelnummer","text",x.art)+field("b4Ang","Angebot Nr.","text",x.ang)+field("b4Ls","Lieferschein Nr.","text",x.ls)+field("b4An","Anschlüsse (Strom, Wasser, Luft, Netz)","text",x.an)
+      +'<label class="b4-wide">Notiz<textarea id="b4Nt" rows="2">'+v(x.nt)+'</textarea></label>'+photoPick(x.ph)+'</div></details>';
     if(t==="ae") h+='<label class="b4-wide">Was soll geändert werden?<textarea id="b4N" rows="3">'+v(x.n)+'</textarea></label>'+rl+'<label>Plan (Name, Index)<input id="b4Pl" list="b4Pls" value="'+v(x.pl)+'"><datalist id="b4Pls">'+live(st.pr,"dc").filter(function(d){ return d.k==="Plan" }).map(function(d){ return '<option value="'+v([d.n,d.sd].filter(Boolean).join(", "))+'">' }).join("")+'</datalist></label>'+field("b4Bg","Grund","text",x.bg)+field("b4D","Antwort benötigt bis","date",x.fr)+'<label>Status<select id="b4St">'+opts(AST,x.st||"offen")+'</select></label>';
     return h;
+  }
+  function photos(pr){ return (S.photos||[]).filter(function(p){ return p&&p.project===pr&&p.blob&&!p.deleted }).sort(function(a,b){ return (b.time||0)-(a.time||0) }) }
+  var urls={};
+  function purl(p){ if(!urls[p.id]) urls[p.id]=URL.createObjectURL(p.annBlob||p.blob); return urls[p.id] }
+  function photoPick(cur){
+    var l=photos(st.pr).slice(0,40); if(!l.length) return '<div class="b4-wide" style="opacity:.7;font-size:13px">Foto: In diesem Projekt liegt noch keines.</div>';
+    return '<div class="b4-wide"><div style="font-size:13px;margin-bottom:4px">Foto (antippen)</div><div style="display:flex;gap:6px;overflow:auto">'+l.map(function(p){ return '<label style="flex:none;display:block;text-align:center"><img src="'+purl(p)+'" alt="'+v(p.loc||"Foto")+'" style="width:80px;height:60px;object-fit:cover;border-radius:6px;display:block"><input type="radio" name="b4Ph" value="'+v(p.id)+'"'+(p.id===cur?" checked":"")+'></label>' }).join("")+'<label style="flex:none;align-self:center"><input type="radio" name="b4Ph" value="">kein Foto</label></div></div>';
   }
   function draw(){
     dlg.innerHTML='<form method="dialog" id="b4F"><h2 style="margin:0 0 10px">'+(st.id?"Bearbeiten":"Neu")+'</h2>'
@@ -75,7 +82,7 @@
       var d=new Date(), note={id:nid("n"),project:pr,time:d.getTime(),title:n.split(/\n/)[0].slice(0,60),folder:"",pages:[noteBlank()],rev:1,ready:false,edited:true,up:{},fail:null,loc:"",photoId:"",photoName:"",text:n};
       S.notes.push(note); saveNote(note); try{ renderNotes() }catch(e){}
     }
-    if(t==="gr"){ var g=st.id?find(pr,"gr",st.id):null; pjSet(pr,"gr",Object.assign({},g||{id:nid("g")},{n:n,rm:val("b4Rm"),hs:val("b4Hs"),sn:val("b4Sn"),ab:val("b4Ab"),li:val("b4D"),st:val("b4St"),nt:val("b4Nt"),typ:val("b4Typ"),art:val("b4Art"),ang:val("b4Ang"),ls:val("b4Ls"),an:val("b4An")})) }
+    if(t==="gr"){ var g=st.id?find(pr,"gr",st.id):null; pjSet(pr,"gr",Object.assign({},g||{id:nid("g")},{n:n,rm:val("b4Rm"),hs:val("b4Hs"),sn:val("b4Sn"),ab:val("b4Ab"),li:val("b4D"),st:val("b4St"),ph:(function(){ var c=dlg.querySelector("[name=b4Ph]:checked"); return c?c.value:(g&&g.ph)||"" })(),nt:val("b4Nt"),typ:val("b4Typ"),art:val("b4Art"),ang:val("b4Ang"),ls:val("b4Ls"),an:val("b4An")})) }
     if(t==="ae"){ var a=st.id?find(pr,"ae",st.id):null; pjSet(pr,"ae",Object.assign({d:isoToday()},a||{id:nid("a")},{n:n,rm:val("b4Rm"),bg:val("b4Bg"),pl:val("b4Pl"),fr:val("b4D"),st:val("b4St")})) }
     toast("Gespeichert."); return true;
   }
@@ -88,12 +95,23 @@
       pjSet(pr,"gr",{id:nid("g"),n:z,rm:r.n||"",st:"geplant"}); n++ }) });
     return n;
   }
+  /* Abweichungen zwischen Auftragsbestätigung und Lieferung, soweit sie aus den Geräteangaben ablesbar sind */
+  function warn(g){
+    var s=GST.indexOf(g.st||"geplant"), w=[];
+    if(g.li&&g.li<isoToday()&&s<3) w.push("Liefertermin überschritten");
+    if(s>=3&&!g.ls) w.push("geliefert ohne Lieferschein-Nr.");
+    if(g.ls&&!g.ab) w.push("Lieferschein ohne AB-Nr.");
+    if(g.ls&&s<3) w.push("Lieferschein da, Status noch nicht „geliefert“");
+    return w.join(" · ");
+  }
+  function deviations(l){ var n=l.filter(warn).length; return n?'<div style="color:var(--bad,#B3261E);margin:4px 0">'+n+(n===1?" Gerät":" Geräte")+' mit Abweichung</div>':"" }
   function devices(pr){
     var l=live(pr,"gr").slice().sort(function(a,b){ return String(a.rm||"").localeCompare(String(b.rm||""),"de")||String(a.n).localeCompare(String(b.n),"de") });
     var count=GST.map(function(s){ var c=l.filter(function(g){ return (g.st||"geplant")===s }).length; return c?c+" "+s:"" }).filter(Boolean).join(" · ");
     return '<div class="s3-bar">'+btn("new-gr",pr,"","+ Gerät","primary")+btn("rooms",pr,"","Aus Räumen übernehmen")+btn("excel",pr,"","Aus Excel einfügen")+'</div><section>'+(count?'<div style="opacity:.75">'+count+'</div>':"")
-      +(l.length?l.map(function(g){
-        return '<div class="b4-item"><div><b>'+v(g.n)+'</b><div style="opacity:.75">'+v([g.rm,g.hs,g.typ,g.art&&"Art. "+g.art,g.sn&&"SN "+g.sn,g.ang&&"Angebot "+g.ang,g.ab&&"AB "+g.ab,g.ls&&"LS "+g.ls,g.an,g.li&&"Lieferung "+A.de(g.li),g.nt].filter(Boolean).join(" · "))+'</div></div>'
+      +deviations(l)+(l.length?l.map(function(g){
+        var ph=g.ph&&photos(pr).filter(function(p){ return p.id===g.ph })[0], w=warn(g);
+        return '<div class="b4-item">'+(ph?'<img src="'+purl(ph)+'" alt="Foto '+v(g.n)+'" style="width:64px;height:48px;object-fit:cover;border-radius:6px">':"")+'<div><b>'+v(g.n)+'</b>'+(w?'<div style="color:var(--bad,#B3261E);font-size:13px">⚠ '+w+'</div>':"")+'<div style="opacity:.75">'+v([g.rm,g.hs,g.typ,g.art&&"Art. "+g.art,g.sn&&"SN "+g.sn,g.ang&&"Angebot "+g.ang,g.ab&&"AB "+g.ab,g.ls&&"LS "+g.ls,g.an,g.li&&"Lieferung "+A.de(g.li),g.nt].filter(Boolean).join(" · "))+'</div></div>'
           +'<select data-b4st="gr" data-pr="'+v(pr)+'" data-id="'+v(g.id)+'" aria-label="Status von '+v(g.n)+'">'+opts(GST,g.st||"geplant")+'</select>'+btn("edit-gr",pr,g.id,"Bearbeiten")+'</div>';
       }).join(""):'<div class="s3-empty">Noch keine Geräte.</div>')+'</section>';
   }
