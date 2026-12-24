@@ -140,7 +140,8 @@
     if(t.some(function(x){ return /^\d{4}/.test(x.bis||"")&&x.bis>=today&&x.bis<=week })) yel.push("Aufgabe fällig");
     if(!kd.k&&!kd.o) miss.push("Kunde"); if(!kd.ap&&!lf.c&&!live(pr,"ppl").length) miss.push("Ansprechpartner");
     if(miss.length) yel.push("fehlt: "+miss.join(", "));
-    r.amp=r.closed?3:red.length?0:yel.length?1:2; r.why=red.concat(yel).join(" · ");
+    if(!r.data){ yel=[] }
+    r.amp=r.closed||!r.data?3:red.length?0:yel.length?1:2; r.why=r.data?red.concat(yel).join(" · "):"";
     return r;
   }
   function rows(){
@@ -152,10 +153,12 @@
     return real;
   }
   function sorting(){ var s=store.get("bf_a9sort",null); return s&&typeof s.k==="string"?s:{k:"amp",d:1} }
-  var AMP=[["#B3261E","Rot"],["#D99000","Gelb"],["#2E7D32","Grün"],["#8A8F98","Fertig"]];
+  var AMP=[["#B3261E","Rot"],["#D99000","Gelb"],["#2E7D32","Grün"],["#8A8F98","Ohne Daten oder abgeschlossen"]];
   function table(){
     var every=rows(), closed=every.filter(function(r){ return r.closed }).length, show=!!store.get("bf_a9closed",false);
-    var l=every.filter(function(r){ return show||!r.closed }), s=sorting(); if(!every.length) return "";
+    var full_=!!store.get("bf_a9all",false), pins=store.get("bf_s3pin",[]); if(!Array.isArray(pins)) pins=[];
+    var open_=every.filter(function(r){ return show||!r.closed }), l=open_.filter(function(r){ return full_||r.data||pins.indexOf(r.name)>=0 }), rest=0, s=sorting();
+    if(!l.length) l=open_; rest=open_.length-l.length; if(!every.length) return "";
     l.sort(function(a,b){
       var x=a[s.k], y=b[s.k];
       if(s.k==="term"||s.k==="lf"){ if(!x!==!y) return x?-1:1 }   /* leere Termine immer unten */
@@ -164,7 +167,7 @@
     });
     var n=[0,0,0,0]; l.forEach(function(r){ n[r.amp]++ });
     function td(label,body,cls){ return '<td data-l="'+label+'"'+(cls?' class="'+cls+'"':"")+'>'+body+'</td>' }
-    return '<section class="a9"><h2>Alle Projekte ('+l.length+') <span class="a9-sum">'+[0,1,2].map(function(i){ return '<span><i style="background:'+AMP[i][0]+'"></i>'+n[i]+" "+AMP[i][1].toLowerCase()+'</span>' }).join("")+'</span></h2><div class="a5-scroll"><table class="a5-t a9-t"><tr>'
+    return '<section class="a9"><h2>'+(rest?"Projekte mit Daten":"Alle Projekte")+' ('+l.length+') <span class="a9-sum">'+[0,1,2].map(function(i){ return '<span><i style="background:'+AMP[i][0]+'"></i>'+n[i]+" "+AMP[i][1].toLowerCase()+'</span>' }).join("")+'</span></h2><div class="a5-scroll"><table class="a5-t a9-t"><tr>'
       +HEAD.map(function(h){ return '<th aria-sort="'+(s.k===h[0]?(s.d>0?"ascending":"descending"):"none")+'"><button type="button" data-a5="sort" data-id="'+h[0]+'">'+h[1]+(s.k===h[0]?(s.d>0?" ▲":" ▼"):"")+'</button></th>' }).join("")+'</tr>'
       +l.map(function(r){ return '<tr>'
         +td("Ampel",'<i class="a9-amp" style="background:'+AMP[r.amp][0]+'" title="'+v(r.why||AMP[r.amp][1])+'" role="img" aria-label="'+AMP[r.amp][1]+'"></i>',"a9-c")
@@ -176,7 +179,7 @@
         +td("Geräte",r.total?r.dev+" von "+r.total+" geliefert":"")
         +td("Liefertermin",full(r.lf))
         +td("Nächster Schritt",v(r.next),"a9-s")+'</tr>' }).join("")
-      +'</table></div>'+(closed?'<button type="button" class="small" data-a5="closed">'+(show?"Abgeschlossene ausblenden":"Abgeschlossene zeigen ("+closed+")")+'</button>':"")+'</section>';
+      +'</table></div>'+(rest||full_?'<button type="button" class="small" data-a5="all">'+(full_?"Nur Projekte mit Daten":"Alle "+open_.length+" Projekte zeigen")+'</button> ':"")+(closed?'<button type="button" class="small" data-a5="closed">'+(show?"Abgeschlossene ausblenden":"Abgeschlossene zeigen ("+closed+")")+'</button>':"")+'</section>';
   }
   css.textContent+='#s3X .a9 h2{display:flex;flex-wrap:wrap;gap:12px;align-items:center}#s3X .a9-sum{display:flex;gap:10px;font-size:13px;font-weight:400}#s3X .a9-sum i,#s3X .a9-amp{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:4px}'
     +'#s3X .a9-t td{vertical-align:top;white-space:normal}#s3X .a9-t th{white-space:nowrap;padding:4px 5px}#s3X .a9-t td{padding:4px 5px}#s3X .a9-t small{display:block;font-size:12px;opacity:.75}#s3X .a9-t small.a5-late{opacity:1}#s3X .a9-t td.a9-n{min-width:150px}#s3X .a9-t td.a9-s{min-width:130px}#s3X .a9-t .a9-amp{width:14px;height:14px;margin-top:11px}'
@@ -229,6 +232,7 @@
     var x=e.target.closest('[data-b4="excel"]'); if(x){ excel(x.getAttribute("data-pr")); return }
     var b=e.target.closest("[data-a5]"); if(!b) return; var a=b.getAttribute("data-a5");
     if(a==="sort"){ var s=sorting(), k=b.getAttribute("data-id"); store.set("bf_a9sort",{k:k,d:s.k===k?-s.d:(k==="late"||k==="wait"||k==="dev"?-1:1)}); A.paint() }
+    else if(a==="all"){ store.set("bf_a9all",!store.get("bf_a9all",false)); A.paint() }
     else if(a==="closed"){ store.set("bf_a9closed",!store.get("bf_a9closed",false)); A.paint() }
     else if(a==="add") addTask(b);
   });

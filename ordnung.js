@@ -40,7 +40,7 @@
   }
   var keepIds=["navStart","navProj","schedBtn","tasksBtn","navHome","dokBtn","navMore"];
   var css=document.createElement("style");
-  css.textContent='#navProj{display:none}html[data-design="d"] #rail>button:not(#'+keepIds.join("):not(#")+'){display:none!important}'
+  css.textContent='#navProj{display:none}html[data-design="d"] #rail>button:not(#'+keepIds.concat("protBtn","notesBtn","plansBtn","floorBtn").join("):not(#")+'){display:none!important}'
     +keepIds.slice(0,6).map(function(id,i){ return 'html[data-design="d"] #rail #'+id+'{display:flex!important;order:'+(i+1)+'}' }).join("")
     +'html[data-design="d"] #navProj::before{content:"";flex:none;display:inline-block;width:22px;height:22px;background:currentColor;-webkit-mask:var(--i-proj) center/contain no-repeat;mask:var(--i-proj) center/contain no-repeat}'
     +'#v6more{max-height:min(80vh,640px);overflow:auto}'
@@ -48,6 +48,10 @@
     +'#schL .a9-own .sc-n{border:0;background:none}'
     +'body:has(#stDot) #doks .edtop{padding-right:72px!important}';
   document.head.appendChild(css);
+  var more4=["protBtn","notesBtn","plansBtn","floorBtn"];
+  css.textContent+='@media (max-width:699px){'+more4.map(function(id){ return 'html[data-design="d"] #rail #'+id }).join(",")+'{display:none!important}}';
+  css.textContent+='@media (min-width:700px){'+more4.map(function(id,i){ return 'html[data-design="d"] #rail #'+id+'{display:flex!important;order:'+(7+i)+'}' }).join("")
+    +more4.map(function(id){ return '#v6more [data-v6m="'+id+'"]' }).join(",")+'{display:none!important}}';
   menu(); setTimeout(menu,700);
   if(typeof V6_TITLE!=="undefined"){ V6_TITLE.schedBtn="Termine"; V6_TITLE.itBtn="IT und Technik"; V6_TITLE.dokBtn="Dokumente" }
 
@@ -55,6 +59,7 @@
   var mark=window.v6Mark;
   window.v6Mark=v6Mark=function(){
     mark.apply(this,arguments);
+    var m=byId("navMore"); if(m&&window.innerWidth>=700&&["protBtn","notesBtn","plansBtn","floorBtn"].some(function(id){ var b=byId(id); return b&&b.getAttribute("aria-current")==="page" })) m.removeAttribute("aria-current");
     var p=byId("projSet"), h=document.querySelector("header h1");
     if(h&&p&&!p.hidden&&typeof pj!=="undefined"){ var t=pj.itMode?"IT und Technik":"Projekt"; if(h.textContent!==t) h.textContent=t }
   };
@@ -131,4 +136,44 @@
   var render=window.renderChips; if(typeof render!=="function") return;
   window.renderChips=renderChips=function(){ if(S.project&&allLocs().indexOf(S.loc)<0){ S.loc=DEFAULT_LOCS[0]; store.set("bf_loc",S.loc) } return render.apply(this,arguments) };
   try{ renderChips() }catch(e){}
+})();
+/* BauLog 9.1: Die Adresse eines Power-Automate-Flows gehört nur in die Einstellungen.
+   Browser speichern Adresse und Schlüssel sonst wie eine Anmeldung und füllen sie in fremde Felder ein. */
+(function(){
+  var FLOW=/https?:\/\/[^\s"']*(powerplatform\.com|logic\.azure\.com|powerautomate\/automations)/i;
+  var css=document.createElement("style"); css.textContent='input.a9-mask{-webkit-text-security:disc}'; document.head.appendChild(css);
+
+  /* 1) Keine echten Kennwortfelder mehr: verdeckte Textfelder bietet der Browser nicht zum Speichern an. */
+  function mask(el){ if(el.type!=="password"||!window.CSS||!CSS.supports("-webkit-text-security","disc")) return; el.type="text"; el.classList.add("a9-mask"); el.setAttribute("autocomplete","off"); el.setAttribute("autocorrect","off"); el.setAttribute("data-lpignore","true"); el.setAttribute("data-1p-ignore","") }
+  function scan(n){ if(n.nodeType!==1) return; if(n.tagName==="INPUT") mask(n); else if(n.querySelectorAll) [].forEach.call(n.querySelectorAll('input[type="password"]'),mask) }
+  new MutationObserver(function(l){ l.forEach(function(m){ if(m.type==="attributes") scan(m.target); else [].forEach.call(m.addedNodes,scan) }) }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["type"]});
+  scan(document.body);
+  document.addEventListener("change",function(e){ if(e.target&&e.target.id==="cfgShow"){ var k=document.getElementById("cfgKey"); if(k){ k.type="text"; k.classList.toggle("a9-mask",!e.target.checked) } } });
+
+  /* 2) Landet die Flow-Adresse trotzdem in einem anderen Feld, wird sie nicht übernommen. */
+  function allowed(el){ return el.type==="url"||/^https/i.test(el.getAttribute("placeholder")||"")||!!(el.closest&&el.closest("#settings,#setup,#setupDlg")) }
+  function guard(e){
+    var el=e.target; if(!el||!/^(INPUT|TEXTAREA)$/.test(el.tagName)||el.type==="file"||!FLOW.test(el.value)||allowed(el)) return;
+    if(el.tagName==="TEXTAREA"&&document.activeElement===el) return;   /* selbst in einen Text eingefügt */
+    e.stopImmediatePropagation(); el.value=FLOW.test(el.defaultValue)?"":el.defaultValue;
+    if(e.type==="change") toast("Die Flow-Adresse wurde nicht übernommen. Sie gehört nur in die Einstellungen.");
+  }
+  window.addEventListener("input",guard,true); window.addEventListener("change",guard,true);
+  setInterval(function(){ if(!document.hidden) [].forEach.call(document.querySelectorAll('input:not([type=file]):not([type=url])'),function(el){ if(el!==document.activeElement&&FLOW.test(el.value)&&!allowed(el)) el.value=FLOW.test(el.defaultValue)?"":el.defaultValue }) },800);
+
+  /* 3) Schon gespeicherte Flow-Adressen aus den Projektangaben entfernen. */
+  function strip(o){ var hit=false; Object.keys(o||{}).forEach(function(k){ var x=o[k]; if(typeof x==="string"&&/^\s*https?:/i.test(x)&&FLOW.test(x)){ o[k]=""; hit=true } }); return hit }
+  function clean(){
+    var n=0;
+    try{ window.s3api.projects().forEach(function(pr){
+      var p=pjGet(pr), dirty=false, now=Date.now();
+      ["kd","lf"].forEach(function(k){ if(p[k]&&strip(p[k])){ p[k].m=now; dirty=true; n++ } });
+      ["ppl","rm","gr","ae","rl","cr","eb"].forEach(function(k){ ((p[k]||{}).l||[]).forEach(function(x){ if(strip(x)){ x.m=now; dirty=true; n++ } }) });
+      if(dirty) pjPut(pr,p);
+    }) }catch(e){}
+    var prof=store.get("bf_profile",null); if(prof&&strip(prof)) store.set("bf_profile",prof);
+    ["bf_me","bf_bhabs"].forEach(function(k){ var x=store.get(k,""); if(typeof x==="string"&&FLOW.test(x)) store.del(k) });
+    if(n) toast("Flow-Adresse aus "+n+(n===1?" Projektangabe":" Projektangaben")+" entfernt.");
+  }
+  setTimeout(clean,2500);
 })();
