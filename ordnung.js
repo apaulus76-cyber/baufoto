@@ -405,7 +405,11 @@
   document.addEventListener("click",function(e){
     var t=e.target.closest&&e.target.closest("[data-a9step],[data-a9more],[data-a9new],[data-a9fv]"); if(!t) return;
     if(t.hasAttribute("data-a9step")){ step(+t.getAttribute("data-a9step")); return }
-    if(t.hasAttribute("data-a9new")){ newNote("",null,t.getAttribute("data-a9new")); return }
+    if(t.hasAttribute("data-a9new")){
+      var kind=t.getAttribute("data-a9new"); newNote("",null,kind);
+      /* 9.6: „Kurze Notiz“ heißt Notiz, nicht Besprechung */
+      if(!kind){ var nn=S.notes[S.notes.length-1], ti=$("ntTitle"); if(nn&&ti){ nn.title="Notiz "+new Date(nn.time).toLocaleDateString("de-DE"); ti.value=nn.title; saveNote(nn) } }
+      return }
     if(t.hasAttribute("data-a9more")){ e.preventDefault(); var k=t.getAttribute("data-a9more"), on=document.body.classList.toggle(MORE[k]); store.set("bf_a9more_"+k,on); decorate(); window.dispatchEvent(new Event("resize")); return }
     var id=t.getAttribute("data-a9fv"), g=$("a9fg"); if(g&&fv.f){ g.setAttribute("data-off",fv.f.id); g.hidden=true } if(id) press(id);
   });
@@ -414,4 +418,13 @@
   new MutationObserver(function(){ if(!due) due=setTimeout(run,40) }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["hidden"]});
   setInterval(function(){ if(!document.hidden&&(shown("floorView"))) run() },700);
   run();
+})();
+
+/* 9.6: Nach dem Foto erst der Foto-Dialog, die Frage nach der Zeiterfassung wartet, statt sich darüber zu legen */
+(function(){
+  if(typeof window.ztOffer!=="function") return;
+  var orig=window.ztOffer;
+  window.ztOffer=function(pr,why){
+    setTimeout(function t(){ if(document.getElementById("sqSheet")) return setTimeout(t,1000); var a=document.getElementById("ztAsk"); if(a) a.style.zIndex="50"; orig(pr,why) },1200);
+  };
 })();
