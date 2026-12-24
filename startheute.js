@@ -1,6 +1,6 @@
 "use strict";
 /* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
-/* BauLog 8.0: Startseite „Heute“ mit drei Listen über alle Projekte (Termine, Fällig, Wartet auf) und aufgeräumtes Menü.
+/* BauLog 8.1: Projektbaum mit Projektübersicht. BauLog 8.0: Startseite „Heute“ mit drei Listen über alle Projekte (Termine, Fällig, Wartet auf) und aufgeräumtes Menü.
    Die bisherige Startseite bleibt erhalten und ist über „Alle Werkzeuge der Startseite“ erreichbar. Abschalten: localStorage bf_s3off = true. */
 (function(){
   if(typeof v6Start!=="function"||typeof tkProjects!=="function"||typeof tkList!=="function") return;
@@ -21,6 +21,15 @@
     +'#s3X .s3-bar{display:flex;flex-wrap:wrap;gap:8px}#s3X .s3-bar button{min-height:44px;width:auto}'
     +'#s3X #dkStartBtn{order:5;min-height:44px;width:auto;font-size:inherit}body[data-v6] #rail #navMore{display:flex!important}'
     +'body[data-v6] #rail #vlBtn,body[data-v6] #rail #lvBtn,body[data-v6] #rail #wnBtn,body[data-v6] #rail #statBtn,body[data-v6] #rail #chatBtn,body[data-v6] #rail #ovBtn{display:none!important}';
+  css.textContent+='#s3X .s3-wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}'
+    +'@media (min-width:900px){#s3X .s3-wrap{grid-template-columns:260px minmax(0,1fr)}#s3X .s3-toggle{display:none}}'
+    +'@media (max-width:899px){#s3X .s3-tree:not(.s3-show){display:none}}'
+    +'#s3X .s3-pane{display:flex;flex-direction:column;gap:14px;min-width:0}'
+    +'#s3X .s3-tree{padding:10px;max-height:calc(100vh - 110px);overflow:auto}'
+    +'#s3X .s3-tree button{display:block;width:100%;min-height:38px;text-align:left;background:none;border:0;border-radius:6px;padding:6px 8px;font:inherit;color:inherit;cursor:pointer}'
+    +'#s3X .s3-tree button:hover,#s3X .s3-tree button[aria-current=true]{background:rgba(30,90,168,.12)}'
+    +'#s3X .s3-kids{padding-left:18px}#s3X .s3-tree input{width:100%;box-sizing:border-box;min-height:38px;margin:6px 0;padding:0 8px;font:inherit}'
+    +'#s3X dl{display:grid;grid-template-columns:minmax(110px,170px) minmax(0,1fr);gap:6px 12px;margin:0}#s3X dt{opacity:.7}#s3X dd{margin:0;overflow-wrap:anywhere}';
   document.head.appendChild(css);
 
   /* Menü: selten genutzte Einträge unter „Werkzeuge“ */
@@ -68,31 +77,107 @@
     var b=x.faellig.map(function(t){ var late=t.bis<today; return row("task",t.pr,t.id,t.t,(late?"überfällig seit "+de(t.bis):t.bis===today?"heute":"bis "+de(t.bis))+" · "+t.pr+(t.wer?" · "+t.wer:""),late,true) });
     var c=x.wartet.map(function(w){ var days=w.m?Math.floor((now-w.m)/864e5):0, late=w.kind==="plan"&&w.fr&&w.fr<today;
       return row(w.kind,w.pr,w.id,w.t,w.pr+(w.wer?" · "+w.wer:"")+(days>0?" · seit "+days+(days===1?" Tag":" Tagen"):"")+(late?" · Frist "+de(w.fr)+" überschritten":""),late,false) });
-    return '<div class="s3-bar"><button type="button" class="primary" data-v6a="task">+ Aufgabe</button><button type="button" data-v6a="termin">+ Termin</button><button type="button" data-v6a="note">+ Notiz</button><button type="button" data-v6a="cam">+ Foto</button><button type="button" data-v6a="meeting">Besprechung starten</button></div>'
+    var home='<div class="s3-bar"><button type="button" class="primary" data-v6a="task">+ Aufgabe</button><button type="button" data-v6a="termin">+ Termin</button><button type="button" data-v6a="note">+ Notiz</button><button type="button" data-v6a="cam">+ Foto</button><button type="button" data-v6a="meeting">Besprechung starten</button></div>'
       +'<div class="s3-grid">'+box("Termine",a,"Keine Termine in den nächsten 7 Tagen.")+box("Fällig",b,"Nichts fällig in den nächsten 7 Tagen.")+box("Wartet auf",c,"Niemand schuldet dir eine Antwort.")+'</div>'
       +'<div class="s3-bar"><button type="button" class="small" data-s3="all" aria-expanded="'+all+'">'+(all?"Werkzeuge ausblenden":"Alle Werkzeuge der Startseite anzeigen")+'</button></div>';
+    return '<div class="s3-bar s3-toggle"><button type="button" data-s3="tree" aria-expanded="'+showTree+'">Projekte</button></div><div class="s3-wrap">'+tree()+'<div class="s3-pane">'+(sel?pane():home)+'</div></div>';
   }
+  var sel=null, exp={}, filter="", showTree=false;
+  var SEC=[["ueb","Übersicht"],["plan","Planung"],["einr","Einrichtung"],["raum","Räume"],["termine","Termine"],["aufgaben","Aufgaben"],["fotos","Fotos"],["protokoll","Protokoll"]];
+  function allProjects(){
+    var seen={}, out=[];
+    function add(n){ n=typeof n==="string"?n:(n&&(n.n||n.name))||""; if(!n||seen["_"+n]) return; seen["_"+n]=1;
+      try{ if(tkData(n).del) return }catch(e){} out.push(n) }
+    (S.projects||[]).forEach(add); (S.plist||[]).forEach(add); projects().forEach(add);
+    return out.sort(function(a,b){ return a.localeCompare(b,"de") });
+  }
+  function live(pr,k){ try{ return pjLive(pjGet(pr),k) }catch(e){ return [] } }
+  function node(act,pr,sec,label,cur,extra){
+    return '<button type="button" data-s3="'+act+'" data-pr="'+esc(pr)+'" data-id="'+sec+'"'+(cur?' aria-current="true"':"")+(extra||"")+'>'+label+'</button>';
+  }
+  function tree(){
+    var list=allProjects();
+    return '<nav class="s3-tree'+(showTree?" s3-show":"")+'" aria-label="Projektbaum" style="border:1px solid rgba(128,128,128,.25);border-radius:10px;background:var(--surface,#fff)">'
+      +node("home","","",'<b>Heute</b>',!sel)
+      +'<input type="search" data-s3f placeholder="Projekt suchen …" aria-label="Projekt suchen" value="'+esc(filter)+'">'
+      +list.map(function(pr){
+        var o=!!exp["_"+pr];
+        return '<div class="s3-p" data-name="'+esc(pr.toLowerCase())+'">'+node("toggle",pr,"",(o?"▾ ":"▸ ")+esc(pr),false,' aria-expanded="'+o+'"')
+          +(o?'<div class="s3-kids">'+SEC.map(function(c){ return node("sec",pr,c[0],c[1],sel&&sel.pr===pr&&sel.sec===c[0]) }).join("")+'</div>':"")+'</div>';
+      }).join("")+'</nav>';
+  }
+  function dl(pairs){ return '<dl>'+pairs.map(function(p){ return '<dt>'+p[0]+'</dt><dd>'+(p[1]?esc(p[1]):'<span style="opacity:.6">noch nicht erfasst</span>')+'</dd>' }).join("")+'</dl>' }
+  function card(t,body){ return '<section><h2>'+t+'</h2>'+body+'</section>' }
+  function edit(pr,tab,label){ return '<button type="button" class="small" data-s3="pj" data-pr="'+esc(pr)+'" data-id="'+tab+'">'+label+'</button>' }
+  function docRows(pr,list,empty){
+    if(!list.length) return '<div class="s3-empty">'+empty+'</div>';
+    return list.map(function(d){ return row("docs",pr,d.id,d.n||"Dokument ohne Namen",[d.k,d.pn,d.sd?"Stand "+d.sd:""].filter(Boolean).join(" · "),false,false) }).join("");
+  }
+  function pane(){
+    var pr=sel.pr, p={}; try{ p=pjGet(pr) }catch(e){}
+    var kd=p.kd||{}, lf=p.lf||{}, h='<h2 style="margin:0;font-size:20px">'+esc(pr)+" · "+SEC.filter(function(c){ return c[0]===sel.sec })[0][1]+'</h2>';
+    if(sel.sec==="ueb"){
+      var x=data(), mine=function(a){ return a.filter(function(y){ return y.pr===pr }) };
+      var te=mine(x.termine), fa=mine(x.faellig), wa=mine(x.wartet);
+      h+='<div class="s3-grid">'
+        +card("Kunde",dl([["Kunde",kd.k],["Straße",kd.s],["Ort",kd.o]])+edit(pr,"ob","Kunde bearbeiten"))
+        +card("Anlieferung",dl([["Liefertermin",de(lf.d)],["Ansprechpartner",lf.c],["Zufahrt / Parken",lf.p],["Aufzug",lf.a],["Lager",lf.l],["Sonstiges",lf.nt]])+edit(pr,"lf","Anlieferung bearbeiten"))
+        +card("Nächste 7 Tage",te.length?te.map(function(e){ return row("term",pr,"",e.t,de(e.d)+(e.s?" "+e.s:""),false,false) }).join(""):'<div class="s3-empty">Keine Termine.</div>')
+        +card("Fällig",fa.length?fa.map(function(t){ return row("task",pr,t.id,t.t,"bis "+de(t.bis),t.bis<isoToday(),true) }).join(""):'<div class="s3-empty">Nichts fällig.</div>')
+        +card("Wartet auf",wa.length?wa.map(function(w){ return row(w.kind,pr,w.id,w.t,w.wer,false,false) }).join(""):'<div class="s3-empty">Nichts offen.</div>')
+        +'</div>';
+    } else if(sel.sec==="plan"){
+      h+=card("Pläne",docRows(pr,live(pr,"dc").filter(function(d){ return d.k==="Plan" }),"Noch keine Pläne abgelegt.")+edit(pr,"dc","Plan eintragen"))
+        +card("Freigaben",live(pr,"rl").length?live(pr,"rl").map(function(r){ return row("plan",pr,r.id,r.n||"Plan",(r.st||"zur Freigabe")+(r.fr?" · Frist "+de(r.fr):""),false,false) }).join(""):'<div class="s3-empty">Keine Planfreigaben.</div>');
+    } else if(sel.sec==="einr"){
+      var dc=live(pr,"dc");
+      h+='<div class="s3-grid">'+["Angebot","Auftragsbestätigung","Lieferschein"].map(function(k){ return card(k,docRows(pr,dc.filter(function(d){ return d.k===k }),"Noch nichts abgelegt.")) }).join("")+'</div>'
+        +'<div class="s3-bar">'+edit(pr,"dc","Dokument eintragen")+node("docs",pr,"","PDF ablegen",false,' class="small"')+'</div>';
+    } else if(sel.sec==="raum"){
+      var rm=live(pr,"rm");
+      h+='<div class="s3-grid">'+rm.map(function(r){ return card(esc(r.n||"Raum"),dl([["Etage",r.fl],["Montagestart",de(r.ms)],["Geräte",r.dev],["Besonderheiten",r.bes]]).replace(/<dd>/g,'<dd style="white-space:pre-line">')) }).join("")+'</div>'
+        +(rm.length?"":'<div class="s3-empty">Noch keine Räume.</div>')+'<div class="s3-bar">'+edit(pr,"rm","Räume bearbeiten")+'</div>';
+    }
+    return h;
+  }
+  function applyFilter(x){ var q=filter.trim().toLowerCase(); [].forEach.call(x.querySelectorAll(".s3-p"),function(p){ p.hidden=!!q&&p.getAttribute("data-name").indexOf(q)<0 }) }
+
   function paint(){
     var el=document.getElementById("startView"); if(!el||!window.v6on||!v6on()||v6.view!=="start") return;
     var h; try{ h=html() }catch(e){ return }
     var x=document.getElementById("s3X");
     if(!x){ x=document.createElement("div"); x.id="s3X" }
     if(el.firstChild!==x) el.insertBefore(x,el.firstChild);
-    if(x._h!==h){ x._h=h; x.innerHTML=h }
-    el.classList.toggle("s3-all",all);
+    if(x._h!==h&&!x.contains(document.activeElement&&document.activeElement.matches("input")?document.activeElement:null)){
+      var t=x.querySelector(".s3-tree"), top=t?t.scrollTop:0; x._h=h; x.innerHTML=h; var t2=x.querySelector(".s3-tree"); if(t2) t2.scrollTop=top; applyFilter(x) }
+    el.classList.toggle("s3-all",all&&!sel);
   }
   function go(pr){ if(pr&&pr!==S.project&&typeof pickProject==="function") pickProject(pr) }
   document.addEventListener("click",function(e){
     var b=e.target.closest&&e.target.closest("#s3X [data-s3]"); if(!b) return;
     var a=b.getAttribute("data-s3"), pr=b.getAttribute("data-pr"), id=b.getAttribute("data-id");
     if(a==="all"){ all=!all; paint(); return }
+    if(a==="tree"){ showTree=!showTree; paint(); return }
+    if(a==="home"){ sel=null; showTree=false; paint(); return }
+    if(a==="toggle"){ exp["_"+pr]=!exp["_"+pr]; if(exp["_"+pr]){ sel={pr:pr,sec:"ueb"} } paint(); return }
+    if(a==="sec"&&(id==="ueb"||id==="plan"||id==="einr"||id==="raum")){ sel={pr:pr,sec:id}; showTree=false; paint(); window.scrollTo(0,0); return }
     if(a==="more"){ open[id]=true; paint(); return }
     if(a==="done"){ tkUpdate(pr,id,{status:"erledigt"}); try{ tkBar() }catch(x){} paint(); toast("Aufgabe erledigt."); return }
     go(pr);
     if(a==="task"){ try{ v6.tk.sel=id; v6.tk.m="list" }catch(x){} document.getElementById("tasksBtn").click(); return }
     if(a==="term"){ document.getElementById("schedBtn").click(); return }
-    if(a==="plan"){ document.getElementById("projSetBtn").click() }
+    if(a==="plan"){ pjOpen("rl"); return }
+    if(a==="pj"){ pjOpen(id); return }
+    if(a==="docs"){ document.getElementById("dokBtn").click(); return }
+    if(a==="sec"){
+      if(id==="termine") document.getElementById("schedBtn").click();
+      else if(id==="aufgaben") document.getElementById("tasksBtn").click();
+      else if(id==="protokoll") document.getElementById("protBtn").click();
+      else if(id==="fotos") v6Go("fotos");
+    }
   });
+  document.addEventListener("input",function(e){ if(e.target&&e.target.hasAttribute&&e.target.hasAttribute("data-s3f")){ filter=e.target.value; applyFilter(document.getElementById("s3X")) } });
+  var nb=document.getElementById("navStart"); if(nb) nb.addEventListener("click",function(){ sel=null; showTree=false; setTimeout(paint,60) },true);
   var o6=window.v6Start; window.v6Start=v6Start=function(){ var r=o6.apply(this,arguments); try{ paint() }catch(e){} return r };
   setInterval(function(){ if(!document.hidden) try{ paint() }catch(e){} },1500);
   setTimeout(function(){ try{ paint() }catch(e){} },300);

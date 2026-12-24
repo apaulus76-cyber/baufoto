@@ -1,5 +1,5 @@
 {
-"cache": "baufoto-v184",
+"cache": "baufoto-v185",
 "files": {
 "assistent.js": "017e5eb9784674d953dcefff07aab26345cf8797764d2b3881f0e9180c112cef",
 "ausschnitt.js": "e3eabcd6d17ee1b1f32390f83a0a1ef2ae7e8ebfd6d57e06d47b60ea315ae895",
@@ -11,7 +11,7 @@
 "blatt.js": "98b3f8eb845074df47485ed75070498be7c7163922d923e95169c305983dbd22",
 "cadexport.js": "fb8ffd842de34a2dffc30bfd5aa98b38f024fb0ca39f20fcfc29b8bd334e02a9",
 "cockpit.js": "1a6d3af81e10aecfd0b9628f8d0cb3997307095bb4beb7e1638d6d5c77f341b8",
-"core.js": "ced5d01252828743d44918c7f0630bbac57b76da0806d77e64b5b5d8d92d3acb",
+"core.js": "2974bbfdf2abd3b8925b191b4ec6e3a40e67a763d51dff4123f8727a7410ee87",
 "deckenspiegel.js": "7d7ee961fc8c762615b08a90614ba6758909cfd592c148d31dc44ffa2afb19c7",
 "dev2d/d2_axa.js": "e5143fdbb3f64d04306ecd8a8e8c187152f5e26c766e299f24dd89d696696cca",
 "dev2d/d2_axao.js": "f5206d9dc7e059672196cd022914e870e77d70877a00c91209cedc416e5696f1",
@@ -199,7 +199,7 @@
 "xlsxvorschau.js": "4f20be06505ff427db2e077001b6bbeaba6d0bec0f173bab959f79e9f8e7a582",
 "zeichnen2.js": "6af9da67548f0366e872ff2a87dcf87f0a3008beb7cf1c3d1eb35b381b7fd9ea",
 "zeit.js": "3711a259fa6a4f3df14e8f52c8286a5e26003296a43439ed2d22d31ab422d489",
-"startheute.js": "17fa29e98770496ccb810cba85d3c45fce56cc57a279ea018af19d8069d5aaf7"
+"startheute.js": "b5751fc88390f95d802655f85c608b4aa7ba6ae6aceccbb2fcdbb52aaafd6ee5"
 },
-"v": "8.0"
+"v": "8.1"
 }
