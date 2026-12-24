@@ -51,18 +51,19 @@
   }
   function draw(){
     dlg.innerHTML='<form method="dialog" id="b4F"><h2 style="margin:0 0 10px">'+(st.id?"Bearbeiten":"Neu")+'</h2>'
-      +(st.id?"":'<div class="b4-types">'+TYPES.map(function(t){ return '<button type="button" class="small" data-b4type="'+t[0]+'" aria-pressed="'+(t[0]===st.type)+'">'+t[1]+'</button>' }).join("")+'<button type="button" class="small" data-b4type="doc">Dokument (PDF)</button></div>')
+      +(st.id?"":'<div class="b4-types">'+TYPES.map(function(t){ return '<button type="button" class="small" data-b4type="'+t[0]+'" aria-pressed="'+(t[0]===st.type)+'">'+t[1]+'</button>' }).join("")+'<button type="button" class="small" data-b4type="doc">Dokument (PDF)</button><button type="button" class="small" data-b4type="proj">Neues Projekt</button></div>')
       +'<div class="b4-form">'+form()+'</div><div class="s3-bar" style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button type="submit" class="primary">Speichern</button><button type="button" data-b4type="cancel">Abbrechen</button>'
       +(st.id?'<button type="button" data-b4type="remove" style="margin-left:auto">Löschen</button>':"")+'</div></form>';
   }
   function openNew(type,pr,id,rm){
-    var list=A.projects(); if(!list.length){ toast("Bitte zuerst ein Projekt anlegen."); return }
+    var list=A.projects(); if(!list.length){ window.newProject(); return }
     st={type:type||"task",pr:pr||(list.indexOf(S.project)>=0?S.project:list[0]),id:id||"",rm:rm||""};
     if(!dlg){
       dlg=document.createElement("dialog"); dlg.id="b4Dlg"; document.body.appendChild(dlg);
       dlg.addEventListener("click",function(e){
         var b=e.target.closest("[data-b4type]"); if(!b) return; var t=b.getAttribute("data-b4type");
         if(t==="cancel"){ dlg.close(); return }
+        if(t==="proj"){ dlg.close(); window.newProject(); return }
         if(t==="doc"){ var p=val("b4Pr"); dlg.close(); pickProject(p); document.getElementById("dokBtn").click(); return }
         if(t==="remove"){ if(confirm("Diesen Eintrag löschen?")){ pjRemove(st.pr,st.type,st.id); dlg.close(); A.paint() } return }
         var keep=val("b4N"); st.type=t; draw(); if(keep&&$("b4N")) $("b4N").value=keep;
@@ -104,6 +105,7 @@
     if(g.ls&&s<3) w.push("Lieferschein da, Status noch nicht „geliefert“");
     return w.join(" · ");
   }
+  window.b4Warn=warn;
   function deviations(l){ var n=l.filter(warn).length; return n?'<div style="color:var(--bad,#B3261E);margin:4px 0">'+n+(n===1?" Gerät":" Geräte")+' mit Abweichung</div>':"" }
   function devices(pr){
     var l=live(pr,"gr").slice().sort(function(a,b){ return String(a.rm||"").localeCompare(String(b.rm||""),"de")||String(a.n).localeCompare(String(b.n),"de") });

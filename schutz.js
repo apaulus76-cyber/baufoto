@@ -240,7 +240,7 @@ function shStartCheck(){
   setTimeout(function(){
     var w=store.get("bf_shwarn",0); if(Date.now()-w<3*864e5) return;
     shStatus().then(function(o){
-      if(!o.standalone&&o.persisted!==true){ store.set("bf_shwarn",Date.now()); toast("Tipp: Öffne BauLog vom Home-Bildschirm (Teilen → Zum Home-Bildschirm). Sonst kann Safari die Daten nach ca. 7 Tagen ohne Nutzung löschen.") }
+      if(!o.standalone&&o.persisted!==true&&/iPad|iPhone|iPod/.test(navigator.userAgent)){ store.set("bf_shwarn",Date.now()); toast("Tipp: Öffne BauLog vom Home-Bildschirm (Teilen → Zum Home-Bildschirm). Sonst kann Safari die Daten nach ca. 7 Tagen ohne Nutzung löschen.") }
       else if(o.quota&&o.usage/o.quota>0.85){ store.set("bf_shwarn",Date.now()); toast("Der Gerätespeicher der App ist zu "+Math.round(o.usage/o.quota*100)+" % voll. Bitte aufräumen.") }
     });
   },6000);

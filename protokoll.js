@@ -337,7 +337,8 @@ function protPreviewHtml(d,nr,project,imgs){
    +(d.datum?'<div class="pvl">DATUM</div><div class="pvv">'+esc(d.datum)+(d.uhrzeit?'<br>'+esc(d.uhrzeit)+' Uhr':"")+'</div>':"")
    +(d.anlass?'<div class="pvl">ANLASS</div><div class="pvv">'+esc(d.anlass)+'</div>':"")
    +(d.ansprechpartner?'<div class="pvl">ANSPRECHPARTNER VOR ORT</div><div class="pvv">'+esc(d.ansprechpartner)+'</div>':"")
-   +'</div><div class="pvsg"><b>Alexander Paulus</b><div class="pvsm">Regionalleiter Montagen<br>Henry Schein Dental Deutschland GmbH<br>Dr. Emil-Brichta-Str. 5<br>94036 Passau</div><div class="pvsm"><span>MOBIL</span> +49 172 6568855<br><span>TEL.</span> +49 851 9597-214<br><span>MAIL</span><br>alexander.paulus@henryschein.de<br><span>WEB</span><br>www.henryschein-dental.de</div></div></aside>';
+   +'</div><div class="pvsg">'+(function(){ var p=bfProf(); function l(t,x){ return x?'<span>'+t+'</span> '+esc(x)+'<br>':"" }
+      return '<b>'+esc(p.name||"Name fehlt (Mehr → Mein Profil)")+'</b><div class="pvsm">'+[p.rolle,p.firma,p.str,p.ort].filter(Boolean).map(esc).join("<br>")+'</div><div class="pvsm">'+l("MOBIL",p.mobil)+l("TEL.",p.tel)+l("MAIL",p.mail)+l("WEB",p.web)+'</div>' })()+'</div></aside>';
   var m='<div class="pvmain"><div class="pvart">'+esc(d.art||"Baubesprechung")+'</div><h1>Besprechungsprotokoll</h1><div class="pvmeta">Protokoll-Nr.: '+esc(nr)+' &nbsp;·&nbsp; Erstellt am '+esc(today)+(d.status?' &nbsp;·&nbsp; Status: '+esc(d.status):"")+'</div>';
   if(d.teilnehmer.length) m+='<h2>Teilnehmer</h2>'+pvTable(["Name","Firma / Abteilung","Funktion"],d.teilnehmer.map(function(t){return [t.name,t.firma,t.funktion]}));
   if(d.bautenstand) m+='<h2>Bautenstand</h2><p>'+esc(d.bautenstand).replace(/\n/g,"<br>")+'</p>';

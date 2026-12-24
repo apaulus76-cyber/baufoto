@@ -1,7 +1,7 @@
 "use strict";
 /* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
 /* BauLog: Grundlagen: Hilfen, Zustand, Datenbank, Konfiguration (klassisches Skript, gemeinsamer Scope mit den anderen Dateien) */
-var VERSION="8.8";
+var VERSION="9.0";
 var DEFAULT_LOCS = ["Behandlung 1","Behandlung 2","Behandlung 3","Behandlung 4","Behandlung 5","Aufzug","Parksituation","Hygiene","Technik","Labor","Flur","Treppenhaus"];
 var NOTE_AREA = "03 Notizen";
 var MAX_SIDE = 2400;                 // längste Bildkante gespeichert und hochgeladen
@@ -67,7 +67,14 @@ var S = {
   authFail: false,
   noDb: false
 };
-function allLocs(){return DEFAULT_LOCS.concat(S.custom)}
+/* Eigene Angaben für Protokoll, IT-Formular und Listen (Mehr → Mein Profil). Persönliche Daten stehen nicht im Programm. */
+var PROF_DEF={name:"",rolle:"",mobil:"",tel:"",mail:"",firma:"Henry Schein Dental Deutschland GmbH",str:"Dr. Emil-Brichta-Str. 5",ort:"94036 Passau",web:"www.henryschein-dental.de"};
+function bfProf(){ var p=store.get("bf_profile",null)||{}, o={}; Object.keys(PROF_DEF).forEach(function(k){ o[k]=typeof p[k]==="string"?p[k]:PROF_DEF[k] }); return o }
+function rmLocs(pr){
+  var out=[]; try{ pjLive(pjGet(pr),"rm").forEach(function(r){ var n=String(r.n||"").trim().replace(/[.\\\/:*?"<>|#%]+/g,"-").slice(0,60); if(n&&out.indexOf(n)<0) out.push(n) }) }catch(e){}
+  return out;
+}
+function allLocs(){ var out=rmLocs(S.project); DEFAULT_LOCS.concat(S.custom).forEach(function(l){ if(out.indexOf(l)<0) out.push(l) }); return out }
 
 /* ---------- IndexedDB ---------- */
 var dbp=null;

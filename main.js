@@ -172,7 +172,7 @@ function init(){
     // Projekte und Verortungen aus gespeicherten Fotos ergänzen
     S.photos.forEach(function(p){
       if(S.projects.indexOf(p.project)<0) S.projects.push(p.project);
-      if(allLocs().indexOf(p.loc)<0) S.custom.push(p.loc);
+      if(allLocs().indexOf(p.loc)<0&&rmLocs(p.project).indexOf(p.loc)<0) S.custom.push(p.loc);
     });
     store.set("bf_projects",S.projects); store.set("bf_custom",S.custom);
     renderAll(); pump();

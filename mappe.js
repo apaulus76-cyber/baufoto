@@ -75,7 +75,7 @@ function mpPrepare(){
 }
 function mpSubject(){ return S.project+" – Unterlagen vom "+new Date().toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric"}) }
 function mpBody(part,n){
-  var l=mpList(), me=store.get("bf_me","")||"Alexander Paulus";
+  var l=mpList(), me=store.get("bf_me","")||bfProf().name;
   var lines=l.map(function(it){ if(it.k==="plan"){ var pl=plById(it.ref); return "- "+(pl?pl.name+(pl.stand?" (Stand "+pl.stand.split("-").reverse().join(".")+")":""):it.t) } return "- "+it.t });
   var ph=l.filter(function(x){return x.k==="ph"}); if(ph.length>1){ lines=lines.filter(function(s,i){ return l[i].k!=="ph" }); lines.push("- "+ph.length+" Fotos") }
   return "Guten Tag,\n\nanbei die Unterlagen zum Projekt "+S.project+(n>1?" (Teil "+part+" von "+n+")":"")+":\n"+lines.join("\n")+"\n\nMit freundlichen Grüßen\n"+me+"\nHenry Schein";

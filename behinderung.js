@@ -40,7 +40,7 @@
       +fld("bhUr","Ursache / verantwortlich",ta("bhUr","","z. B. Vorleistung Trockenbau nicht fertiggestellt"))
       +fld("bhWi","Auswirkung auf den Bauablauf",ta("bhWi","","z. B. Montagebeginn verschiebt sich, Stillstand ab …"))
       +fld("bhFr","Abhilfe erbeten bis",inp("bhFr",today(3),"","date"))
-      +fld("bhAb","Absender",inp("bhAb",store.get("bf_bhabs","Alexander Paulus, Henry Schein Dental"),"Name, Firma"))
+      +fld("bhAb","Absender",inp("bhAb",store.get("bf_bhabs",[bfProf().name,"Henry Schein Dental"].filter(Boolean).join(", ")),"Name, Firma"))
       +fld("bhLo","Fotos als Anlage",'<select id="bhLo" style="width:100%;min-height:44px;font:inherit"><option value="">keine Fotos</option>'+L.map(function(x){ return '<option value="'+esc(x[0])+'">'+esc(x[0])+' ('+x[1]+' Foto'+(x[1]===1?"":"s")+')</option>' }).join("")+'</select>')
       +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button type="button" data-bh="pdf" class="small primary">PDF erstellen</button><button type="button" data-bh="txt" class="small">Text kopieren</button></div></div>';
     document.body.appendChild(o);

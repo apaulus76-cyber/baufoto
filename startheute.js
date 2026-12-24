@@ -66,8 +66,8 @@
     faellig.sort(function(a,b){ return a.bis.localeCompare(b.bis) });
     wartet.sort(function(a,b){ return a.m-b.m });
     projects().forEach(function(p){
-      live(p,"ae").forEach(function(a){ if(a.st==="an Planung gesendet") wartet.push({kind:"sec",pr:p,id:"plan",t:a.n,wer:"Planung"}) });
-      live(p,"gr").forEach(function(g){ if(g.st==="bestellt") wartet.push({kind:"sec",pr:p,id:"geraete",t:g.n,wer:"Auftragsbestätigung"}) });
+      live(p,"ae").forEach(function(a){ if(a.st==="an Planung gesendet") wartet.push({kind:"sec",pr:p,id:"plan",t:a.n,wer:"Planung",m:+a.m||0}) });
+      live(p,"gr").forEach(function(g){ if(g.st==="bestellt") wartet.push({kind:"sec",pr:p,id:"geraete",t:g.n,wer:"Auftragsbestätigung",m:+g.m||0}) });
     });
     return {termine:termine,faellig:faellig,wartet:wartet};
   }
@@ -77,6 +77,19 @@
       +(more?'<button type="button" class="small" data-s3="more" data-id="'+key+'">Alle '+rows.length+' anzeigen</button>':"")+'</section>';
   }
   var open={};
+  function welcome(){
+    var l=[]; try{ l=window.a9?a9.rows():[] }catch(e){}
+    var empty=!l.some(function(r){ return r.data });
+    document.body.classList.toggle("a9-first",empty);
+    if(!empty) return bfProf().name?"":'<section><b>Profil fehlt.</b> Ohne deinen Namen bleibt die Unterschrift in Protokollen leer. <button type="button" class="small" data-s3="profile">Mein Profil eintragen</button></section>';
+    var cfg=false; try{ cfg=!!getCfg() }catch(e){}
+    var prof=(store.get("bf_profile",{})||{}).name;
+    return '<section><h2>Erste Schritte</h2><ol style="margin:0;padding-left:20px;line-height:2.6">'
+      +'<li>Projekt anlegen <button type="button" class="small primary" data-s3="newp">Neues Projekt</button></li>'
+      +'<li>Kunde und Ansprechpartner eintragen: Projekt links antippen, dann „Übersicht“</li>'
+      +'<li>'+(prof?"✓ ":"")+'Eigene Daten für Protokolle <button type="button" class="small" data-s3="profile">Mein Profil</button></li>'
+      +'<li>'+(cfg?"✓ ":"")+'Für das Team: Teams unter „Mehr → Einstellungen“ verbinden</li></ol></section>';
+  }
   function html(){
     var x=data(), today=isoToday(), now=Date.now();
     var a=x.termine.map(function(e){ return row("term",e.pr,"",e.t,(e.d===today?"heute":de(e.d))+(e.s?" "+e.s:"")+(e.pr?" · "+e.pr:""),false,false) });
@@ -84,9 +97,10 @@
     var c=x.wartet.map(function(w){ var days=w.m?Math.floor((now-w.m)/864e5):0, late=w.kind==="plan"&&w.fr&&w.fr<today;
       return row(w.kind,w.pr,w.id,w.t,w.pr+(w.wer?" · "+w.wer:"")+(days>0?" · seit "+days+(days===1?" Tag":" Tagen"):"")+(late?" · Frist "+de(w.fr)+" überschritten":""),late,false) });
     var home='<div class="s3-bar"><button type="button" class="primary" data-b4="neu" data-type="task">+ Aufgabe</button><button type="button" data-b4="neu" data-type="term">+ Termin</button><button type="button" data-v6a="note">+ Notiz</button><button type="button" data-v6a="cam">+ Foto</button><button type="button" data-v6a="meeting">Besprechung starten</button></div>'
-      +'<div class="s3-grid">'+box("Termine",a,"Keine Termine in den nächsten 7 Tagen.")+box("Fällig",b,"Nichts fällig in den nächsten 7 Tagen.")+box("Wartet auf",c,"Niemand schuldet dir eine Antwort.")+'</div>'
+      +welcome()
       +((window.s3api.views||{}).table?window.s3api.views.table():"")
-      +'<div class="s3-bar"><button type="button" class="small" data-s3="all" aria-expanded="'+all+'">'+(all?"Werkzeuge ausblenden":"Alle Werkzeuge der Startseite anzeigen")+'</button></div>';
+      +'<div class="s3-grid">'+box("Termine",a,"Keine Termine in den nächsten 7 Tagen.")+box("Fällig",b,"Nichts fällig in den nächsten 7 Tagen.")+box("Wartet auf",c,"Niemand schuldet dir eine Antwort.")+'</div>';
+    if(all) home='<div class="s3-bar"><button type="button" class="small" data-s3="home">← Heute</button></div><h2 style="margin:0;font-size:20px">Werkzeuge</h2><div class="s3-empty">Spracheingabe, Befehle, Listen, Arbeitszeit und Tagesabschluss.</div>';
     return '<div class="s3-bar s3-toggle"><button type="button" data-s3="tree" aria-expanded="'+showTree+'">Projekte</button><button type="button" class="primary" data-b4="neu">+ Neu</button></div><div class="s3-wrap">'+tree()+'<div class="s3-pane">'+(sel?pane():home)+'</div></div>';
   }
   var sel=null, exp={}, grp={}, filter="", showTree=false;
@@ -109,7 +123,7 @@
   function tree(){
     var list=allProjects(), starred=pinned();
     function busy(n){ try{ return tkList(n).some(function(t){ return t.status!=="erledigt" }) }catch(e){ return false } }
-    var pins=list.filter(function(n){ return starred.indexOf(n)>=0||busy(n) });
+    var pins=list.filter(function(n){ return !parentOf(n,list)&&(starred.indexOf(n)>=0||busy(n)||list.some(function(k){ return parentOf(k,list)===n&&busy(k) })) });
     var kids={}; list.forEach(function(n){ var k=parentOf(n,list); if(k) (kids["_"+k]=kids["_"+k]||[]).push(n) });
     function folder(n){ return !parentOf(n,list)&&(/^\d/.test(n)||/^apps$/i.test(n)||n.indexOf("/")>=0) }
     var rest=list.filter(function(n){ return pins.indexOf(n)<0&&!folder(n)&&!parentOf(n,list) }), other=list.filter(function(n){ return pins.indexOf(n)<0&&folder(n) });
@@ -141,6 +155,25 @@
     if(!list.length) return '<div class="s3-empty">'+empty+'</div>';
     return list.map(function(d){ return row("docs",pr,d.id,d.n||"Dokument ohne Namen",[d.k,d.pn,d.sd?"Stand "+d.sd:""].filter(Boolean).join(" · "),false,false) }).join("");
   }
+  function full(i){ var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(i||""); return m?m[3]+"."+m[2]+"."+m[1]:"" }
+  function stand(pr,p,te){
+    var kd=p.kd||{}, g=live(pr,"gr"), dc=live(pr,"dc"), GS=["geplant","bestellt","bestätigt","geliefert","montiert","in Betrieb"];
+    function atLeast(i){ return g.filter(function(x){ return GS.indexOf(x.st)>=i }).length }
+    var ph=window.a9?a9.phases:[], auto=window.a9?a9.phase(pr):"";
+    var h='<label style="display:flex;gap:8px;align-items:center;margin-bottom:8px">Phase <select data-b4f="kd.phase" data-pr="'+esc(pr)+'" style="min-height:40px;flex:1"><option value="">automatisch: '+esc(kd.phase?"":auto)+'</option>'
+      +ph.map(function(x){ return '<option'+(kd.phase===x?" selected":"")+'>'+x+'</option>' }).join("")+'</select></label>';
+    var docs=["Plan","Angebot","Auftragsbestätigung","Lieferschein"].map(function(k){ var n=dc.filter(function(d){ return d.k===k }).length; return [k,n?"✓ "+n:"fehlt"] });
+    h+=dl([["Geräte",g.length?atLeast(1)+" bestellt · "+atLeast(3)+" geliefert · "+atLeast(4)+" montiert (von "+g.length+")":"keine erfasst"]].concat(docs));
+    return h+node("sec",pr,"geraete","Geräte",false,' class="small"')+' '+node("sec",pr,"einr","Dokumente",false,' class="small"');
+  }
+  function tel(n){ var t=String(n||"").replace(/[^0-9+]/g,""); return t.length>5?'<a href="tel:'+t+'" style="display:inline-block;min-height:32px;line-height:32px">'+esc(n)+'</a>':esc(n||"") }
+  function contacts(pr,p){
+    var kd=p.kd||{}, lf=p.lf||{};
+    function inp(k,label,type){ return '<label style="display:block;margin-bottom:6px">'+label+'<input type="'+type+'" data-b4f="kd.'+k+'" data-pr="'+esc(pr)+'" value="'+esc(kd[k]||"")+'" maxlength="120" autocomplete="off" style="display:block;width:100%;box-sizing:border-box;min-height:40px;font:inherit;padding:0 8px"></label>' }
+    var h=inp("ap","Ansprechpartner beim Kunden","text")+inp("tel","Telefon","tel")+(kd.tel?'<div>Anrufen: '+tel(kd.tel)+'</div>':"")+(lf.c?'<div>Bei Anlieferung: '+esc(lf.c)+'</div>':"");
+    h+=live(pr,"ppl").slice(0,6).map(function(x){ return '<div style="border-top:1px solid rgba(128,128,128,.18);padding:4px 0"><b>'+esc(x.n||"")+'</b> '+esc([x.r,x.f].filter(Boolean).join(" · "))+'<br>'+tel(x.mo||x.t)+'</div>' }).join("");
+    return h+edit(pr,"ppl","Beteiligte bearbeiten");
+  }
   function find(pr,rid){ return live(pr,"rm").some(function(r){ return r.id===rid }) }
   function pane(){
     var pr=sel.pr, p={}; try{ p=pjGet(pr) }catch(e){}
@@ -153,8 +186,10 @@
       try{ var ev=window.hdEvents?hdEvents(isoToday(),iso(365)):{}; Object.keys(ev).sort().forEach(function(d){ ev[d].forEach(function(e){ if(e.pr===pr) te.push({d:d,t:e.t,s:e.s||""}) }) }) }catch(e){}
       try{ op=tkList(pr).filter(function(t){ return t.status!=="erledigt" }).sort(function(a,b){ return String(a.bis||"9999").localeCompare(String(b.bis||"9999")) }) }catch(e){}
       h+='<div class="s3-grid">'
+        +card("Stand",stand(pr,p,te))
+        +card("Kontakt",contacts(pr,p))
         +card("Kunde",dl([["Kunde",kd.k],["Straße",kd.s],["Ort",kd.o]])+edit(pr,"ob","Kunde bearbeiten"))
-        +card("Anlieferung",dl([["Liefertermin",de(lf.d)],["Ansprechpartner",lf.c],["Zufahrt / Parken",lf.p],["Aufzug",lf.a],["Lager",lf.l],["Sonstiges",lf.nt]])+node("sec",pr,"liefer","Anlieferblatt öffnen",false,' class="small"'))
+        +card("Anlieferung",dl([["Liefertermin",full(lf.d)],["Ansprechpartner",lf.c],["Zufahrt / Parken",lf.p],["Aufzug",lf.a],["Lager",lf.l],["Sonstiges",lf.nt]])+node("sec",pr,"liefer","Anlieferblatt öffnen",false,' class="small"'))
         +card("Nächste Termine",te.length?te.slice(0,5).map(function(e){ return row("term",pr,"",e.t,de(e.d)+(e.s?" "+e.s:""),false,false) }).join(""):'<div class="s3-empty">Keine Termine.</div>')
         +card("Offene Aufgaben",op.length?op.map(function(t){ var d=/^\d{4}-\d{2}-\d{2}$/.test(t.bis||"")?"bis "+de(t.bis):(t.bis||""); return row("task",pr,t.id,t.was,[d,t.wer,t.status!=="offen"?t.status:""].filter(Boolean).join(" · "),tkIsoLate(t.bis),true) }).join(""):'<div class="s3-empty">Keine offenen Aufgaben.</div>')
         +card("Wartet auf",wa.length?wa.map(function(w){ return row(w.kind,pr,w.id,w.t,w.wer,false,false) }).join(""):'<div class="s3-empty">Nichts offen.</div>')
@@ -187,15 +222,15 @@
   function applyFilter(x){ var q=filter.trim().toLowerCase(); [].forEach.call(x.querySelectorAll(".s3-p"),function(p){ p.hidden=!!q&&p.getAttribute("data-name").indexOf(q)<0 }) }
 
   function openSec(pr,s){
-    expand(pr); sel={pr:pr,sec:s};
+    all=false; expand(pr); sel={pr:pr,sec:s};
     if(S.project!==pr) pickProject(pr);   /* Kopfzeile und Leiste zeigen dasselbe Projekt wie die Übersicht */
     paint(); window.scrollTo(0,0);
   }
-  window.s3api={ projects:allProjects, sel:function(){ return sel }, paint:function(){ paint() }, de:de,
+  window.s3api={ tools:function(){ var n=document.getElementById("navStart"); if(n) n.click(); setTimeout(function(){ sel=null; all=true; paint(); window.scrollTo(0,0) },120) }, projects:allProjects, sel:function(){ return sel }, paint:function(){ paint() }, de:de,
     open:function(pr,s){ var n=document.getElementById("navStart"); if(n) n.click(); setTimeout(function(){ openSec(pr,s) },120) } };
   function paint(){
     var el=document.getElementById("startView"); if(!el||!window.v6on||!v6on()||v6.view!=="start") return;
-    var h; try{ h=html() }catch(e){ return }
+    var h; try{ h=html() }catch(e){ console.error("s3", e); return }
     var x=document.getElementById("s3X");
     if(!x){ x=document.createElement("div"); x.id="s3X" }
     if(el.firstChild!==x) el.insertBefore(x,el.firstChild);
@@ -209,10 +244,11 @@
   document.addEventListener("click",function(e){
     var b=e.target.closest&&e.target.closest("#s3X [data-s3]"); if(!b) return;
     var a=b.getAttribute("data-s3"), pr=b.getAttribute("data-pr"), id=b.getAttribute("data-id");
-    if(a==="all"){ all=!all; paint(); return }
+    if(a==="newp"){ window.newProject(); return }
+    if(a==="profile"){ window.profileOpen(); return }
     if(a==="tree"){ if(window.matchMedia("(min-width:900px)").matches) store.set("bf_notree",false); else showTree=!showTree; paint(); return }
     if(a==="hidetree"){ store.set("bf_notree",true); paint(); return }
-    if(a==="home"){ sel=null; showTree=false; paint(); return }
+    if(a==="home"){ sel=null; all=false; showTree=false; paint(); return }
     if(a==="group"){ grp[id]=b.getAttribute("data-o")!=="true"; paint(); return }
     if(a==="pin"){ var l=pinned(), i=l.indexOf(pr); if(i<0) l.push(pr); else l.splice(i,1); store.set("bf_s3pin",l); paint(); return }
     if(a==="toggle"){ if(!exp["_"+pr]) openSec(pr,"ueb"); else { var k=parentOf(pr,allProjects()); exp={}; if(k) exp["_"+k]=true; paint() } return }
@@ -238,7 +274,7 @@
   document.addEventListener("input",function(e){ if(e.target&&e.target.hasAttribute&&e.target.hasAttribute("data-s3f")){
     if(document.activeElement!==e.target||/^https?:/i.test(e.target.value)){ e.target.value=filter; return }   /* vom Browser eingetragen, nicht getippt */
     filter=e.target.value; applyFilter(document.getElementById("s3X")) } });
-  window.addEventListener("click",function(e){ if(e.target&&e.target.closest&&e.target.closest("#navStart")){ sel=null; showTree=false; setTimeout(paint,60) } },true);
+  window.addEventListener("click",function(e){ if(e.target&&e.target.closest&&e.target.closest("#navStart")){ all=false; sel=null; showTree=false; setTimeout(paint,60) } },true);
   var o6=window.v6Start; window.v6Start=v6Start=function(){ var r=o6.apply(this,arguments); try{ paint() }catch(e){} return r };
   setInterval(function(){ if(!document.hidden) try{ paint() }catch(e){} },1500);
   setTimeout(function(){ try{ paint() }catch(e){} },300);

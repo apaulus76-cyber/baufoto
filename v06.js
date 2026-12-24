@@ -61,7 +61,7 @@ function v6Pills(){
   var sb=true, old1=0; try{ sb=localStorage.getItem("bf_sbaroff")!=="1" }catch(e){}
   if(sb){ try{ var uo=unsynced().oldest; if(uo) old1=Math.floor((Date.now()-uo)/864e5) }catch(e){}
     var lab=fail?"⚠ "+fail+" Fehler"+(un?" · ↑ "+un+" warten":""):(un?"↑ "+un+" warten"+(old1>=1?" · seit "+old1+(old1===1?" Tag":" Tagen"):""):"✓ Alles in Teams");
-    if(!getCfg()) h+='<button type="button" class="pill p-warn" data-v6a="upl" title="Teams ist nicht eingerichtet. Deine Daten liegen nur auf diesem Gerät.">⚠ Nicht in Teams</button>';
+    if(!getCfg()) h+='<button type="button" class="pill p-warn" data-v6a="upl" title="Teams ist nicht eingerichtet. Deine Daten liegen nur auf diesem Gerät.">⚠ Nur auf diesem Gerät</button>';
     else h+='<button type="button" class="pill'+(fail||old1>=1?" p-bad":(un?" p-warn":" p-on"))+'" data-v6a="upl" title="Antippen: zeigt, was wartet und warum, mit Knopf „Jetzt senden“">'+lab+'</button>';
   } else
   h+='<button type="button" class="pill'+(fail?" p-bad":"")+'" data-v6a="upl" title="'+(fail?"Mit Fehler: antippen für einen neuen Versuch":"Antippen, um den Upload anzustoßen")+'">Uploads: '+un+(fail?" · "+fail+" Fehler":"")+'</button>';
@@ -202,6 +202,8 @@ function v6Chips(){
     if(extra) gc.appendChild(extra);
     frag.appendChild(g);
   }
+  var own=rmLocs(S.project).filter(function(l){ return btn[l] });
+  if(own.length){ own.forEach(function(l){ used[l]=1 }); grp("RÄUME DES PROJEKTS","",own); own.forEach(function(l){ delete btn[l] }) }
   V6_GR.forEach(function(g){ grp(g[0],g[1],Object.keys(btn).filter(g[2]).sort(g[1]==="num"?undefined:v6Ord)) });
   var rest=Object.keys(btn).filter(function(l){return !used[l]});
   rest.forEach(function(l){ var n=countAt(S.project,l); btn[l].innerHTML=esc(l)+(n?' <span class="n">'+n+'</span>':"") });

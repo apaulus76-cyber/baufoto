@@ -1,0 +1,134 @@
+"use strict";
+/* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
+/* BauLog 9.0: Menü mit sieben Einträgen, Kalendertermine im Balkenplan, Mein Profil, Neues Projekt, Überschrift bei IT. Ändert keine vorhandenen Daten. */
+(function(){
+  if(typeof v6Start!=="function"||!window.s3api) return;
+  var A=window.s3api;
+  function byId(x){ return document.getElementById(x) }
+  function v(x){ return esc(x==null?"":String(x)) }
+
+  /* ---------- Neues Projekt ---------- */
+  window.newProject=function(){
+    var b=byId("projBtn"); if(b) b.click();
+    setTimeout(function(){ var i=byId("projSearch"); if(i){ i.value=""; i.focus() } toast("Namen des Projekts oben eintippen, dann „Neues Projekt …“.") },150);
+  };
+
+  /* ---------- Menü ---------- */
+  var rail=byId("rail");
+  function hidden(id,label,fn){ if(byId(id)) return; var b=document.createElement("button"); b.type="button"; b.id=id; b.hidden=true; b.textContent=label; b.addEventListener("click",fn); document.body.appendChild(b) }
+  hidden("a9tools","Werkzeuge",function(){ A.tools() });
+  hidden("a9profile","Mein Profil",function(){ window.profileOpen() });
+  var np=document.createElement("button"); np.type="button"; np.id="navProj"; np.setAttribute("aria-label","Projekte"); np.innerHTML="<span>Projekte</span>";
+  if(rail&&!byId("navProj")) rail.appendChild(np);
+  np.addEventListener("click",function(e){
+    e.stopPropagation(); var list=A.projects();
+    if(!list.length){ window.newProject(); return }
+    navCloseAll(function(){ A.open(list.indexOf(S.project)>=0?S.project:list[0],"ueb") });
+  });
+  var MORE=[["protBtn","Protokoll","--i-sched"],["notesBtn","Gespräch und Notizen","--i-chat"],["plansBtn","Pläne und Pins","--i-plans"],["floorBtn","Grundriss zeichnen","--i-plans"],["itBtn","IT und Technik","--i-set"],["searchBtn","Suche","--i-search"],
+    ["projSetBtn","Projekt: Angaben und Einstellungen","--i-proj"],["calBtn","Kalenderansicht","--i-sched"],["ovBtn","Übersicht, Berichte, Sicherung","--i-home"],["statBtn","Statistik","--i-stat"],["chatBtn","Teams-Chat","--i-chat"],
+    ["a9tools","Werkzeuge: Sprache, Listen, Arbeitszeit","--i-home"],["a9profile","Mein Profil","--i-proj"],["settingsBtn","Einstellungen","--i-set"],["vlBtn","Verlauf","--i-sched"],["lvBtn","Live-Übersicht","--i-home"],["wnBtn","Neues Fenster","--i-home"]];
+  function menu(){
+    if(typeof V6_MORE==="undefined") return;
+    V6_MORE.forEach(function(m){ var b=byId(m[0]); if(b) b.classList.remove("v6more") });
+    var keep=MORE.filter(function(m){ return byId(m[0]) });
+    V6_MORE.length=0; keep.forEach(function(m){ V6_MORE.push(m) });
+    V6_MORE.forEach(function(m){ var b=byId(m[0]); if(b) b.classList.toggle("v6more",v6on()) });
+    var s=document.querySelector("#navMore span"); if(s) s.textContent="Mehr";
+    var b=byId("navMore"); if(b) b.setAttribute("aria-label","Mehr");
+    var t=document.querySelector("#schedBtn span"); if(t) t.textContent="Termine";
+  }
+  var keepIds=["navStart","navProj","schedBtn","tasksBtn","navHome","dokBtn","navMore"];
+  var css=document.createElement("style");
+  css.textContent='#navProj{display:none}html[data-design="d"] #rail>button:not(#'+keepIds.join("):not(#")+'){display:none!important}'
+    +keepIds.slice(0,6).map(function(id,i){ return 'html[data-design="d"] #rail #'+id+'{display:flex!important;order:'+(i+1)+'}' }).join("")
+    +'html[data-design="d"] #navProj::before{content:"";flex:none;display:inline-block;width:22px;height:22px;background:currentColor;-webkit-mask:var(--i-proj) center/contain no-repeat;mask:var(--i-proj) center/contain no-repeat}'
+    +'#v6more{max-height:min(80vh,640px);overflow:auto}'
+    +'@media (max-width:699px){html[data-design="d"] #rail{gap:0!important;padding-left:2px!important;padding-right:2px!important}html[data-design="d"] #rail>button{flex:1 1 0!important;width:auto!important;min-width:0!important;font-size:10px!important;padding-left:0!important;padding-right:0!important;margin-left:0!important;margin-top:0}}'
+    +'#schL .a9-own .sc-n{border:0;background:none}'
+    +'body:has(#stDot) #doks .edtop{padding-right:72px!important}';
+  document.head.appendChild(css);
+  menu(); setTimeout(menu,700);
+  if(typeof V6_TITLE!=="undefined"){ V6_TITLE.schedBtn="Termine"; V6_TITLE.itBtn="IT und Technik"; V6_TITLE.dokBtn="Dokumente" }
+
+  /* ---------- Überschrift bei IT und Technik ---------- */
+  var mark=window.v6Mark;
+  window.v6Mark=v6Mark=function(){
+    mark.apply(this,arguments);
+    var p=byId("projSet"), h=document.querySelector("header h1");
+    if(h&&p&&!p.hidden&&typeof pj!=="undefined"){ var t=pj.itMode?"IT und Technik":"Projekt"; if(h.textContent!==t) h.textContent=t }
+  };
+
+  /* ---------- Raum des Projekts als Foto-Ort: Ordner im Team vormerken ---------- */
+  document.addEventListener("click",function(e){
+    var b=e.target.closest&&e.target.closest("#chips .chip[data-loc]"); if(!b||!S.project) return;
+    var l=b.getAttribute("data-loc");
+    if(rmLocs(S.project).indexOf(l)>=0&&DEFAULT_LOCS.indexOf(l)<0&&S.custom.indexOf(l)<0&&typeof ortQueue==="function") try{ ortQueue(S.project,l) }catch(x){}
+  });
+
+  /* ---------- Kalendertermine im Balkenplan (nur Anzeige; sie bleiben auf diesem Gerät wie bisher) ---------- */
+  var de=function(i){ return i.split("-").reverse().join(".") };
+  function ownOf(pr){
+    var l=[]; try{ l=(window.k2Own?k2Own():[]).filter(function(x){ return x&&!x.del&&x.pr===pr&&/^\d{4}-\d{2}-\d{2}$/.test(x.d||"") }) }catch(e){}
+    return l.sort(function(a,b){ return a.d.localeCompare(b.d) });
+  }
+  function addOwn(){
+    var L=byId("schL"), CB=byId("schCB"); if(!L||!CB||L.querySelector(".a9-own")) return;
+    var own=ownOf(S.project); if(!own.length) return;
+    var empty=L.querySelector(".empty"); if(empty) empty.remove();
+    var rows=sc.rows.length, z=sc.zoom;
+    var head=document.createElement("div"); head.className="sc-r a9-own"; head.innerHTML='<span class="sc-tg"></span><span class="sc-n"><b>Aus dem Kalender</b></span>';
+    L.appendChild(head);
+    own.forEach(function(o,i){
+      var end=o.d2&&o.d2>o.d?o.d2:o.d, when=de(o.d)+(end!==o.d?" bis "+de(end):"")+(o.s?" "+o.s:"");
+      var r=document.createElement("div"); r.className="sc-r a9-own"; r.style.setProperty("--d",1);
+      r.innerHTML='<span class="sc-tg"></span><button type="button" class="sc-n" data-a9cal="'+v(o.id)+'" title="'+v(o.t+" · "+when)+'"><b>'+v(o.t||"Termin")+'</b><span class="sc-m">'+v(when)+'</span></button><span class="sc-g">Kalender</span><span class="sc-s">'+v(de(o.d).slice(0,6))+'</span><span class="sc-e">'+(end!==o.d?v(de(end).slice(0,6)):"")+'</span>';
+      L.appendChild(r);
+      var a=sdNum(o.d), b=sdNum(end);
+      if(b<sc.lo||a>sc.hi) return;
+      var bar=document.createElement("div"); bar.className="a9-bar"; bar.title=(o.t||"Termin")+" · "+when; bar.setAttribute("data-a9cal",o.id);
+      bar.style.cssText="position:absolute;left:"+(Math.max(a,sc.lo)-sc.lo)*z+"px;width:"+(Math.min(b,sc.hi)-Math.max(a,sc.lo)+1)*z+"px;top:"+((rows+1+i)*SC_RH+9)+"px;height:"+(SC_RH-18)+"px;background:#D97706;border-radius:4px;cursor:pointer;z-index:2";
+      CB.appendChild(bar);
+    });
+    var H=(rows+1+own.length)*SC_RH; CB.style.height=Math.max(H,60)+"px";
+    var svg=CB.querySelector("svg.sc-dep"); if(svg) svg.setAttribute("height",Math.max(H,60));
+    var sum=byId("schSum"), note=own.length+(own.length===1?" Termin":" Termine")+" aus dem Kalender";
+    if(sum) sum.innerHTML=sc.C&&sc.C.n?sum.innerHTML+" · "+note:note+". Eigene Vorgänge mit „+ Vorgang“.";
+  }
+  var render=window.schRender;
+  if(typeof render==="function") window.schRender=schRender=function(){ var r=render.apply(this,arguments); try{ addOwn() }catch(e){} return r };
+  document.addEventListener("click",function(e){
+    var b=e.target.closest&&e.target.closest("[data-a9cal]"); if(!b) return;
+    var o=ownOf(S.project).filter(function(x){ return x.id===b.getAttribute("data-a9cal") })[0];
+    if(o&&window.k2Open) k2Open(o);
+  });
+
+  /* ---------- Mein Profil ---------- */
+  var F=[["name","Name"],["rolle","Funktion"],["mobil","Mobil"],["tel","Telefon"],["mail","E-Mail"],["firma","Firma"],["str","Straße"],["ort","PLZ und Ort"],["web","Internetseite"]], dlg=null;
+  window.profileOpen=function(){
+    if(!dlg){ dlg=document.createElement("dialog"); dlg.id="a9Prof"; dlg.style.cssText="width:min(520px,94vw);max-height:90vh;border:1px solid rgba(128,128,128,.4);border-radius:12px;padding:16px;background:var(--surface,#fff);color:inherit"; document.body.appendChild(dlg);
+      dlg.addEventListener("submit",function(e){ e.preventDefault(); var o={}; F.forEach(function(f){ o[f[0]]=dlg.querySelector('[name="a9_'+f[0]+'"]').value.trim().slice(0,120) }); store.set("bf_profile",o); dlg.close(); toast("Profil gespeichert."); try{ A.paint() }catch(x){} });
+      dlg.addEventListener("click",function(e){ if(e.target.hasAttribute("data-a9x")) dlg.close() });
+    }
+    var p=bfProf();
+    dlg.innerHTML='<form><h2 style="margin:0 0 6px">Mein Profil</h2><p style="margin:0 0 10px">Diese Angaben stehen in der Unterschrift von Protokollen. Sie bleiben auf diesem Gerät.</p>'
+      +F.map(function(f){ return '<label style="display:block;margin-bottom:8px">'+f[1]+'<input name="a9_'+f[0]+'" value="'+v(p[f[0]])+'" maxlength="120" style="display:block;width:100%;box-sizing:border-box;min-height:40px;font:inherit;padding:0 8px"></label>' }).join("")
+      +'<div style="display:flex;gap:8px"><button type="submit" class="primary">Speichern</button><button type="button" data-a9x>Abbrechen</button></div></form>';
+    dlg.showModal();
+  };
+
+  /* In „Werkzeuge“ nur das zeigen, was es nirgends sonst gibt */
+  var t=document.createElement("style");
+  t.textContent='body[data-v6] #startView.s3-all>:not(#s3X):not(#cpX):not(#skX):not(#bfX):not(#taX):not(.v6-zt){display:none!important}'
+    +'body[data-v6] #startView.s3-all #cpX>:not(.cp-grid),body[data-v6] #startView.s3-all #cpX .cp-grid>:not(.cp-calls){display:none!important}'
+    +'body[data-v6] #startView.s3-all #s3X .s3-tree{display:none}body[data-v6] #startView.s3-all #s3X .s3-wrap{grid-template-columns:minmax(0,1fr)}'
+    +'body.a9-first[data-v6=start] .alert:not(.bad){display:none}';
+  document.head.appendChild(t);
+  A.paint();
+})();
+/* Ein Raum eines anderen Projekts darf beim Projektwechsel nicht ausgewählt bleiben, sonst landen Fotos im falschen Ordner. */
+(function(){
+  var render=window.renderChips; if(typeof render!=="function") return;
+  window.renderChips=renderChips=function(){ if(S.project&&allLocs().indexOf(S.loc)<0){ S.loc=DEFAULT_LOCS[0]; store.set("bf_loc",S.loc) } return render.apply(this,arguments) };
+  try{ renderChips() }catch(e){}
+})();

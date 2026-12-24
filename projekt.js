@@ -122,13 +122,15 @@ function pjOpen(tab){
   if(!S.project){toast("Bitte zuerst ein Projekt wählen.");return}
   pj.itMode=tab==="it";
   if(pj.itMode) pj.tab="it";
-  else { tab=tab||pj.ptab||"chat"; if(tab==="it") tab="chat"; pj.tab=pj.ptab=tab }
+  else { tab=tab||pj.ptab||"ob"; if(tab==="it") tab="ob"; pj.tab=pj.ptab=tab }
   $("projSet").hidden=false; pjRender();
 }
 function pjClose(){$("projSet").hidden=true; pjWhoRefresh()}
 function pjTabs(){
   if(pj.itMode) return "";   /* IT und Technik: eigene Ansicht ohne Projekt-Reiter */
   var T=[["chat","Chat"],["ppl","Beteiligte"],["st","Status"],["tpl","Vorlagen"]].concat(Object.keys(RM_TABS).filter(function(k){return k!=="it"}).map(function(k){return [k,RM_TABS[k]]}));
+  var ORDER=["ob","ppl","rm","lf","dc","eb","bs","rl","cr","pi","chat","tpl","st","bu"];
+  T.sort(function(a,b){ var i=ORDER.indexOf(a[0]), k=ORDER.indexOf(b[0]); return (i<0?99:i)-(k<0?99:k) });
   return '<div class="pjtabs" role="tablist">'+T.map(function(t){return '<button type="button" role="tab" data-tab="'+t[0]+'" aria-selected="'+(pj.tab===t[0])+'">'+t[1]+'</button>'}).join("")+'</div>';
 }
 function pjRender(){

@@ -255,7 +255,7 @@ function ovHints(){
   if(late) msg.push(late+" Aufgabe(n) überfällig"+(me&&mylate?" ("+mylate+" davon bei dir)":""));
   if(rl) msg.push(rl+" Planrückläufer überfällig");
   if(kd!=null&&kd>=90) msg.push("Flow-Schlüssel seit "+kd+" Tagen im Einsatz, bitte erneuern");
-  if(msg.length) toast("Hinweis: "+msg.join(" · ")+".");
+  if(msg.length&&store.get("bf_hintday","")!==ovToday()&&(store.set("bf_hintday",ovToday()),true)) toast("Hinweis: "+msg.join(" · ")+".");
 }
 /* Schlüsseldatum: wird gesetzt, wenn ein neuer Schlüssel gespeichert wird */
 function ovKeyHash(k){var h=5381; for(var i=0;i<k.length;i++) h=((h<<5)+h+k.charCodeAt(i))|0; return String(h)}

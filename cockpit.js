@@ -97,7 +97,7 @@
   function secRc(){
     var l=[]; try{ l=nbRueckrufe() }catch(e){}
     l.sort(function(a,b){ return Date.parse(a.createdAt)-Date.parse(b.createdAt) });
-    var h='<section class="cp-card"><h2>Offene Rückrufe <span class="cp-chip '+(l.length?"r":"g")+'">'+l.length+'</span></h2>';
+    var h='<section class="cp-card cp-calls"><h2>Offene Rückrufe <span class="cp-chip '+(l.length?"r":"g")+'">'+l.length+'</span></h2>';
     h+=l.slice(0,6).map(function(x){ var d=new Date(x.createdAt); return '<div class="cp-row" style="border-left-color:#B3261E"><div class="cp-main" style="cursor:default"><b>'+esc(x.contact||"Ohne Namen")+'</b><span>'+pad(d.getDate())+"."+pad(d.getMonth()+1)+". · "+esc(x.title||"")+'</span></div><button type="button" class="cp-btn" data-cp="rcdone" data-id="'+x.id+'">Erledigt</button><button type="button" class="cp-btn" data-cp="rcopen" data-id="'+x.id+'">Notiz öffnen</button></div>' }).join("");
     if(!l.length) h+='<div class="cp-empty">Keine offenen Rückrufe.</div>'; else if(l.length>6) h+='<div class="cp-more">… und '+(l.length-6)+' weitere im Notizbuch.</div>';
     return h+'</section>';

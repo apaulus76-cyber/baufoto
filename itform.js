@@ -63,7 +63,7 @@ function ifBody(pr,kind,ts,devIds,vals){
   IF_ID=100; var f=IF_FORMS[kind], b='';
   b+='<w:p><w:pPr><w:spacing w:after="40"/></w:pPr>'+ifTxt("Formular "+f.t,true,IF_H,36)+'</w:p>';
   b+='<w:p><w:pPr><w:spacing w:after="120"/></w:pPr>'+ifTxt("Projekt: "+pr+(vals["it.kd"]?"  ·  Kd.-Nr. "+vals["it.kd"]:"")+"  ·  Stand "+new Date(ts).toLocaleDateString("de-DE"),false,"555555",20)+'</w:p>';
-  b+='<w:p><w:pPr><w:pBdr><w:left w:val="single" w:sz="24" w:space="6" w:color="'+IF_H+'"/></w:pBdr><w:spacing w:after="160"/></w:pPr>'+ifTxt("Bitte die gelb hinterlegten Felder ausfüllen oder prüfen und die Datei an Alexander Paulus (alexander.paulus@henryschein.de) zurücksenden. Keine Passwörter oder Zugangsdaten eintragen. Feldnamen und Struktur bitte nicht ändern, damit die Angaben automatisch übernommen werden können. Datum als TT.MM.JJJJ.",false,"333333",20)+'</w:p>';
+  b+='<w:p><w:pPr><w:pBdr><w:left w:val="single" w:sz="24" w:space="6" w:color="'+IF_H+'"/></w:pBdr><w:spacing w:after="160"/></w:pPr>'+ifTxt("Bitte die gelb hinterlegten Felder ausfüllen oder prüfen und die Datei an "+(bfProf().name||"den Absender")+(bfProf().mail?" ("+bfProf().mail+")":"")+" zurücksenden. Keine Passwörter oder Zugangsdaten eintragen. Feldnamen und Struktur bitte nicht ändern, damit die Angaben automatisch übernommen werden können. Datum als TT.MM.JJJJ.",false,"333333",20)+'</w:p>';
   ifBlocks(kind).forEach(function(blk){
     b+=ifHeading(blk.h);
     if(blk.hint) b+='<w:p><w:pPr><w:spacing w:after="60"/></w:pPr>'+ifTxt(blk.hint,false,"666666",18)+'</w:p>';
