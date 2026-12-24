@@ -39,7 +39,7 @@ function pjNorm(p){
 }
 /* weitere Listen des Projekts (Räume, Dokumente, Betriebsurlaub, Kollegen, Besprechungen, Erstbegehung, Planrückläufer):
    je Eintrag gewinnt die neuere Änderung (Feld m), gelöschte Einträge bleiben als Marke (del) */
-var PJ_LISTS=["rm","dc","bu","cr","bs","eb","rl","ax","bg"];
+var PJ_LISTS=["rm","dc","bu","cr","bs","eb","rl","ax","bg","gr","ae"];
 function pjCleanVal(v,d){
   if(v==null) return v;
   if(typeof v==="string") return v.slice(0,4000);

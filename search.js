@@ -31,11 +31,12 @@ function srFind(q){
       if(hit(x.label+"\n"+(x.loc||"")+"\n"+p.name)) out.push({type:"Pin",title:x.label,sub:"Plan „"+p.name+"“ · "+(x.loc||""),go:function(){ $("plans").hidden=false; plView(p); plPinOpen(x.id) }});
     });
   });
+  if(window.b4More) out=out.concat(window.b4More(terms));
   return out;
 }
 function srRender(){
   var q=$("srQ").value.trim();
-  if(q.length<2){ $("srList").innerHTML='<div class="empty">Mindestens zwei Zeichen eingeben. Gesucht wird in Notiztexten und Titeln, Foto-Kommentaren, Aufgaben, Plänen und Pin-Namen des Projekts „'+esc(S.project)+'“.</div>'; sr.res=[]; return }
+  if(q.length<2){ $("srList").innerHTML='<div class="empty">Mindestens zwei Zeichen eingeben. Gesucht wird in allen Projekten: Geräte, Räume, Dokumente, Änderungen, Anlieferung, Aufgaben, Termine und Notizen. Fotos, Pläne und Pins nur im Projekt „'+esc(S.project)+'“.</div>'; sr.res=[]; return }
   var res=srFind(q); sr.res=res.slice(0,60);
   $("srList").innerHTML=sr.res.length?sr.res.map(function(r,i){
     return '<button type="button" class="nitem" data-i="'+i+'"><span style="min-width:0"><div class="t">'+esc(r.title)+'</div><div class="s">'+esc(r.sub)+'</div></span><span class="badge u" style="position:static;flex:none">'+r.type+'</span></button>';
