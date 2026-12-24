@@ -1,6 +1,6 @@
 "use strict";
 /* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
-/* BauLog 8.2: eigene Projekte, Anlieferung und Geräte im Baum. BauLog 8.1: Projektbaum mit Projektübersicht. BauLog 8.0: Startseite „Heute“ mit drei Listen über alle Projekte (Termine, Fällig, Wartet auf) und aufgeräumtes Menü.
+/* BauLog 8.3: Projektsuche bleibt leer, Projekte mit offenen Aufgaben unter „Meine Projekte“. BauLog 8.2: eigene Projekte, Anlieferung und Geräte im Baum. BauLog 8.1: Projektbaum mit Projektübersicht. BauLog 8.0: Startseite „Heute“ mit drei Listen über alle Projekte (Termine, Fällig, Wartet auf) und aufgeräumtes Menü.
    Die bisherige Startseite bleibt erhalten und ist über „Alle Werkzeuge der Startseite“ erreichbar. Abschalten: localStorage bf_s3off = true. */
 (function(){
   if(typeof v6Start!=="function"||typeof tkProjects!=="function"||typeof tkList!=="function") return;
@@ -103,7 +103,9 @@
     return '<button type="button" data-s3="'+act+'" data-pr="'+esc(pr)+'" data-id="'+sec+'"'+(cur?' aria-current="true"':"")+(extra||"")+'>'+label+'</button>';
   }
   function tree(){
-    var list=allProjects(), pins=pinned().filter(function(n){ return list.indexOf(n)>=0 });
+    var list=allProjects(), starred=pinned();
+    function busy(n){ try{ return tkList(n).some(function(t){ return t.status!=="erledigt" }) }catch(e){ return false } }
+    var pins=list.filter(function(n){ return starred.indexOf(n)>=0||busy(n) });
     function folder(n){ return (/^\d/.test(n)||/^apps$/i.test(n)||n.indexOf("/")>=0) }
     var rest=list.filter(function(n){ return pins.indexOf(n)<0&&!folder(n) }), other=list.filter(function(n){ return pins.indexOf(n)<0&&folder(n) });
     function item(pr){
@@ -119,7 +121,7 @@
     return '<nav class="s3-tree'+(showTree?" s3-show":"")+'" aria-label="Projektbaum" style="border:1px solid rgba(128,128,128,.25);border-radius:10px;background:var(--surface,#fff)">'
       +'<button type="button" class="primary" data-b4="neu" style="text-align:center">+ Neu</button>'
       +node("home","","",'<b>Heute</b>',!sel)
-      +'<input type="search" data-s3f placeholder="Projekt suchen …" aria-label="Projekt suchen" value="'+esc(filter)+'">'
+      +'<input type="search" data-s3f name="projektfilter" autocomplete="off" data-lpignore="true" data-1p-ignore readonly placeholder="Projekt suchen …" aria-label="Projekt suchen" value="'+esc(filter)+'">'
       +group("mine","Meine Projekte",pins,true)+group("all",pins.length?"Weitere Projekte":"Projekte",rest,!pins.length)+group("other","Sonstige Ordner",other,false)+'</nav>';
   }
   function dl(pairs){ var f=pairs.filter(function(p){ return p[1] }); if(!f.length) return '<div class="s3-empty">Noch nichts erfasst.</div>';
@@ -162,6 +164,8 @@
     }
     return h;
   }
+  document.addEventListener("focusin",function(e){ if(e.target&&e.target.hasAttribute&&e.target.hasAttribute("data-s3f")) e.target.removeAttribute("readonly") });
+  function cleanFilter(x){ var i=x.querySelector("[data-s3f]"); if(i&&document.activeElement!==i&&i.value!==filter){ i.value=filter; applyFilter(x) } }
   function applyFilter(x){ var q=filter.trim().toLowerCase(); [].forEach.call(x.querySelectorAll(".s3-p"),function(p){ p.hidden=!!q&&p.getAttribute("data-name").indexOf(q)<0 }) }
 
   function openSec(pr,s){
@@ -179,6 +183,7 @@
     if(el.firstChild!==x) el.insertBefore(x,el.firstChild);
     if(x._h!==h&&!x.contains(document.activeElement&&document.activeElement.matches("input,select,textarea")?document.activeElement:null)){
       var t=x.querySelector(".s3-tree"), top=t?t.scrollTop:0; x._h=h; x.innerHTML=h; var t2=x.querySelector(".s3-tree"); if(t2) t2.scrollTop=top; applyFilter(x) }
+    cleanFilter(x);
     el.classList.toggle("s3-all",all&&!sel);
   }
   function go(pr){ if(pr&&pr!==S.project&&typeof pickProject==="function") pickProject(pr) }
@@ -207,7 +212,9 @@
       else if(id==="fotos") v6Go("fotos");
     }
   });
-  document.addEventListener("input",function(e){ if(e.target&&e.target.hasAttribute&&e.target.hasAttribute("data-s3f")){ filter=e.target.value; applyFilter(document.getElementById("s3X")) } });
+  document.addEventListener("input",function(e){ if(e.target&&e.target.hasAttribute&&e.target.hasAttribute("data-s3f")){
+    if(document.activeElement!==e.target||/^https?:/i.test(e.target.value)){ e.target.value=filter; return }   /* vom Browser eingetragen, nicht getippt */
+    filter=e.target.value; applyFilter(document.getElementById("s3X")) } });
   var nb=document.getElementById("navStart"); if(nb) nb.addEventListener("click",function(){ sel=null; showTree=false; setTimeout(paint,60) },true);
   var o6=window.v6Start; window.v6Start=v6Start=function(){ var r=o6.apply(this,arguments); try{ paint() }catch(e){} return r };
   setInterval(function(){ if(!document.hidden) try{ paint() }catch(e){} },1500);
