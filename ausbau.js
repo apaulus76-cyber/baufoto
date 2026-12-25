@@ -150,7 +150,8 @@
     try{ ev=window.hdEvents?hdEvents(today,iso(365)):{} }catch(e){}
     Object.keys(ev).sort().forEach(function(d){ ev[d].forEach(function(e){ if(e.pr&&!next["_"+e.pr]) next["_"+e.pr]={d:d,t:e.t} }) });
     var all=A.projects().filter(function(n){ return !folder(n) }).map(function(pr){ return row(pr,next["_"+pr]) });
-    var real=all.filter(function(r){ return !(r.name==="Mein Projekt"&&!r.data) });
+    /* 10.1: Zählung wie im Baum; nur der leere Platzhalter allein bleibt weg */
+    var real=all.length===1&&all[0].name==="Mein Projekt"&&!all[0].data?[]:all;
     return real;
   }
   function sorting(){ var s=store.get("bf_a9sort",null); return s&&typeof s.k==="string"?s:{k:"amp",d:1} }

@@ -529,6 +529,61 @@
   document.head.appendChild(st);
 })();
 
+/* 10.1: Ruhigere Oberfläche – Termine, Einrichtung, Protokoll, Kopfzeile und Handy. Ändert keine Daten. */
+(function(){
+  function byId(x){ return document.getElementById(x) }
+  var st=document.createElement("style"); st.textContent=
+    'input[type=tel],input[type=email]{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:11px 12px;min-height:46px;width:100%;box-sizing:border-box}'
+    +'#dkPill{display:none!important}'
+    /* Termine: seltene Knöpfe erst unter „Mehr“ */
+    +'body:not(.a10sch) :is(#schTr,#schView,#schAll,#schBl,#schPdf,#schPdfT,#schCsv){display:none!important}'
+    +'body.a10empty:not(.a10sch) :is(#schAddM,#schToday,#schMinus,#schZoom,#schPlus){display:none!important}'
+    /* Protokoll: ein Einstieg oben, die übrigen unter „Weitere Wege“ */
+    +'body:not(.a10prot) .a10x{display:none!important}'
+    +'#a10tech>summary{cursor:pointer;padding:12px 0;font-weight:600}'
+    +'@media (max-width:699px){#netPill.on,#v6pills .p-on,#v6pills [data-v6a=tasks],#mpPill:not(.a10full){display:none!important}'
+    +'#s3X .s3-bar:has([data-v6a=meeting]){display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#s3X .s3-bar:has([data-v6a=meeting])>button{width:100%;margin:0;min-width:0;padding-left:4px;padding-right:4px;line-height:1.25}}';
+  document.head.appendChild(st);
+  document.addEventListener("click",function(e){
+    var t=e.target.closest&&e.target.closest("[data-a10]"); if(!t) return;
+    var a=t.getAttribute("data-a10");
+    if(a==="steps"){ store.set("bf_a10steps",true); var s=t.closest("section"); if(s) s.remove() }
+    if(a==="sch"){ document.body.classList.toggle("a10sch"); run() }
+  });
+  /* Protokoll: „Weitere Wege“ öffnet auch die übrigen Einstiege */
+  document.addEventListener("click",function(e){ var t=e.target.closest&&e.target.closest('[data-a9more="prot"]'); if(t) setTimeout(function(){ document.body.classList.toggle("a10prot",t.getAttribute("aria-expanded")==="true") },0) });
+  function schedule(){
+    var bar=byId("schTools"), body=byId("schBody"); if(!bar||!body) return;
+    var b=byId("a10schBtn");
+    if(!b){ b=document.createElement("button"); b.type="button"; b.id="a10schBtn"; b.setAttribute("data-a10","sch"); bar.appendChild(b) }
+    var on=document.body.classList.contains("a10sch"), l=on?"Weniger":"Mehr …";
+    if(b.textContent!==l) b.textContent=l; if(b.getAttribute("aria-expanded")!==String(on)) b.setAttribute("aria-expanded",String(on));
+    document.body.classList.toggle("a10empty",typeof sc!=="undefined"&&!!sc.rows&&!sc.rows.length);
+  }
+  function protocol(){
+    var pm=byId("protModal"); if(!pm) return;
+    [].forEach.call(pm.querySelectorAll("button"),function(b){ var t=b.textContent.trim(); if((t==="Alle Notizen und Gespräche"||t==="Foto aufnehmen")&&!b.classList.contains("a10x")) b.classList.add("a10x") });
+  }
+  /* Einstellungen: Code einfügen zuerst, Adressen und Schlüssel eingeklappt */
+  function setup(){
+    var box=document.querySelector("#settings .ezbox"); if(!box||byId("a10tech")) return;
+    var sheet=box.parentNode, h=[].filter.call(sheet.children,function(c){ return c.tagName==="H2"&&/Teams-Projektordner/.test(c.textContent) })[0]; if(!h) return;
+    var d=document.createElement("details"); d.id="a10tech"; d.innerHTML="<summary>Technische Angaben: Adressen und Schlüssel (für die IT)</summary>";
+    var x=h.nextElementSibling; while(x&&x!==box){ var n=x.nextElementSibling; d.appendChild(x); x=n }
+    h.textContent="Teams einrichten";
+    sheet.insertBefore(box,h.nextSibling); sheet.insertBefore(d,box.nextSibling);
+    var bh=box.querySelector("h2"); if(bh) bh.textContent="Einrichtung per Code übernehmen";
+    var has=false; try{ has=!!getCfg() }catch(e){}
+    var lab=box.querySelector("label[for=ezIn]"), make=byId("ezMake");
+    if(!has&&lab&&make){ var first=box.querySelector("#ezState"); [lab,byId("ezIn"),byId("ezUse").parentNode,byId("ezMsg")].forEach(function(el){ box.insertBefore(el,first.nextSibling); first=el }) }
+  }
+  function mappe(){ var m=byId("mpPill"); if(m) m.classList.toggle("a10full",/\(/.test(m.textContent)) }
+  var due=0;
+  function run(){ due=0; try{ schedule(); protocol(); setup(); mappe() }catch(e){ console.error("a10",e) } }
+  new MutationObserver(function(){ if(!due) due=setTimeout(run,60) }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["hidden"]});
+  run();
+})();
+
 /* 10.0: Startbild erst entfernen, wenn die neue Startansicht wirklich aufgebaut ist (spätestens 4 s nach dem letzten Skript). */
 (function(){ var t0=Date.now(), iv=setInterval(function(){ var x=document.getElementById("s3X"), d=Date.now()-t0;
   if((x&&x.children.length&&d>=900)||d>4000){ clearInterval(iv); var b=document.getElementById("bootScreen"); if(b) b.remove() } },100) })();

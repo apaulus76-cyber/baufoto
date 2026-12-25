@@ -33,14 +33,14 @@ function ezStatus(){
   var box=document.createElement("div"); box.className="field ezbox";
   box.innerHTML='<h2 class="sec">Auf ein weiteres Gerät übertragen</h2>'+
     '<div class="help" id="ezState"></div>'+
-    '<div class="help">Damit iPad, Handy und Laptop gleich eingerichtet sind: Hier den Code erzeugen und auf dem anderen Gerät unten einfügen. Der Code enthält Adressen und Schlüssel. Nur an <b>eigene</b> Geräte schicken (z. B. AirDrop oder Mail an dich selbst), nie an andere. Die Kalender-Adresse ist nicht enthalten, weil sie nur auf einem Gerät stehen darf.</div>'+
+    '<div class="help">Damit iPad, Handy und Laptop gleich eingerichtet sind: Auf einem eingerichteten Gerät den Code erzeugen und auf dem neuen Gerät einfügen. Der Code enthält Adressen und Schlüssel. Nur an <b>eigene</b> Geräte schicken (z. B. AirDrop oder Mail an dich selbst), nie an andere. Die Kalender-Adresse ist nicht enthalten, weil sie nur auf einem Gerät stehen darf.</div>'+
     '<div class="acts"><button type="button" id="ezMake">Code erzeugen und kopieren</button></div>'+
     '<textarea id="ezOut" rows="3" readonly hidden style="width:100%;font-size:12px"></textarea>'+
     '<label for="ezIn" class="sub" style="margin-top:8px;display:block">Code von einem anderen Gerät einfügen</label>'+
     '<textarea id="ezIn" rows="3" style="width:100%;font-size:14px" placeholder="BAULOG1:…" autocapitalize="off" spellcheck="false"></textarea>'+
     '<div class="acts"><button type="button" id="ezUse" class="primary">Code übernehmen</button></div><div class="help" id="ezMsg"></div>';
   acts.parentNode.insertBefore(box,acts.nextSibling);
-  function state(){ var m=ezStatus(); $("ezState").innerHTML=m.length?'<span style="color:#b3261e">Auf diesem Gerät fehlt: '+esc(m.join(", "))+'.</span>':'Dieses Gerät ist vollständig eingerichtet.' }
+  function state(){ var m=ezStatus(); $("ezState").innerHTML=m.length?'<span style="color:#8a5300">Auf diesem Gerät fehlt noch: '+esc(m.join(", "))+'.</span>':'Dieses Gerät ist vollständig eingerichtet.' }
   state(); $("settingsBtn")&&$("settingsBtn").addEventListener("click",function(){ setTimeout(state,50) }); $("cfgSave").addEventListener("click",function(){ setTimeout(state,50) });
   $("ezMake").addEventListener("click",function(){
     if(!store.get("bf_key","")){ $("ezMsg").textContent="Auf diesem Gerät ist noch nichts eingerichtet, es gibt nichts zu übertragen."; return }
@@ -58,10 +58,10 @@ function ezStatus(){
   var _start=window.startNewProject;
   function warnNoTeams(){
     var box=$("projNewBox"); if(!box||box.hidden) return;
-    var w=$("pnNoTeams"); if(!w){ w=document.createElement("div"); w.id="pnNoTeams"; w.className="result bad"; box.insertBefore(w,box.firstChild) }
+    var w=$("pnNoTeams"); if(!w){ w=document.createElement("div"); w.id="pnNoTeams"; w.className="result warn"; box.insertBefore(w,box.firstChild) }
     var miss=!store.get("bf_nurl","");
     w.hidden=!miss;
-    if(miss) w.innerHTML="<b>Auf diesem Gerät kann BauLog keinen Teams-Kanal anlegen.</b> Die Adresse „Projekt in Teams anlegen“ fehlt in den Einstellungen dieses Geräts. Am schnellsten: auf dem Laptop unter Einstellungen „Code erzeugen“ und hier einfügen. „Nur auf diesem Gerät anlegen“ legt das Projekt ohne Teams an.";
+    if(miss) w.innerHTML="Teams ist auf diesem Gerät noch nicht eingerichtet. Das Projekt wird zunächst nur hier angelegt. Einrichten: Mehr → Einstellungen → Einrichtung.";
     var y=$("projNewYes"); if(y) y.textContent=miss?"Nur auf diesem Gerät anlegen":"Trotzdem anlegen";
   }
   new MutationObserver(warnNoTeams).observe($("projNewBox"),{attributes:true,attributeFilter:["hidden"]});

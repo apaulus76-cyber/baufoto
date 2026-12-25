@@ -200,7 +200,7 @@ function closeNote(){
 }
 function finishNote(){
   var n=nt.n; if(!n) return; ntxClose();
-  n.title=$("ntTitle").value.trim()||("Besprechung "+new Date(n.time).toLocaleDateString("de-DE"));
+  n.title=$("ntTitle").value.trim()||((n.pages[0]&&n.pages[0].tpl==="meeting"?"Besprechung ":"Notiz ")+new Date(n.time).toLocaleDateString("de-DE"));
   if(noteEmpty(n)){toast("Die Notiz ist leer. Schreibe etwas oder lösche sie.");return}
   var itvTxt=""; try{ itvTxt=ntTextForCopy() }catch(e){}
   var uploaded=Object.keys(n.up).length>0;
@@ -214,7 +214,7 @@ function renderNoteList(){
   if(!$("notes")||$("notes").hidden) return;
   $("notesTitle").textContent="Notizen · "+S.project;
   var mine=S.notes.filter(function(n){return n.project===S.project&&!n.deleted}).sort(function(a,b){return b.time-a.time});
-  if(!mine.length){$("noteList").innerHTML='<div class="empty">Noch keine Notizen in diesem Projekt. Tippe auf „+ Neue Notiz“ und schreibe mit Stift, Maus oder Tastatur.</div>';return}
+  if(!mine.length){$("noteList").innerHTML='<div class="empty">Noch keine Notizen in diesem Projekt. Wähle oben „Besprechung mitschreiben“ oder „Kurze Notiz“ und schreibe mit Stift, Maus oder Tastatur.</div>';return}
   $("noteList").innerHTML=mine.map(function(n){
     var done=n.ready&&noteAllUp(n);
     var b=n.fail?'<span class="badge f">Fehler</span>':S.current===n.id?'<span class="badge p">lädt…</span>':done?'<span class="badge u">im Team</span>':n.ready?'<span class="badge w">wartet</span>':'<span class="badge w">Entwurf</span>';
@@ -223,7 +223,7 @@ function renderNoteList(){
 }
 function newNote(loc,photoId,tpl){
   var d=new Date();
-  var n={id:"n"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),project:S.project,time:d.getTime(),title:"Besprechung "+d.toLocaleDateString("de-DE"),folder:"",pages:[noteBlank()],rev:1,ready:false,edited:false,up:{},fail:null,loc:loc||"",photoId:photoId||"",photoName:""};
+  var n={id:"n"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),project:S.project,time:d.getTime(),title:"Notiz "+d.toLocaleDateString("de-DE"),folder:"",pages:[noteBlank()],rev:1,ready:false,edited:false,up:{},fail:null,loc:loc||"",photoId:photoId||"",photoName:""};
   if(tpl&&NTPL[tpl]){ n.pages[0].tpl=tpl; n.title=NTPL[tpl].name+" "+d.toLocaleDateString("de-DE"); n.text=ntTplText(tpl,S.project); n.tplText=n.text; }
   if(photoId){var ph=photoById(photoId); if(ph){ n.photoName=jname(ph); n.title="Notiz zu "+ph.loc+" "+d.toLocaleDateString("de-DE"); }}
   S.notes.push(n); saveNote(n); openNote(n);

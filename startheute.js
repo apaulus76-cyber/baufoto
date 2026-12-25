@@ -84,11 +84,15 @@
     if(!empty) return bfProf().name?"":'<section><b>Profil fehlt.</b> Ohne deinen Namen bleibt die Unterschrift in Protokollen leer. <button type="button" class="small" data-s3="profile">Mein Profil eintragen</button></section>';
     var cfg=false; try{ cfg=!!getCfg() }catch(e){}
     var prof=(store.get("bf_profile",{})||{}).name;
+    /* 10.1: erledigte Schritte abhaken; Kasten verschwindet, wenn alles Nötige da ist oder man ihn ausblendet */
+    var hasPr=(S.projects||[]).concat(projects()).some(function(p){ return p&&p!=="Mein Projekt" });
+    if(store.get("bf_a10steps",false)||(hasPr&&prof)) return "";
+    function step(done,text,btn){ return '<li>'+(done?'<b style="color:#2E7D32">✓</b> ':"")+text+(done?"":btn)+'</li>' }
     return '<section><h2>Erste Schritte</h2><ol style="margin:0;padding-left:20px;line-height:2.6">'
-      +'<li>Projekt anlegen <button type="button" class="small primary" data-s3="newp">Neues Projekt</button></li>'
-      +'<li>Kunde und Ansprechpartner eintragen: Projekt links antippen, dann „Übersicht“</li>'
-      +'<li>'+(prof?"✓ ":"")+'Eigene Daten für Protokolle <button type="button" class="small" data-s3="profile">Mein Profil</button></li>'
-      +'<li>'+(cfg?"✓ ":"")+'Für das Team: Teams unter „Mehr → Einstellungen“ verbinden</li></ol></section>';
+      +step(hasPr,"Projekt anlegen ",'<button type="button" class="small primary" data-s3="newp">Neues Projekt</button>')
+      +'<li>Kunde und Ansprechpartner eintragen: Projekt antippen, dann „Übersicht“</li>'
+      +step(!!prof,"Eigene Daten für Protokolle ",'<button type="button" class="small" data-s3="profile">Mein Profil</button>')
+      +'<li>'+(cfg?'<b style="color:#2E7D32">✓</b> ':"")+'Für das Team (freiwillig): „Mehr → Einstellungen → Einrichtung“</li></ol><button type="button" class="small" data-a10="steps">Hinweis ausblenden</button></section>';
   }
   function html(){
     var x=data(), today=isoToday(), now=Date.now();
