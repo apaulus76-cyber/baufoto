@@ -1,1 +1,0 @@
-Update v183: Dateien einzeln hochladen, manifest.json zuletzt.
