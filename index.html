@@ -19,8 +19,8 @@
 <link rel="stylesheet" href="sachlich.css">
 <script src="theme.js"></script>
 <style>
-/* 9.9: Startbild verdeckt den Aufbau, bis die Ansicht fertig ist. Verschwindet spätestens nach 8 s von selbst. */
-#bootScreen{position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--bg,#f4f5f7);color:var(--text,#1c2733);font:16px system-ui,sans-serif;animation:bootaus 0s 8s forwards}
+/* 9.9: Startbild verdeckt den Aufbau, bis die Ansicht fertig ist. Verschwindet spätestens nach 60 s von selbst. */
+#bootScreen{position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--bg,#f4f5f7);color:var(--text,#1c2733);font:16px system-ui,sans-serif;animation:bootaus 0s 60s forwards}
 @keyframes bootaus{to{visibility:hidden}}
 </style>
 <title>BauLog</title>

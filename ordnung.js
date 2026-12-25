@@ -529,5 +529,6 @@
   document.head.appendChild(st);
 })();
 
-/* 9.9: alle Skripte sind geladen – Startbild entfernen */
-setTimeout(function(){ var b=document.getElementById("bootScreen"); if(b) b.remove(); },250);
+/* 10.0: Startbild erst entfernen, wenn die neue Startansicht wirklich aufgebaut ist (spätestens 4 s nach dem letzten Skript). */
+(function(){ var t0=Date.now(), iv=setInterval(function(){ var x=document.getElementById("s3X"), d=Date.now()-t0;
+  if((x&&x.children.length&&d>=900)||d>4000){ clearInterval(iv); var b=document.getElementById("bootScreen"); if(b) b.remove() } },100) })();
