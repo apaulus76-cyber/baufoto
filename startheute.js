@@ -69,6 +69,7 @@
       live(p,"ae").forEach(function(a){ if(a.st==="an Planung gesendet") wartet.push({kind:"sec",pr:p,id:"plan",t:a.n,wer:"Planung",m:+a.m||0}) });
       live(p,"gr").forEach(function(g){ if(g.st==="bestellt") wartet.push({kind:"sec",pr:p,id:"geraete",t:g.n,wer:"Auftragsbestätigung",m:+g.m||0}) });
     });
+    if(window.sendWaiting) sendWaiting(projects()).forEach(function(x){ wartet.push({kind:"send",pr:x.pr,id:x.id,t:"Rückmeldung zu "+x.n+(x.n===1?" Punkt":" Punkten"),wer:x.wer,m:x.m}) });
     return {termine:termine,faellig:faellig,wartet:wartet};
   }
   function box(title,rows,empty){
@@ -100,7 +101,7 @@
     var b=x.faellig.map(function(t){ var late=t.bis<today; return row("task",t.pr,t.id,t.t,(late?"überfällig seit "+de(t.bis):t.bis===today?"heute":"bis "+de(t.bis))+" · "+t.pr+(t.wer?" · "+t.wer:""),late,true) });
     var c=x.wartet.map(function(w){ var days=w.m?Math.floor((now-w.m)/864e5):0, late=w.kind==="plan"&&w.fr&&w.fr<today;
       return row(w.kind,w.pr,w.id,w.t,w.pr+(w.wer?" · "+w.wer:"")+(days>0?" · seit "+days+(days===1?" Tag":" Tagen"):"")+(late?" · Frist "+de(w.fr)+" überschritten":""),late,false) });
-    var home='<div class="s3-bar"><button type="button" class="primary" data-b4="neu" data-type="task">+ Aufgabe</button><button type="button" data-b4="neu" data-type="term">+ Termin</button><button type="button" data-v6a="note">+ Notiz</button><button type="button" data-v6a="cam">+ Foto</button><button type="button" data-v6a="meeting">Besprechung starten</button></div>'
+    var home='<div class="s3-bar"><button type="button" class="primary" data-b4="neu" data-type="task">+ Aufgabe</button><button type="button" data-v6a="note">+ Notiz</button><button type="button" data-v6a="cam">+ Foto</button></div>'
       +welcome()
       +((window.s3api.views||{}).table?window.s3api.views.table():"")
       +'<div class="s3-grid">'+box("Termine",a,"Keine Termine in den nächsten 7 Tagen.")+box("Fällig",b,"Nichts fällig in den nächsten 7 Tagen.")+box("Wartet auf",c,"Niemand schuldet dir eine Antwort.")+'</div>';
@@ -273,6 +274,7 @@
     if(a==="done"){ tkUpdate(pr,id,{status:"erledigt"}); try{ tkBar() }catch(x){} paint(); toast("Aufgabe erledigt."); return }
     go(pr);
     if(a==="task"){ try{ v6.tk.sel=id; v6.tk.m="list" }catch(x){} document.getElementById("tasksBtn").click(); return }
+    if(a==="send"){ pickProject(pr); window.sendOpen(); return }
     if(a==="term"){ document.getElementById("schedBtn").click(); return }
     if(a==="plan"){ pjOpen("rl"); return }
     if(a==="pj"){ pjOpen(id); return }

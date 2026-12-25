@@ -87,7 +87,7 @@ function renderStatus(){
   $("queueText").textContent=wait+" warten auf Upload · "+done+" hochgeladen"+(fail?" · "+fail+" mit Fehler":"")+(wait?" · App geöffnet lassen":"");
   $("retryBtn").hidden=!(fail||S.authFail);
   var al="";
-  if(!getCfg()) al+='<div class="alert">Upload ist noch nicht eingerichtet. Öffne „Einstellungen“ und trage Adresse und Schlüssel ein. Bis dahin bleiben die Fotos auf dem Gerät.</div>';
+  if(!getCfg()) al+='<div class="alert sn-upl">Upload ist noch nicht eingerichtet. Öffne „Einstellungen“ und trage Adresse und Schlüssel ein. Bis dahin bleiben die Fotos auf dem Gerät.</div>';
   if(S.authFail) al+='<div class="alert bad">Der Schlüssel wurde abgelehnt (401). Prüfe Adresse und Schlüssel in den Einstellungen.</div>';
   if(fail) al+='<div class="alert bad">'+fail+' Foto(s) oder Notiz(en) wurden vom Flow abgelehnt. Tippe auf ein Foto oder eine Notiz mit Fehler für Details.</div>';
   if(S.noDb) al+='<div class="alert">Dauerhaftes Speichern ist in diesem Browser nicht verfügbar (privater Modus?). Fotos gehen verloren, wenn du die Seite schließt.</div>';
