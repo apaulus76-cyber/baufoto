@@ -528,3 +528,6 @@
     +'';
   document.head.appendChild(st);
 })();
+
+/* 9.9: alle Skripte sind geladen – Startbild entfernen */
+setTimeout(function(){ var b=document.getElementById("bootScreen"); if(b) b.remove(); },250);
