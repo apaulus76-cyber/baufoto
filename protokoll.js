@@ -428,6 +428,10 @@ function pfOpen(){
   try{ d=raw?JSON.parse(raw):null }catch(e){ d=null }
   if(!d){ var dr=store.get("bf_protdraft|"+S.project,""); if(dr){ try{ d=protNorm(protParse(dr)) }catch(e){ d=null } } }
   pfSet(d||pfDefaults()); pf.dirty=false; pf.fromForm=false;
+  /* Einsatzadresse und Ansprechpartner stehen schon beim Projekt: leere Felder damit füllen */
+  try{ var kd=pjGet(S.project).kd||{};
+    if(!$("pfStr").value&&!$("pfPlz").value){ $("pfStr").value=kd.s||""; $("pfPlz").value=kd.o||"" }
+    if(!$("pfAP").value) $("pfAP").value=kd.ap||"" }catch(e){}
   $("protCopD").open=!!$("protJson").value.trim()&&!d;
 }
 function pfAfterDone(){

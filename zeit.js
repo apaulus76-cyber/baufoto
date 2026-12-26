@@ -40,8 +40,9 @@ function ztStop(save){
 /* ---------- Anzeige im Kopf und Erinnerung ---------- */
 function ztChip(){
   var r=ztRun(), c=$("ztChip");
-  if(!c){ if(!r) return; c=document.createElement("button"); c.type="button"; c.id="ztChip"; c.style.cssText="margin-left:8px;border:0;border-radius:16px;padding:6px 12px;font:600 14px system-ui;background:#1E7A3C;color:#fff;cursor:pointer"; var pb=$("projBtn"); pb.parentNode.appendChild(c); c.addEventListener("click",function(){ ov.tab="zeit"; ovOpen("zeit") }) }
-  if(!r){ c.hidden=true; return } c.hidden=false; var ms=Date.now()-r.s; c.textContent="● "+ztHm(ms)+" h · "+r.pr; c.style.background=ms>=36e5?"#B3261E":"#1E7A3C"; c.setAttribute("aria-label","Zeit läuft seit "+ztHm(ms)+" Stunden, Projekt "+r.pr+". Antippen für Zeit.");
+  if(!c){ if(!r) return; c=document.createElement("button"); c.type="button"; c.id="ztChip"; c.style.cssText="margin-left:8px;max-width:220px;min-width:0;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:0;border-radius:16px;padding:6px 12px;font:600 14px system-ui;background:#1E7A3C;color:#fff;cursor:pointer"; var pb=$("projBtn"); pb.parentNode.appendChild(c); c.addEventListener("click",function(){ ov.tab="zeit"; ovOpen("zeit") }) }
+  if(!r){ c.hidden=true; return } c.hidden=false; var ms=Date.now()-r.s; /* Steht das laufende Projekt ohnehin daneben, reicht auf schmalen Bildschirmen die Uhrzeit */
+  c.textContent="● "+ztHm(ms)+" h"+(r.pr===S.project&&window.innerWidth<1300?"":" · "+String(r.pr).split("/").pop().replace(/^Projekt /,"")); c.title=r.pr; c.style.background=ms>=36e5?"#B3261E":"#1E7A3C"; c.setAttribute("aria-label","Zeit läuft seit "+ztHm(ms)+" Stunden, Projekt "+r.pr+". Antippen für Zeit.");
 }
 function ztWarnHide(){ var w=$("ztWarn"); if(w) w.hidden=true }
 function ztCheck(){

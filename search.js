@@ -23,7 +23,7 @@ function srFind(q){
     if(hit(h)) out.push({type:"Foto",title:p.loc+" · "+new Date(p.time).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}),sub:srSnip(p.note||(p.pin?"Pin „"+p.pin.label+"“ im Plan „"+p.pin.planName+"“":""),terms),go:function(){ openModal(p) }});
   });
   tkList(pr).forEach(function(t){
-    if(hit(t.was+"\n"+(t.wer||"")+"\n"+t.status)) out.push({type:"Aufgabe",title:t.was,sub:(t.wer||"niemand")+" · bis "+(tkDate(t.bis)||"offen")+" · "+t.status,go:function(){ tkOpen() }});
+    if(hit(t.was+"\n"+(t.wer||"")+"\n"+t.status)) out.push({type:"Aufgabe",title:t.was,sub:(t.wer||"niemand")+" · "+(tkDate(t.bis)?"bis "+tkDate(t.bis):"ohne Termin")+" · "+t.status,go:function(){ tkOpen() }});
   });
   plansOf().forEach(function(p){
     if(hit(p.name)) out.push({type:"Plan",title:p.name,sub:pinsOf(p).length+" Pins",go:function(){ $("plans").hidden=false; plView(p) }});

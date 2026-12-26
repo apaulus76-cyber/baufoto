@@ -36,7 +36,9 @@
     D.kd=p.kd||{}; D.lf=p.lf||{};
     /* Techniker (rm.tech, mehrere Namen getrennt) */
     D.techs=[]; var tm={};
-    rooms.forEach(function(r){ r._t=splitNames(r.tech); r._t.forEach(function(n){ var k=nz(n); if(!tm[k]){ tm[k]={n:n,k:k,rooms:[]}; D.techs.push(tm[k]) } tm[k].rooms.push(r) }) });
+    /* Ohne Eintrag am Raum zählt der Kollege aus dem Montageplan */
+    var plan={}; try{ schLive(schGet(pr)).forEach(function(x){ if(x.mp==="m"&&x.mr&&x.wv) plan[nz(x.mr)]=x.wv }) }catch(e){}
+    rooms.forEach(function(r){ r._t=splitNames(r.tech); if(!r._t.length&&plan[nz(r.n)]) r._t=splitNames(plan[nz(r.n)]); r._t.forEach(function(n){ var k=nz(n); if(!tm[k]){ tm[k]={n:n,k:k,rooms:[]}; D.techs.push(tm[k]) } tm[k].rooms.push(r) }) });
     D.techs.sort(function(a,b){return a.n.localeCompare(b.n,"de")});
     D.crBy={}; cr.forEach(function(x){ D.crBy[nz(x.n)]=x });
     /* Termine */
@@ -55,7 +57,9 @@
     /* Geräte aus den Grundrissen (nur beim Erstellen, Raumname muss gleich lauten) */
     D.plan={};
     if(withPlan){ var keep=null, hadFv=false; try{ hadFv=typeof fv!=="undefined"; if(hadFv) keep=fv.f; fvObjRows().forEach(function(o){ if(!o.room) return; var k=nz(o.room); (D.plan[k]=D.plan[k]||[]).push((o.q>1?o.q+" x ":"")+o.name+(o.art?" · Art.-Nr. "+o.art:"")+(o.z?" · +"+o.z+" mm":"")) }) }catch(e){} finally{ try{ if(hadFv) fv.f=keep }catch(e2){} } }
-    D.devOf=function(r){ var d=lines(r.dev); if(d.length) return {l:d,src:""}; var g=D.plan[nz(r.n)]; return g&&g.length&&!D.dup(r)?{l:g,src:" (aus dem Grundriss, Raumname gleich)"}:{l:[],src:""} };
+    /* Geräteliste des Projekts, zugeordnet über den Raumnamen */
+    var gl={}; pjLive(D.p,"gr").forEach(function(x){ var k=nz(x.rm); if(!k) return; (gl[k]=gl[k]||[]).push([x.n,x.hs,x.typ,x.sn&&"SN "+x.sn,x.an&&"Anschlüsse: "+x.an].filter(Boolean).join(" · ")) });
+    D.devOf=function(r){ var d=lines(r.dev); if(d.length) return {l:d,src:""}; var l=gl[nz(r.n)]; if(l&&!D.dup(r)) return {l:l,src:" (aus der Geräteliste)"}; var g=D.plan[nz(r.n)]; return g&&g.length&&!D.dup(r)?{l:g,src:" (aus dem Grundriss, Raumname gleich)"}:{l:[],src:""} };
     D.apOf=function(r){ if(!r.ap) return null; return D.pplBy[r.ap]||{n:"nicht mehr in den Beteiligten",gone:true} };
     D.crit=crit(D);
     return D;
@@ -68,7 +72,7 @@
     add("Räume ohne Montagebeginn",rs.filter(function(r){return !r.ms}));
     add("Räume ohne Geräteangabe",rs.filter(function(r){return !D.devOf(r).l.length}));
     add("Räume ohne Materialangabe",rs.filter(function(r){return !lines(r.mat).length}));
-    add("Räume ohne Ansprechpartner",rs.filter(function(r){return !r.ap||D.apOf(r).gone}));
+    add("Räume ohne Ansprechpartner",rs.filter(function(r){return r.ap?D.apOf(r).gone:!D.kd.ap}));
     if(D.late.length) L.push("Überfällige Aufgaben ("+D.late.length+"): "+D.late.slice(0,6).map(function(t){return t.was+(t.wer?" ("+t.wer+")":"")+" bis "+tkDate(t.bis)}).join("; ")+(D.late.length>6?"; …":""));
     var ov=D.overlaps.map(function(q){ return (q[0].it.n||"Termin")+" und "+(q[1].it.n||"Termin")+" im Raum "+(q[0].room?q[0].room.n:UNS) }); if(ov.length) L.push("Terminüberschneidungen im selben Raum: "+ov.slice(0,5).join("; ")+(ov.length>5?"; …":""));
     var cf=D.sched.filter(function(x){return x.r.conflict}); if(cf.length) L.push("Termine mit Konflikt zum Vorgänger: "+cf.slice(0,6).map(function(x){return x.it.n||"Termin"}).join(", ")+(cf.length>6?", …":""));
@@ -97,6 +101,7 @@
   }
   function apLines(D){
     var L=[]; D.ppl.filter(function(x){return AP_ROLES.indexOf(x.r)>=0}).forEach(function(x){ L.push("- "+x.n+" ("+x.r+(x.f?", "+x.f:"")+")"+tel(x)+mail(x)) });
+    if(!L.length&&D.kd.ap) L.push("- "+D.kd.ap+" (Kunde)"+(D.kd.tel?" · Tel. "+D.kd.tel:""));
     if(D.lf.c) L.push("- Anlieferung: "+D.lf.c);
     return L.length?L:["- kein Ansprechpartner erfasst"];
   }
@@ -120,7 +125,7 @@
     L.push({t:"Raum: "+(r.n||"(ohne Namen)")+(r.fl?" ("+r.fl+")":""),b:1,g:6});
     L.push(P("Montagestart: "+(de(r.ms)||"offen")+(r.ds?" · Demontagestart: "+de(r.ds):"")));
     L.push(P("Techniker: "+(r._t.length?r._t.join(", "):"nicht zugeordnet")));
-    L.push(P("Ansprechpartner im Raum: "+(ap?ap.n+(ap.gone?"":(ap.r?" ("+ap.r+")":"")+tel(ap)+mail(ap)):"nicht erfasst")));
+    L.push(P("Ansprechpartner im Raum: "+(ap?ap.n+(ap.gone?"":(ap.r?" ("+ap.r+")":"")+tel(ap)+mail(ap)):(D.kd.ap?D.kd.ap+" (Ansprechpartner beim Kunden)"+(D.kd.tel?" · Tel. "+D.kd.tel:""):"nicht erfasst"))));
     var bes=[]; bes.push("Fußbodenheizung: "+(r.fb?"JA, Vorsicht beim Bohren":"nein")); if(r.ori) bes.push("Ausrichtung der Geräte: "+r.ori); if(r.bes) bes.push(r.bes); if(r.ds||r.dm){ bes.push("Altgerät bei Demontage: "+(r.dm||"nicht festgelegt")); if(r.dmi) bes.push(r.dmi) }
     L.push(P("Besonderheiten:")); bes.forEach(function(b){ L.push(P("  "+b)) });
     L.push(P("Geräte"+dv.src+":")); if(dv.l.length) dv.l.forEach(function(s){ L.push(P("  - "+s)) }); else L.push(P("  keine Angaben"));

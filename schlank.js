@@ -13,7 +13,9 @@
     +'#navSend{--ic:'+svg('<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>')+'}'
     /* Kopfzeile: eine Zeile; „Online“ und „Keine offenen Aufgaben“ sind der Normalfall und brauchen keinen Platz */
     +'@media (max-width:1099px){html[data-design="d"] body #v6pills .pill.p-on:not([data-v6a]),html[data-design="d"] body #v6pills [data-v6a=tasks]:not(.p-bad):not(.p-warn){display:none}}'
-    +'@media (min-width:700px){html[data-design="d"] body #v6pills{flex-wrap:nowrap;min-width:0}html[data-design="d"] body #v6pills>*{flex:0 0 auto;white-space:nowrap}}'
+    +'@media (min-width:700px){html[data-design="d"] body #v6pills{flex-wrap:nowrap;min-width:0}html[data-design="d"] body #v6pills>*{flex:0 0 auto;white-space:nowrap}'
+    /* Läuft die Zeit, weicht der Projektname, nicht die Statusfelder (sonst liegen sie übereinander) */
+    +'html[data-design="d"] body header .wrap #v6pills{flex-shrink:0}html[data-design="d"] body header .wrap>.row{min-width:0;flex:0 1 auto;overflow:hidden}html[data-design="d"] body header .wrap #projBtn{min-width:0;flex:1 1 40px}}'
     +'#snModal h3{margin:14px 0 4px;font-size:15px}#snModal h2 small{font-weight:400;opacity:.7;font-size:14px}.snseg{display:flex;gap:6px;margin-bottom:10px}.snseg button{flex:1;min-height:44px}.snseg button[aria-pressed=true]{background:#1e2a3a;color:#fff}'
     +'#snModal input:not([type=checkbox]),#snModal textarea{width:100%;box-sizing:border-box;min-height:44px;font:inherit;padding:6px 8px}'
     +'#snModal label.snrow{display:flex;flex-direction:row;gap:10px;align-items:center;min-height:44px;border-top:1px solid rgba(128,128,128,.2)}.snrow input{width:22px;height:22px;flex:none}.snrow small{display:block;opacity:.65}'
@@ -95,6 +97,9 @@
       +D+'body{padding-bottom:76px!important}'
       +D+'body:has(#plansBtn[aria-current=page]) #rail>#navMore#navMore{background:transparent!important;box-shadow:none!important}'
       +D+':is(#tasks,#plans,#notes,#floors,#sched,#doks,#protModal,#planView){bottom:calc(64px + env(safe-area-inset-bottom))!important}'
+      /* Auch die Eingabe-Fenster enden über der unteren Leiste, sonst liegen „Schließen“ und „Speichern“ dahinter */
+      +D+'body .modal{bottom:calc(64px + env(safe-area-inset-bottom))!important}'
+      +D+'body #ztAsk{bottom:calc(72px + env(safe-area-inset-bottom))!important}'
       +D+'#v6more{top:auto!important;bottom:calc(70px + env(safe-area-inset-bottom))!important}'
       +D+'body #rail>#navStart{order:1}'+D+'body #rail>#navHome{order:2}'+D+'body #rail>#tasksBtn{order:3}'
       +'#rail button,#rail button *{font-size:11px!important;letter-spacing:0!important}'

@@ -33,7 +33,7 @@
     var seen={}, out=[];
     function add(n){ n=String(n||"").trim(); if(n&&!seen[low(n)]){ seen[low(n)]=1; out.push(n) } }
     var p=people();
-    if(st.type==="gewerk"){ tasks().forEach(function(t){ add(t.wer) }); events().forEach(function(e){ add(e.g); add(e.wv) }); p.project.forEach(function(x){ if(!isOurs(x)) add(x.n) }) }
+    if(st.type==="gewerk"){ tasks().forEach(function(t){ add(t.wer) }); pinDefects().forEach(function(t){ add(t.wer) }); events().forEach(function(e){ add(e.g); add(e.wv) }); p.project.forEach(function(x){ if(!isOurs(x)) add(x.n) }) }
     else if(st.type==="kollege"){ p.team.forEach(function(x){ add(x.n) }); p.project.forEach(function(x){ if(isOurs(x)) add(x.n) }) }
     else { p.project.forEach(function(x){ if(!isOurs(x)) add(x.n) }) }
     return out;
@@ -46,8 +46,12 @@
     var w=low(it.wer); if(!w) return false;
     return w===who||customerNames().indexOf(w)>=0||/^(kunde|praxis|bauherr)$/.test(w);
   }
+  /* Offene Mängel aus Plan-Pins gehören in dieselbe Liste wie die Mängel-Aufgaben */
+  function pinDefects(){ try{ return mgAll(S.project).filter(function(m){ return m.src==="pin"&&m.st!=="erledigt" }).map(function(m){
+      return {kind:"task",id:"p:"+m.id,t:"Mangel "+(m.ort?m.ort+": ":"")+(m.label&&m.label!==m.text&&!/^Pin( \d+)?$/.test(m.label)?m.label+" – ":"")+m.text,wer:m.wer||"",bis:m.bis||"",late:tkIsoLate(m.bis),blocked:false} }) }catch(e){ return [] } }
   function items(){
     var l=tasks().map(function(t){ return {kind:"task",id:"t:"+t.id,t:t.was,wer:t.wer||"",bis:t.bis||"",late:tkIsoLate(t.bis),blocked:t.status==="blockiert"} })
+      .concat(pinDefects())
       .concat(events().map(function(e){ return {kind:"event",id:e.id,t:e.t,a:e.a,b:e.b,g:e.g,wv:e.wv} }));
     l.forEach(function(it){ it.sel=st.on[it.id]?true:st.off[it.id]?false:preset(it) });
     return l;
@@ -133,7 +137,7 @@
     var p=picked(); if(!p.all.length&&!note()&&!chosenPhotos().length){ st.msg="Bitte mindestens einen Punkt, ein Foto oder einen Text wählen."; paint(); return }
     st.busy=true; st.msg="Erstelle PDF …"; paint();
     pdf().then(function(b){
-      var base=(S.project+"_"+headings().title).replace(/[^\wäöüÄÖÜß-]+/g,"_").slice(0,60)+"_"+isoToday();
+      var base=(S.project.replace("/Projekt ","_")+"_"+headings().title).replace(/[^\wäöüÄÖÜß-]+/g,"_").slice(0,90)+"_"+isoToday();
       var files=[new File([b],base+".pdf",{type:"application/pdf"})];
       if(p.events.length) files.push(new File([ics(p.events)],base+".ics",{type:"text/calendar"}));
       st.files=files; st.busy=false; st.msg="Fertig: "+files.map(function(f){ return f.name }).join(", "); paint();

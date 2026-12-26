@@ -4,7 +4,7 @@
 /* ---------- Notizen (Handschrift, mehrere Seiten) ---------- */
 var NCOLS=["#111111","#1a4fd8","#d12b2b","#1e8a3c","#e08a00","#ffe100"];
 var NCOLN=["Schwarz","Blau","Rot","Grün","Orange","Gelb"];
-var NW=[2,3.5,6], PH=1.4142, EXPORT_W=1654;
+var NW=[2.4,3.8,6.5], PH=1.4142, EXPORT_W=2000;
 var nt={sel:{strokes:[],imgs:[],pg:-1},op:null,n:null,pg:0,tool:"pen",col:0,zoom:1,undo:[],redo:[],cur:null,erase:null,pan:null,penSeen:!!store.get("bf_penseen",false),saveT:null};
 function noteBlank(){return {paper:"blank",strokes:[]}}
 function paintPaper(ctx,W,H,paper){
@@ -17,11 +17,19 @@ function paintPaper(ctx,W,H,paper){
   ctx.stroke();
   if(paper==="lined"){ ctx.strokeStyle="#e8a9a9"; ctx.beginPath(); ctx.moveTo(W*0.09,0); ctx.lineTo(W*0.09,H); ctx.stroke(); }
 }
-function strokeSeg(ctx,W,s,i){
-  var lw=s.w*W/1000, a=s.pts[i-1], b=s.pts[i];
-  var f=0.55+0.9*(((a[2]||0.5)+(b[2]||0.5))/2);
-  ctx.strokeStyle=NCOLS[s.c]; ctx.lineCap="round"; ctx.lineJoin="round"; ctx.lineWidth=lw*f;
-  ctx.beginPath(); ctx.moveTo(a[0]*W,a[1]*W); ctx.lineTo(b[0]*W,b[1]*W); ctx.stroke();
+/* Stift glätten: Zittern leicht herausrechnen, Druck beruhigen, Stücke als weiche Bögen verbinden (statt eckiger Einzelstriche) */
+function smoothPts(P){
+  var n=P.length; if(n<3) return P;
+  var out=P.slice(), k, i;
+  for(k=0;k<2;k++){ var src=out; out=src.slice(); for(i=1;i<n-1;i++) out[i]=[(src[i-1][0]+2*src[i][0]+src[i+1][0])/4,(src[i-1][1]+2*src[i][1]+src[i+1][1])/4,((src[i-1][2]||.5)+2*(src[i][2]||.5)+(src[i+1][2]||.5))/4] }
+  return out;
+}
+/* Bogen um Punkt i: von der Mitte davor zur Mitte danach (an den Enden bis zum Endpunkt) */
+function strokeSeg(ctx,W,s,i,P){
+  P=P||s.pts; var a=P[i-1], b=P[i], c=P[i+1]||b;
+  var x0=i>1?(a[0]+b[0])/2:a[0], y0=i>1?(a[1]+b[1])/2:a[1], x1=(b[0]+c[0])/2, y1=(b[1]+c[1])/2;
+  ctx.strokeStyle=NCOLS[s.c]; ctx.lineCap="round"; ctx.lineJoin="round"; ctx.lineWidth=s.w*W/1000*(0.8+0.5*(b[2]||0.5));
+  ctx.beginPath(); ctx.moveTo(x0*W,y0*W); ctx.quadraticCurveTo(b[0]*W,b[1]*W,x1*W,y1*W); ctx.stroke();
 }
 function drawStroke(ctx,W,s){
   if(!s.pts.length) return;
@@ -35,7 +43,8 @@ function drawStroke(ctx,W,s){
   if(s.pts.length===1){
     ctx.fillStyle=NCOLS[s.c]; ctx.beginPath(); ctx.arc(s.pts[0][0]*W,s.pts[0][1]*W,s.w*W/2000,0,Math.PI*2); ctx.fill(); return;
   }
-  for(var j=1;j<s.pts.length;j++) strokeSeg(ctx,W,s,j);
+  var P=s.snapped?s.pts:smoothPts(s.pts);
+  for(var j=1;j<P.length;j++) strokeSeg(ctx,W,s,j,P);
 }
 var NIMG={};
 function nImg(im){
@@ -135,7 +144,7 @@ function noteBlob(n,i){
   var c=document.createElement("canvas"); c.width=EXPORT_W; c.height=Math.round(EXPORT_W*PH);
   return Promise.all((n.pages[i].imgs||[]).map(nImgP)).then(function(){
     paintPage(c.getContext("2d"),c.width,n.pages[i]);
-    return canvasBlob(c,0.88);
+    return canvasBlob(c,0.93);
   });
 }
 var ncv=$("ntCv"), nx=ncv.getContext("2d"), nstage=$("ntStage");
@@ -311,7 +320,7 @@ ncv.addEventListener("pointermove",function(e){
   var s=nt.cur; if(!s||s.snapped) return;
   clearTimeout(nt.snapT); if($("ntShape").checked) nt.snapT=setTimeout(ntSnap,600);
   var evs=(e.getCoalescedEvents&&e.getCoalescedEvents().length)?e.getCoalescedEvents():[e];
-  evs.forEach(function(ev){ s.pts.push(ntPoint(ev,ntPressure(ev))); if(s.t==="pen") strokeSeg(nx,ncv.width,s,s.pts.length-1); });
+  evs.forEach(function(ev){ s.pts.push(ntPoint(ev,ntPressure(ev))); if(s.t==="pen"&&s.pts.length>2) strokeSeg(nx,ncv.width,s,s.pts.length-2); });
   if(s.t==="hl") redrawNote(s);
 });
 function ntEnd(e){
@@ -650,7 +659,7 @@ function shapeFit(pts){
   var P=pts.map(function(p){return [p[0],p[1]]}); if(P.length<8) return null;
   var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,L=0;
   P.forEach(function(p,i){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1]); if(i) L+=shDist(P[i-1],p)});
-  var w=x1-x0, h=y1-y0, diag=Math.hypot(w,h); if(L<0.06||diag<0.03) return null;
+  var w=x1-x0, h=y1-y0, diag=Math.hypot(w,h); if(L<0.12||diag<0.1) return null;   /* Buchstaben bleiben Buchstaben: erst ab ca. 2 cm eine Form */
   var a=P[0], b=P[P.length-1], chord=shDist(a,b);
   if(chord>0.85*L){   // fast gerade
     var dx=b[0]-a[0], dy=b[1]-a[1], l=chord||1e-9, mx=0;

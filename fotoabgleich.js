@@ -16,6 +16,8 @@ function fmMove(p,nl){
   fmTomb(p.project,p.loc,p.base,true); fmTomb(p.project,nl,p.base,false);
   if(!(p.up&&p.up.jpg)&&!(p.vk&&p.vk.jpg)) return;   /* nie gesendet: in Teams liegt nichts Altes */
   var q=fmQ();
+  /* Zurück in einen früheren Ort: dort darf nichts mehr gelöscht werden, sonst verschwindet das neu gesendete Foto */
+  q=q.filter(function(e){ return !(e.pr===p.project&&e.base===p.base&&e.from===nl) });
   q.forEach(function(e){ if(e.pr===p.project&&e.base===p.base) e.to=nl });
   q.push({pr:p.project,from:p.loc,to:nl,base:p.base,t:Date.now(),nt:0});
   store.set("bf_locmove",q);

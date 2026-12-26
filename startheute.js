@@ -97,7 +97,7 @@
   }
   function html(){
     var x=data(), today=isoToday(), now=Date.now();
-    var a=x.termine.map(function(e){ return row("term",e.pr,"",e.t,(e.d===today?"heute":de(e.d))+(e.s?" "+e.s:"")+(e.pr?" · "+e.pr:""),false,false) });
+    var a=spans(x.termine.map(function(e){ return {d:e.d,t:e.t,s:e.s,pr:e.pr} })).map(function(e){ return row("term",e.pr,"",e.t,(e.d===today?"heute":de(e.d))+(e.e?" bis "+de(e.e):"")+(e.s?" "+e.s:"")+(e.pr?" · "+e.pr:""),false,false) });
     var b=x.faellig.map(function(t){ var late=t.bis<today; return row("task",t.pr,t.id,t.t,(late?"überfällig seit "+de(t.bis):t.bis===today?"heute":"bis "+de(t.bis))+" · "+t.pr+(t.wer?" · "+t.wer:""),late,true) });
     var c=x.wartet.map(function(w){ var days=w.m?Math.floor((now-w.m)/864e5):0, late=w.kind==="plan"&&w.fr&&w.fr<today;
       return row(w.kind,w.pr,w.id,w.t,w.pr+(w.wer?" · "+w.wer:"")+(days>0?" · seit "+days+(days===1?" Tag":" Tagen"):"")+(late?" · Frist "+de(w.fr)+" überschritten":""),late,false) });
@@ -130,21 +130,23 @@
     function busy(n){ try{ return tkList(n).some(function(t){ return t.status!=="erledigt" }) }catch(e){ return false } }
     var pins=list.filter(function(n){ return !parentOf(n,list)&&(starred.indexOf(n)>=0||busy(n)||list.some(function(k){ return parentOf(k,list)===n&&busy(k) })) });
     var kids={}; list.forEach(function(n){ var k=parentOf(n,list); if(k) (kids["_"+k]=kids["_"+k]||[]).push(n) });
-    function folder(n){ return !parentOf(n,list)&&(/^\d/.test(n)||/^apps$/i.test(n)||n.indexOf("/")>=0) }
+    /* Kundenprojekte ("Kunde/Projekt …") sind echte Projekte, keine sonstigen Ordner */
+    function folder(n){ return !parentOf(n,list)&&!/\/Projekt /.test(n)&&(/^\d/.test(n)||/^apps$/i.test(n)||n.indexOf("/")>=0) }
     var rest=list.filter(function(n){ return pins.indexOf(n)<0&&!folder(n)&&!parentOf(n,list) }), other=list.filter(function(n){ return pins.indexOf(n)<0&&folder(n) });
     function item(pr,label){
         var o=!!exp["_"+pr], sub=kids["_"+pr]||[];
-        var text=esc(label||pr)+(sub.length?" ("+sub.length+(sub.length===1?" Projekt)":" Projekte)"):"")+(label&&pins.indexOf(pr)>=0?" ★":"");
+        var text=esc(label||pr)+(sub.length?" ("+sub.length+(sub.length===1?" Projekt)":" Projekte)"):"")+(label&&parentOf(pr,list)&&pins.indexOf(pr)>=0?" ★":"");
         return '<div class="s3-p" data-name="'+esc([pr].concat(sub).join(" ").toLowerCase())+'">'+node("toggle",pr,"",(o?"▾ ":"▸ ")+text,sel&&sel.pr===pr,' aria-expanded="'+o+'"')
           +(o?'<div class="s3-kids">'+sub.map(function(n){ return item(n,n.slice(pr.length+1)) }).join("")+SEC.map(function(c){
               var on=sel&&sel.pr===pr&&sel.sec===c[0], h=node("sec",pr,c[0],c[1],on&&!sel.rid);
               if(c[0]==="raum"&&on) h+='<div class="s3-kids">'+live(pr,"rm").map(function(r){ return node("room",pr,esc(r.id),esc(r.n||"Raum"),sel.rid===r.id) }).join("")+'</div>';
               return h }).join("")+'</div>':"")+'</div>';
     }
+    function nice(n){ return n.replace(/\/Projekt /," · ") }
     function group(key,title,items,openDefault){
       if(!items.length) return "";
       var o=grp[key]===undefined?openDefault:grp[key];
-      return '<div class="s3-g" data-open="'+o+'"><button type="button" data-s3="group" data-id="'+key+'" data-o="'+o+'" aria-expanded="'+o+'" style="opacity:.7">'+(o?"▾ ":"▸ ")+title+" ("+items.length+')</button><div class="s3-items"'+(o?"":" hidden")+'>'+items.map(function(n){ return item(n) }).join("")+'</div></div>';
+      return '<div class="s3-g" data-open="'+o+'"><button type="button" data-s3="group" data-id="'+key+'" data-o="'+o+'" aria-expanded="'+o+'" style="opacity:.7">'+(o?"▾ ":"▸ ")+title+" ("+items.length+')</button><div class="s3-items"'+(o?"":" hidden")+'>'+items.map(function(n){ return item(n,nice(n)===n?"":nice(n)) }).join("")+'</div></div>';
     }
     return '<nav class="s3-tree'+(showTree?" s3-show":"")+'" aria-label="Projektbaum" style="border:1px solid rgba(128,128,128,.25);border-radius:10px;background:var(--surface,#fff)">'
       +'<button type="button" class="primary" data-b4="neu" style="text-align:center">+ Neu</button>'
@@ -152,6 +154,12 @@
       +'<input type="search" data-s3f name="projektfilter" autocomplete="off" data-lpignore="true" data-1p-ignore readonly placeholder="Projekt suchen …" aria-label="Projekt suchen" value="'+esc(filter)+'">'
       +group("mine","Meine Projekte",pins,true)+group("all",pins.length?"Weitere Projekte":"Projekte",rest,!pins.length)+group("other","Sonstige Ordner",other,false)+'</nav>';
   }
+  /* Mehrtägige Vorgänge einmal mit Zeitraum zeigen statt einmal je Tag (Lücken durch Wochenende/Feiertag zählen mit) */
+  function spans(l){ var last={}, out=[];
+    l.forEach(function(e){ var k="_"+(e.pr||"")+"|"+e.t+"|"+e.s, x=last[k];
+      if(x&&(Date.parse(e.d)-Date.parse(x.e||x.d))<=4*864e5){ if(e.d!==x.d) x.e=e.d; return }
+      out.push(last[k]={d:e.d,t:e.t,s:e.s,pr:e.pr}) });
+    return out }
   function dl(pairs){ var f=pairs.filter(function(p){ return p[1] }); if(!f.length) return '<div class="s3-empty">Noch nichts erfasst.</div>';
     return '<dl>'+f.map(function(p){ return '<dt>'+p[0]+'</dt><dd>'+esc(p[1])+'</dd>' }).join("")+'</dl>' }
   function card(t,body){ return '<section><h2>'+t+'</h2>'+body+'</section>' }
@@ -205,7 +213,7 @@
         +card("Kontakt",contacts(pr,p))
         +card("Kunde",dl([["Kunde",kd.k],["Straße",kd.s],["Ort",kd.o]])+edit(pr,"ob","Kunde bearbeiten"))
         +card("Anlieferung",dl([["Liefertermin",full(lf.d)],["Ansprechpartner",lf.c],["Zufahrt / Parken",lf.p],["Aufzug",lf.a],["Lager",lf.l],["Sonstiges",lf.nt]])+node("sec",pr,"liefer","Anlieferblatt öffnen",false,' class="small"'))
-        +card("Nächste Termine",te.length?te.slice(0,5).map(function(e){ return row("term",pr,"",e.t,de(e.d)+(e.s?" "+e.s:""),false,false) }).join(""):'<div class="s3-empty">Keine Termine.</div>')
+        +card("Nächste Termine",te.length?spans(te).slice(0,5).map(function(e){ return row("term",pr,"",e.t,de(e.d)+(e.e?" bis "+de(e.e):"")+(e.s?" "+e.s:""),false,false) }).join(""):'<div class="s3-empty">Keine Termine.</div>')
         +card("Offene Aufgaben",op.length?op.map(function(t){ var d=/^\d{4}-\d{2}-\d{2}$/.test(t.bis||"")?"bis "+de(t.bis):(t.bis||""); return row("task",pr,t.id,t.was,[d,t.wer,t.status!=="offen"?t.status:""].filter(Boolean).join(" · "),tkIsoLate(t.bis),true) }).join(""):'<div class="s3-empty">Keine offenen Aufgaben.</div>')
         +card("Wartet auf",wa.length?wa.map(function(w){ return row(w.kind,pr,w.id,w.t,w.wer,false,false) }).join(""):'<div class="s3-empty">Nichts offen.</div>')
         +'</div>';
@@ -248,7 +256,10 @@
     var h; try{ h=html() }catch(e){ console.error("s3", e); return }
     var x=document.getElementById("s3X");
     if(!x){ x=document.createElement("div"); x.id="s3X" }
-    if(el.firstChild!==x) el.insertBefore(x,el.firstChild);
+    /* „Jetzt dran“ und „Meine Woche“ bleiben darüber: gleich hinter sie setzen, egal was sonst noch oben eingefügt wurde */
+    var kopf=document.getElementById("wk8")||document.getElementById("jt");
+    if(kopf&&kopf.parentNode===el){ if(kopf.nextSibling!==x) el.insertBefore(x,kopf.nextSibling) }
+    else if(el.firstChild!==x) el.insertBefore(x,el.firstChild);
     if(x._h!==h&&!x.contains(document.activeElement&&document.activeElement.matches("input,select,textarea")?document.activeElement:null)){
       var t=x.querySelector(".s3-tree"), top=t?t.scrollTop:0; x._h=h; x.innerHTML=h; var t2=x.querySelector(".s3-tree"); if(t2) t2.scrollTop=top; applyFilter(x) }
     cleanFilter(x);

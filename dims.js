@@ -120,17 +120,22 @@ function compositeCanvas(img,dims,max,k,loupes,ext,strokes){
   return c;
 }
 /* Freihand-Striche: Punkte als Anteil der Fotobreite/-höhe (dürfen im erweiterten Rand liegen), Dicke als Anteil der Fotobreite */
-var DCOL=["#e11d1d","#ffd600","#ffffff","#111111","#1a4fd8","#1e8a3c"], DW=[0.0025,0.005,0.009];
+var DCOL=["#e11d1d","#ffd600","#ffffff","#111111","#1a4fd8","#1e8a3c"], DW=[0.0038,0.0065,0.011];
 function drawStrokes(ctx,W,H,list){
   if(!list||!list.length) return;
   ctx.save(); ctx.lineCap="round"; ctx.lineJoin="round";
   list.forEach(function(s){
     if(!s.p||!s.p.length) return;
-    ctx.strokeStyle=s.c; ctx.fillStyle=s.c; ctx.lineWidth=Math.max(1.5,s.w*W);
-    if(s.p.length===1){ ctx.beginPath(); ctx.arc(s.p[0][0]*W,s.p[0][1]*H,ctx.lineWidth/2,0,Math.PI*2); ctx.fill(); return }
-    ctx.beginPath(); ctx.moveTo(s.p[0][0]*W,s.p[0][1]*H);
-    for(var i=1;i<s.p.length-1;i++){ var mx=(s.p[i][0]+s.p[i+1][0])/2*W, my=(s.p[i][1]+s.p[i+1][1])/2*H; ctx.quadraticCurveTo(s.p[i][0]*W,s.p[i][1]*H,mx,my) }
-    var l=s.p[s.p.length-1]; ctx.lineTo(l[0]*W,l[1]*H); ctx.stroke();
+    var lw=Math.max(2,s.w*W), P=smoothPts(s.p);
+    function path(){
+      ctx.beginPath(); ctx.moveTo(P[0][0]*W,P[0][1]*H);
+      if(P.length===1) ctx.lineTo(P[0][0]*W+0.01,P[0][1]*H);
+      for(var i=1;i<P.length-1;i++){ var mx=(P[i][0]+P[i+1][0])/2*W, my=(P[i][1]+P[i+1][1])/2*H; ctx.quadraticCurveTo(P[i][0]*W,P[i][1]*H,mx,my) }
+      var l=P[P.length-1]; if(P.length>1) ctx.lineTo(l[0]*W,l[1]*H); ctx.stroke();
+    }
+    /* Kontrastrand, damit die Linie auf jedem Foto lesbar bleibt */
+    ctx.strokeStyle=/^#(fff|ffd600)/i.test(s.c)?"rgba(0,0,0,.7)":"rgba(255,255,255,.85)"; ctx.lineWidth=lw*1.6; path();
+    ctx.strokeStyle=s.c; ctx.lineWidth=lw; path();
   });
   ctx.restore();
 }
@@ -370,8 +375,13 @@ cv.addEventListener("pointermove",function(e){
   var g=ed.drag; if(!g) return;
   if(g.part==="pan"){stage.scrollLeft-=e.clientX-g.x;stage.scrollTop-=e.clientY-g.y;g.x=e.clientX;g.y=e.clientY;return}
   if(g.part==="draw"){
-    var dq=pt(e,true), lp0=ed.dtmp.p[ed.dtmp.p.length-1];
-    if(Math.hypot((dq.x-lp0[0])*dq.w,(dq.y-lp0[1])*dq.h)>2){ ed.dtmp.p.push([Math.round(dq.x*10000)/10000,Math.round(dq.y*10000)/10000]); redraw() }
+    /* alle Zwischenpunkte des Stifts mitnehmen, sonst werden schnelle Bögen eckig */
+    var evs=(e.getCoalescedEvents&&e.getCoalescedEvents().length)?e.getCoalescedEvents():[e], neu=false;
+    evs.forEach(function(ev){
+      var dq=pt(ev,true), lp0=ed.dtmp.p[ed.dtmp.p.length-1];
+      if(Math.hypot((dq.x-lp0[0])*dq.w,(dq.y-lp0[1])*dq.h)>1.2){ ed.dtmp.p.push([Math.round(dq.x*10000)/10000,Math.round(dq.y*10000)/10000]); neu=true }
+    });
+    if(neu) redraw();
     return;
   }
   if(g.part==="lnew"||g.part==="lmove"||g.part==="lsrc"){

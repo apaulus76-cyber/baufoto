@@ -19,7 +19,7 @@
   function openSheet(html,onClick){
     closeSheet(); var s=document.createElement("div"); s.id="sqSheet"; s.setAttribute("role","dialog");
     s.style.cssText="position:fixed;left:8px;right:8px;bottom:8px;z-index:9000;background:var(--surface,#fff);border:1px solid var(--line,#d5dee9);border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.25);padding:12px;max-width:560px;margin:0 auto;font:inherit;pointer-events:none";
-    s.innerHTML=html; [].forEach.call(s.querySelectorAll("button,input,select"),function(x){ x.style.pointerEvents="auto" }); document.body.appendChild(s); s.addEventListener("click",function(e){ var b=e.target.closest("[data-sq]"); if(b) onClick(b.getAttribute("data-sq"),s) }); return s;
+    s.innerHTML=html; [].forEach.call(s.querySelectorAll("button,input,select"),function(x){ x.style.pointerEvents="auto" }); document.body.appendChild(s); s.addEventListener("focusin",function(){ clearTimeout(sheetT) }); s.addEventListener("click",function(e){ var b=e.target.closest("[data-sq]"); if(b) onClick(b.getAttribute("data-sq"),s) }); return s;
   }
   var BTN='border:1px solid var(--line,#d5dee9);border-radius:12px;padding:10px 12px;min-height:46px;font:inherit;font-weight:600;background:var(--surface,#fff);color:inherit;flex:1;';
   function tag(p,label,text){
@@ -38,7 +38,7 @@
         if(a==="x") return closeSheet(); if(a==="off"){ store.set("bf_sqoff",true); closeSheet(); return toast("Schnellmodus aus. Wieder einschalten im Cockpit unter „Befehl“.") }
         if(a==="mg"){ if(mgOff()) return;
           var was="Mangel "+(loc?loc+": ":"")+(txt||"siehe Foto"), t=tkAdd(pr,{was:was,wer:wer,bis:bis?plus(+bis):"",src:"app"});
-          if(t){ tkUpdate(pr,t.id,{mg:1,fv:p.id,lc:loc}); return tag(p,"Mangel",txt).then(function(){ closeSheet(); toast("Mangel angelegt."); try{ if(!document.getElementById("tasks").hidden) tkRender() }catch(e){} }) }
+          if(t){ tkUpdate(pr,t.id,{mg:1,fv:p.id,lc:loc}); var alt=p.note||""; return tag(p,"Mangel",txt).then(function(){ closeSheet(); toast("Mangel angelegt."); if(window.jtUndo) jtUndo("Mangel angelegt",function(){ tkUpdate(pr,t.id,{del:true}); p.note=alt; try{ bumpRev(p) }catch(e){} p.up.json=false; savePhoto(p).then(function(){ try{ renderList() }catch(e){} }) }); try{ if(!document.getElementById("tasks").hidden) tkRender() }catch(e){} }) }
           return toast("Mangel gibt es schon (gleicher Text und Zuständiger).") }
         var l=a==="fo"?"Fortschritt":"Lieferung"; Promise.all(ps.map(function(q){ return tag(q,l,txt) })).then(function(){ closeSheet(); toast(l+" vermerkt.") });
       });
@@ -55,7 +55,7 @@
     var before={}; S.photos.forEach(function(p){ before[p.id]=1 }); var pr=S.project, r=o.apply(this,arguments);
     return Promise.resolve(r).then(function(x){ try{
       var ps=S.photos.filter(function(p){ return !before[p.id]&&p.project===pr&&!p.deleted }); if(!ps.length) return x;
-      if(vnWait&&Date.now()-vnWait.t<180000&&vnWait.pr===pr){ var w=vnWait; vnWait=null; nachSheet(ps,w) } else if(!sqOff()&&ps.length<=4) shortSheet(ps);
+      if(vnWait&&Date.now()-vnWait.t<180000&&vnWait.pr===pr){ var w=vnWait; vnWait=null; nachSheet(ps,w) } else if((!sqOff()||Date.now()-(window.bfFotoBlatt||0)<180000)&&ps.length<=4&&!ps[0].pin){ window.bfFotoBlatt=0; shortSheet(ps) }   /* Foto an einem Plan-Pin ist schon zugeordnet */
     }catch(e){} return x });
   };
   /* Aufgabenliste: Nachfoto-Knopf, Kennzeichnung, PDF-Knopf */

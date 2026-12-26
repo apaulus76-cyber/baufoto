@@ -46,10 +46,24 @@
   }
 
   /* ---------- Zerlegen ---------- */
+  /* Ein Absatz mit mehreren Sätzen wird satzweise gelesen. Nicht getrennt wird nach Zahlen (Datum, „1. OG“) und Abkürzungen;
+     kurze Nachsätze („Bis Freitag.“, „Das …“) bleiben beim Satz davor. */
+  var ABK=/^(bzw|inkl|exkl|evtl|ggf|max|min|str|usw|etc|zzgl|abzgl|ca|nr|dr|hr|fr|herr|tel|std|stk|pos|abs|bez|vgl|sog|gem|lt)$/i;
+  function sentences(line){
+    if(/^notiz\b/i.test(line)) return [line];
+    var re=/([A-Za-zÄÖÜäöüß]{3,}|\d{4}|\))([.!?])\s+(?=[A-ZÄÖÜ])/g, out=[], a=0, m;
+    while((m=re.exec(line))){ if(m[2]==="."&&ABK.test(m[1])) continue; var cut=m.index+m[1].length+1; out.push(line.slice(a,cut)); a=cut }
+    out.push(line.slice(a));
+    return out.reduce(function(l,s){
+      s=s.trim(); if(!s) return l;
+      if(l.length&&(s.split(/\s+/).length<3||/^(Bis|Und|Das|Dies|Diese|Dieser|Er|Sie|Es|Dafür|Dazu|Dabei|Danach|Sonst|Aber|Weil|Damit)\b/.test(s))) l[l.length-1]+=" "+s; else l.push(s);
+      return l;
+    },[]);
+  }
   function ftSplit(text){
     var raw=nz(text).replace(/\r\n?/g,"\n").replace(/[   ]/g," "), parts=[];
-    raw.split(/\n+|;/).forEach(function(line){
-      line=line.replace(/^[\s•*\-–>]+/,"").replace(/\s+/g," ").trim(); if(!line) return;
+    var lines=[]; raw.split(/\n+|;/).forEach(function(l){ l=l.replace(/^[\s•*\-–>]+/,"").replace(/\s+/g," ").trim(); if(l) lines.push.apply(lines,sentences(l)) });
+    lines.forEach(function(line){
       var re=new RegExp("(^|[,]\\s*|\\.\\s+|\\s+und\\s+)((?:(?:"+GW+")\\s+)?(?:"+KW+"))(?=[\\s:,\\-–.]|$)","ig"), starts=[], m;
       while((m=re.exec(line))){ starts.push(m.index+m[1].length); if(re.lastIndex===m.index) re.lastIndex++ }
       if(!starts.length){ parts.push(line); return }

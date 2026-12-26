@@ -12,7 +12,8 @@
   function vos(r){ return (Array.isArray(r.vo)?r.vo:[]).filter(function(x){ return typeof x==="string"&&x }) }
   function groups(pr){
     var ph=(S.photos||[]).filter(function(p){ return p&&p.project===pr&&!p.fail&&p.blob }).sort(function(a,b){ return (a.time||0)-(b.time||0) }), used={}, g=[];
-    rmRooms(pr).forEach(function(r){ var v=vos(r); if(!v.length) return; var l=ph.filter(function(p){ return v.indexOf(p.loc)>=0 }); l.forEach(function(p){ used[p.id]=1 }); if(l.length) g.push({n:r.n||"Raum",sub:"Verortung: "+v.join(", "),l:l}) });
+    /* Fotos gehören zum Raum über die angehakte Verortung oder schlicht über den gleichen Namen */
+    rmRooms(pr).forEach(function(r){ var v=vos(r); if(r.n&&v.indexOf(r.n)<0) v=v.concat(r.n); if(!v.length) return; var l=ph.filter(function(p){ return v.indexOf(p.loc)>=0 }); l.forEach(function(p){ used[p.id]=1 }); if(l.length) g.push({n:r.n||"Raum",sub:v.length===1&&v[0]===r.n?"Fotos am Ort "+r.n:"Verortung: "+v.join(", "),l:l}) });
     var rest=ph.filter(function(p){ return !used[p.id] }); if(rest.length) g.push({n:"Nicht zugeordnet",sub:"Fotos ohne Raum-Zuordnung",l:rest});
     return g;
   }

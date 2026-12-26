@@ -36,7 +36,8 @@
     var st=document.createElement("style"); st.textContent=
       '#protModal .acts.a9pa{flex-wrap:wrap;align-items:center;gap:8px}#protModal .acts.a9pa>button{flex:0 0 auto;width:auto;min-height:44px;height:auto;white-space:nowrap}'
       +'#protModal .acts.a9pa>label{flex:1 0 100%;order:9;margin:0}#a9ph{margin:10px 0 6px;font-weight:600}#a9ph[hidden]{display:none}'
-      +'body:has(#stDot) #v6tk .top{padding-right:56px}';
+      +'body:has(#stDot) #v6tk .top{padding-right:56px}'
+      +'@media (min-width:700px){html[data-design="d"] body:has(#stDot) header .wrap{padding-right:52px!important}}';   /* der Statuspunkt lag auf „Mappe“ */
     document.head.appendChild(st);
     function hook(){
       var pv=byId("protPrevBtn"), ck=byId("protCheck"); if(!pv||!ck||byId("a9ph")) return;
@@ -95,6 +96,7 @@
     var m=byId("navMore"); if(m&&window.innerWidth>=700&&["protBtn","notesBtn","plansBtn","floorBtn"].some(function(id){ var b=byId(id); return b&&b.getAttribute("aria-current")==="page" })) m.removeAttribute("aria-current");
     var p=byId("projSet"), h=document.querySelector("header h1");
     if(h&&p&&!p.hidden&&typeof pj!=="undefined"){ var t=pj.itMode?"IT und Technik":"Projekt"; if(h.textContent!==t) h.textContent=t }
+    if(window.a9fix) a9fix();   /* Überschrift der Projektseiten sofort setzen, sonst flackert sie kurz auf „Heute“ */
   };
 
   /* ---------- Raum des Projekts als Foto-Ort: Ordner im Team vormerken ---------- */
@@ -226,6 +228,7 @@
     if(inProj){ if(ns.getAttribute("aria-current")) ns.removeAttribute("aria-current"); if(np.getAttribute("aria-current")!=="page") np.setAttribute("aria-current","page") }
     else if(np.getAttribute("aria-current")){ np.removeAttribute("aria-current"); if(v6.view==="start") ns.setAttribute("aria-current","page") }
   }
+  window.a9fix=function(){ try{ fix() }catch(e){} };
   setInterval(function(){ if(!document.hidden) try{ fix() }catch(e){} },300);
 })();
 /* BauLog 9.3: Reiter in wenigen Gruppen, Menü mit Überschriften, Einstellungen in drei Bereichen.

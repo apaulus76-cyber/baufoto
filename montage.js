@@ -7,7 +7,7 @@
   var $=function(i){ return document.getElementById(i) }, CW=32, LW=104, PG="mpG", PM="mpM";
   var COL=[["#B5D4F4","#042C53"],["#9FE1CB","#04342C"],["#CECBF6","#26215C"],["#F5C4B3","#4A1B0C"],["#F4C0D1","#4B1528"],["#C0DD97","#173404"]];
   function esc2(s){ return esc(String(s==null?"":s)) }
-  function me(){ var p=store.get("bf_prof",null); return (p&&p.name)||"Ich" }
+  function me(){ return String(bfProf().name||"").trim()||"Ich" }
   function data(){
     var pr=S.project, conf=window.lfApi?lfApi.sync(pr):[], s=schGet(pr), C=schCompute(s,sdToday(),schTaskMap(pr)), live=schLive(s), gw=[], rm={};
     live.forEach(function(x){ var r=C.res[x.id]; if(!r) return;
@@ -69,6 +69,7 @@
     if(!all.length){ view.innerHTML=h+'<div class="empty">Noch kein Montageplan. Lege mit „+ Liefergruppe“ die Räume an, die zusammen geliefert werden, und mit „+ Gewerk“ die Zeitfenster der Gewerke.</div>'; return }
     var lo=Math.min.apply(null,all), hi=Math.max.apply(null,all), days=[];
     for(var n=lo-1;n<=hi+5&&days.length<200;n++) if(sdWork(n,5)) days.push(n);
+    CW=Math.max(32,Math.min(72,Math.floor((view.clientWidth-LW-4)/days.length)||32));   /* breite Bildschirme ausnutzen */
     var idx=function(d){ for(var i=0;i<days.length;i++) if(days[i]>=d) return i; return days.length-1 }, W2=days.length*CW, td=sdToday();
     var line=days.indexOf(td)>=0?'<div style="position:absolute;top:0;bottom:0;left:'+(days.indexOf(td)*CW+CW/2)+'px;width:2px;background:#B3261E;opacity:.45"></div>':'';
     var row=function(label,inner,hgt){ return '<div class="mor">'+label+'<div class="mot" style="width:'+W2+'px;height:'+hgt+'px">'+line+inner+'</div></div>' };
@@ -81,7 +82,7 @@
     var names=[]; D.rooms.forEach(function(r){ var w=r.m&&r.m.it.wv||""; if(w&&names.indexOf(w)<0) names.push(w) }); names.sort();
     t+=D.rooms.map(function(r){ var inner="", w=r.m&&r.m.it.wv||"", c=w?COL[names.indexOf(w)%COL.length]:["#e2e6ec","#222"];
       if(r.l) inner+='<span title="Anlieferung '+sdFmt(r.l.s)+'" style="position:absolute;top:3px;left:'+(idx(r.l.s)*CW+4)+'px;width:'+(CW-8)+'px;height:16px;border-radius:4px;background:#FAC775;color:#412402;font-size:10px;line-height:16px;text-align:center">▼</span>';
-      if(r.m){ var a=idx(r.m.s), b=idx(r.m.e); inner+='<button type="button" class="mob" data-mo="er" data-r="'+esc2(r.name)+'" style="top:22px;height:22px;left:'+(a*CW+1)+'px;width:'+((b-a+1)*CW-2)+'px;background:'+c[0]+';color:'+c[1]+'">'+esc2(w)+'</button>' }
+      if(r.m){ var a=idx(r.m.s), b=idx(r.m.e); inner+='<button type="button" class="mob" data-mo="er" data-r="'+esc2(r.name)+'" style="top:22px;height:22px;left:'+(a*CW+1)+'px;width:'+((b-a+1)*CW-2)+'px;background:'+c[0]+';color:'+c[1]+'">'+esc2((b-a+1)*CW>=w.length*8+10?w:w.split(" ")[0])+'</button>' }
       return row('<button type="button" class="mol" data-mo="er" data-r="'+esc2(r.name)+'">'+esc2(r.name)+'</button>',inner,48) }).join("");
     t+='</div></div>';
     var list=D.gw.map(function(g){ return '<label class="chk" style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)"><input type="checkbox" data-mod="'+g.it.id+'"'+(g.done?" checked":"")+'><span><b>'+esc2(g.it.g)+'</b> · '+sdShort(g.s)+' bis '+sdShort(g.e)+(g.it.nt?'<br><span class="help" style="margin:0">'+esc2(g.it.nt)+'</span>':'')+'</span></label>' }).join("");

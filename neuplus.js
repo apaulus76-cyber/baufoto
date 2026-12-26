@@ -186,6 +186,7 @@
       live(pr,"ae").forEach(function(a){ if(hit([pr,a.n,a.rm,a.bg].join(" "))) add("Änderung",a.n,a.st,pr,sec(pr,"plan")) });
       live(pr,"rm").forEach(function(r){ if(hit([pr,r.n,r.dev,r.bes,r.mat].join(" "))) add("Raum",r.n||"Raum","",pr,sec(pr,"raum")) });
       live(pr,"dc").forEach(function(d){ if(hit([pr,d.n,d.k,d.pn,d.nt].join(" "))) add("Dokument",d.n||"Dokument",d.k,pr,sec(pr,d.k==="Plan"?"plan":"einr")) });
+      schGet(pr).items.forEach(function(it){ if(!it.ms&&it.id!=="mpM"&&hit([pr,it.n,it.g,it.wv,it.mr,it.nt].join(" "))) add("Termin",it.n||"Termin",[it.s&&it.s.split("-").reverse().join("."),it.wv||it.g].filter(Boolean).join(" · "),pr,function(){ pickProject(pr); $("schedBtn").click() }) });
       var s=sheetRows(pr).filter(function(r){ return r[1]&&hit(pr+" "+r[0]+" "+r[1]) });
       if(s.length) add("Anlieferung",s[0][0]+": "+s[0][1],"",pr,sec(pr,"liefer"));
       if(pr!==cur){

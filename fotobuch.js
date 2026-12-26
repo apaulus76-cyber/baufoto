@@ -31,8 +31,8 @@
     var all=[]; rs.forEach(function(r){ all=all.concat(r.list) }); var newest=all.slice().sort(function(a,b){ return b.time-a.time });
     var cover=all.filter(function(p){ return p.id===c.cover })[0]||pick(rs[0],c.r[rs[0].name]||{}).n||newest[0];
     m.innerHTML='<div class="sheet" role="dialog" aria-modal="true" aria-label="Fotobuch"><h3 style="margin:0 0 8px">Fotobuch · '+esc(pr)+'</h3>'
-      +'<div class="field"><label for="fbTitle">Titel</label><input type="text" id="fbTitle" maxlength="70" style="width:100%" value="'+esc(c.title||pr)+'"></div>'
-      +'<div class="field"><label for="fbSub">Untertitel (Praxis, Ort)</label><input type="text" id="fbSub" maxlength="90" style="width:100%" value="'+esc(c.sub||"")+'"></div>'
+      +'<div class="field"><label for="fbTitle">Titel</label><input type="text" id="fbTitle" maxlength="70" style="width:100%" value="'+esc(c.title||pr.split("/Projekt ")[0])+'"></div>'
+      +'<div class="field"><label for="fbSub">Untertitel (Praxis, Ort)</label><input type="text" id="fbSub" maxlength="90" style="width:100%" value="'+esc(c.sub!=null?c.sub:[pr.split("/Projekt ")[1]||"",(pjGet(pr).kd||{}).o||""].filter(Boolean).join(" · "))+'"></div>'
       +'<div class="field"><label for="fbCover">Titelbild</label><select id="fbCover" style="width:100%">'+opt(newest,cover)+'</select></div>'
       +rs.map(function(r){ var k=pick(r,c.r[r.name]||{}); return '<details class="fbR" data-r="'+esc(r.name)+'" style="border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:6px"><summary style="min-height:32px;cursor:pointer"><b>'+esc(r.name)+'</b> · '+r.list.length+' Foto'+(r.list.length===1?"":"s")+'</summary>'
         +'<div class="field"><label>Vorher<select class="fbV" style="width:100%">'+opt(r.list,k.v)+'</select></label></div><div class="field"><label>Nachher<select class="fbN" style="width:100%">'+opt(r.list,k.n||k.v)+'</select></label></div>'

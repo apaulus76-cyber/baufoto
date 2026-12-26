@@ -131,6 +131,7 @@ function plStageSize(){var s=$("pvStage"); return {w:s.clientWidth||1,h:s.client
 function plApply(){
   var w=$("pvWrap"); w.style.transform="translate("+pv.tx+"px,"+pv.ty+"px) scale("+pv.s+")"; w.style.setProperty("--inv",String(1/pv.s));
   $("pvZoom").textContent=Math.round(pv.s/pv.fit*100)+" %";
+  pv.sz=plStageSize();
 }
 function plClampView(){
   var p=pv.plan, z=plStageSize(), pw=p.w*pv.s, ph=p.h*pv.s, m=60;
@@ -267,7 +268,16 @@ pvSt.addEventListener("wheel",function(e){
   if(!pv.plan) return; e.preventDefault(); var r=pvSt.getBoundingClientRect(); plZoomAt(e.deltaY<0?1.15:1/1.15,e.clientX-r.left,e.clientY-r.top);
 },{passive:false});
 pvSt.addEventListener("contextmenu",function(e){e.preventDefault()});
-window.addEventListener("resize",function(){ if(pv.plan&&!$("planView").hidden){ var z=plStageSize(); pv.fit=Math.min(z.w/pv.plan.w,z.h/pv.plan.h); plClampView(); plApply() } });
+/* Drehen oder Fenster ändern: eingepasste Pläne neu einpassen, vergrößerte behalten Ausschnitt und Vergrößerung */
+function plResized(){
+  if(!pv.plan||$("planView").hidden) return;
+  var z=plStageSize(), o=pv.sz||z; if(z.w===o.w&&z.h===o.h) return;
+  var k=pv.s/pv.fit, cx=(o.w/2-pv.tx)/pv.s, cy=(o.h/2-pv.ty)/pv.s, turned=(z.w>z.h)!==(o.w>o.h);
+  pv.fit=Math.min(z.w/pv.plan.w,z.h/pv.plan.h);
+  if(k<=1.05||turned){ plFit(); return }
+  pv.s=pv.fit*k; pv.tx=z.w/2-cx*pv.s; pv.ty=z.h/2-cy*pv.s; plClampView(); plApply();
+}
+window.addEventListener("resize",function(){ plResized(); setTimeout(plResized,300) });
 
 /* ---------- Pin: Fotos ansehen und aufnehmen ---------- */
 function plPinRef(p,pin){return {plan:p.id,planName:p.name,id:pin.id,label:pin.label,x:pin.x,y:pin.y}}

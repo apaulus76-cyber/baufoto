@@ -100,6 +100,8 @@
   }
   var b=$("projNew"); if(b) b.addEventListener("click",function(){ setTimeout(open,0) });
   var go=$("pnGo"); if(go) go.addEventListener("click",function(){ try{ sync() }catch(e){} },true);
-  var yes=$("projNewYes"); if(yes) yes.addEventListener("click",function(){ try{ if(!off()&&$("kdBox")&&!$("projNewBox").hidden) sync() }catch(e){} },true);
+  /* Beim Anlegen wird der Kunde gleich ins Projekt eingetragen (Montagebrief, "fehlt: Kunde") */
+  function fillCustomer(n){ var sp=split(n); if(!sp||S.project!==n) return; var q=pjGet(n); if(q.kd.k) return; q.kd.k=sp.k; q.kd.m=Date.now(); pjPut(n,q) }
+  var yes=$("projNewYes"); if(yes) yes.addEventListener("click",function(){ try{ if(!off()&&$("kdBox")&&!$("projNewBox").hidden){ sync(); var n=compose(); if(n) setTimeout(function(){ try{ fillCustomer(n) }catch(e){} },0) } }catch(e){} },true);
   window.kdCustomers=customers;
 })();

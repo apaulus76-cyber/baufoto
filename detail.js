@@ -216,12 +216,27 @@
       +(g.mail?(m.files.length?'<div style="margin:0 0 6px"><b>PDF-Anhänge</b></div>'+m.files.map(function(f,i){ return '<label class="e-ck"><input type="checkbox" name="att" value="'+i+'" checked><span>'+v(f.name)+'</span></label>' }).join(""):"")
         +'<label class="e-ck"><input type="checkbox" name="note" checked><span>E-Mail-Text als Notiz ablegen</span></label><label class="e-ck"><input type="checkbox" name="task"><span>Aufgabe „'+v(g.name)+'“ anlegen</span></label>':"")
       +(g.dates.length?'<div style="margin:8px 0 4px"><b>Termine eintragen?</b></div>'+g.dates.map(function(d,i){ return '<label class="e-ck"><input type="checkbox" name="date" value="'+i+'"><span>'+d.label+" "+d.d.split("-").reverse().join(".")+'<br><small style="opacity:.7">'+v(d.line)+'</small></span></label>' }).join(""):"")
+      +'<div data-egl></div>'
       +'<div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="primary" data-eok>Ablegen</button><button type="button" data-ecancel>Abbrechen</button></div></form>';
+    /* Auftragsbestätigung: gleich fragen, welche Geräte damit bestätigt sind. Vorangekreuzt ist, was im Text vorkommt. */
+    function geraete(){
+      var f=dlg.querySelector("form"), box=f.querySelector("[data-egl]"), pr=f.pr.value, k=f.k?f.k.value:g.kind;
+      var l=pr&&k==="Auftragsbestätigung"?live(pr,"gr").filter(function(x){ return !x.st||x.st==="geplant"||x.st==="bestellt" }):[];
+      if(!l.length){ box.innerHTML=""; return }
+      var text=[m.subject,m.text,job.file.name].join(" ").toLowerCase().replace(/\s+/g," ");
+      box.innerHTML='<div style="margin:10px 0 4px"><b>Welche Geräte sind damit bestätigt?</b></div>'
+        +(l.length>1?'<label class="e-ck"><input type="checkbox" data-eall><span><b>Alle</b></span></label>':"")
+        +l.map(function(x){ var hit=[x.n,x.sn,x.ang].some(function(n){ n=String(n||"").trim().toLowerCase(); return n.length>=3&&text.indexOf(n)>=0 });
+          return '<label class="e-ck"><input type="checkbox" name="gr" value="'+v(x.id)+'"'+(hit?" checked":"")+'><span>'+v(x.n)+'<br><small style="opacity:.7">'+v([x.rm,x.hs,x.st||"geplant"].filter(Boolean).join(" · "))+'</small></span></label>' }).join("");
+      var all=box.querySelector("[data-eall]"); if(all) all.onchange=function(){ [].forEach.call(box.querySelectorAll("[name=gr]"),function(c){ c.checked=all.checked }) };
+    }
+    [].forEach.call(dlg.querySelectorAll("select"),function(s){ s.onchange=geraete }); geraete();
     dlg.querySelector("[data-ecancel]").onclick=function(){ dlg.close() };
     dlg.querySelector("[data-eok]").onclick=function(){
       var f=dlg.querySelector("form"), pr=f.pr.value; if(!pr){ toast("Bitte ein Projekt wählen."); return }
       var q=function(s){ return [].map.call(f.querySelectorAll(s),function(x){ return +x.value }) };
       var name=f.n.value.trim()||g.name, kind=f.k?f.k.value:"";
+      var best=[].map.call(f.querySelectorAll("[name=gr]:checked"),function(x){ return x.value });
       var docs=g.mail?q('[name=att]:checked').map(function(i){ return {file:m.files[i],n:m.files[i].name.replace(/\.pdf$/i,"")} }):[{file:job.file,n:name}];
       q('[name=date]:checked').forEach(function(i){ var d=g.dates[i]; k2Save({t:d.label+": "+name,d:d.d,s:"",e:"",ad:true,c:"gruen",loc:"",pr:pr,nt:"aus "+job.file.name}) });
       if(g.mail&&f.note.checked){
@@ -234,7 +249,9 @@
         if(S.project!==pr) pickProject(pr);
         var before={}; live(pr,"dc").forEach(function(x){ before[x.id]=1 });
         return Promise.resolve(dkUpload(d.file)).then(function(){ var it=live(pr,"dc").filter(function(x){ return !before[x.id] })[0]; if(it){ it=Object.assign({},it,{n:d.n.slice(0,120),k:kind||it.k},g.nr?{nt:"Nr. "+g.nr}:{}); pjSet(pr,"dc",it) } });
-      }) },Promise.resolve()).then(function(){ toast("In „"+pr+"“ abgelegt."); A.paint() });
+      }) },Promise.resolve()).then(function(){
+        var n=0; live(pr,"gr").forEach(function(x){ if(best.indexOf(x.id)<0) return; pjSet(pr,"gr",Object.assign({},x,{st:"bestätigt"},g.nr&&!x.ab?{ab:g.nr}:{})); n++ });
+        toast("In „"+pr+"“ abgelegt."+(n?" "+n+(n===1?" Gerät":" Geräte")+" bestätigt.":"")); A.paint() });
     };
     dlg.showModal();
   }

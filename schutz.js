@@ -150,6 +150,39 @@ function shReadZip(buf){
   }
   return Promise.all(tasks).then(function(){return out});
 }
+/* Bilder (Blobs) passen nicht in JSON: beim Sichern als Base64 verpacken, beim Zurückspielen wieder auspacken */
+function shPack(o){
+  if(o instanceof Blob) return toB64(o).then(function(d){ return {__blob:d,type:o.type} });
+  if(Array.isArray(o)) return Promise.all(o.map(shPack));
+  if(o&&Object.getPrototypeOf(o)===Object.prototype){ var r={}; return Promise.all(Object.keys(o).map(function(k){ return Promise.resolve(shPack(o[k])).then(function(v){ r[k]=v }) })).then(function(){ return r }) }
+  return Promise.resolve(o);
+}
+function shUnpack(o){
+  if(Array.isArray(o)) return o.map(shUnpack);
+  if(!o||typeof o!=="object") return o;
+  if(typeof o.__blob==="string"){ var b=atob(o.__blob), a=new Uint8Array(b.length); for(var i=0;i<b.length;i++) a[i]=b.charCodeAt(i); return new Blob([a],{type:o.type||""}) }
+  var r={}; Object.keys(o).forEach(function(k){ r[k]=shUnpack(o[k]) }); return r;
+}
+/* Zurückspielen in den Gerätespeicher. Was nur auf dem Gerät liegt, bleibt. Ältere Sicherungen enthielten keine Bilder:
+   dort werden nur die Pins in vorhandene Pläne ergänzt. */
+function shPutRecs(recs){
+  var lost=0;
+  function all(st){ return dbAllS(st).catch(function(){ return [] }).then(function(l){ var m={}; l.forEach(function(x){ m[x.id]=x }); return m }) }
+  function put(st,list){ return list.length?dbWriteS(st,function(o){ list.forEach(function(x){ o.put(x) }) }):Promise.resolve() }
+  var ok=function(x){ return x&&typeof x==="object"&&typeof x.id==="string"&&x.id };
+  return put("notes",(recs.notes||[]).filter(ok).map(shUnpack)).then(function(){ return all("floors") }).then(function(have){
+    return put("floors",(recs.floors||[]).filter(ok).map(shUnpack).map(function(f){
+      if(f.bg&&!(f.bg.blob instanceof Blob)){ var h=have[f.id]; f.bg=h&&h.bg?h.bg:null } return f }));
+  }).then(function(){ return all("plans") }).then(function(have){
+    var out=[];
+    (recs.plans||[]).filter(ok).map(shUnpack).forEach(function(p){
+      if(p.blob instanceof Blob){ out.push(p); return }
+      var h=have[p.id]; if(!h){ lost++; return }
+      var ids={}; (h.pins||[]).forEach(function(x){ ids[x.id]=1 }); var add=(p.pins||[]).filter(function(x){ return !ids[x.id] });
+      if(add.length){ h.pins=(h.pins||[]).concat(add); out.push(h) } });
+    return put("plans",out);
+  }).then(function(){ return lost });
+}
 function shRestoreFile(file){
   var dec=new TextDecoder("utf-8"), isZip=/\.zip$/i.test(file.name||"");
   return file.arrayBuffer().then(function(buf){
@@ -158,11 +191,13 @@ function shRestoreFile(file){
       var main=files.filter(function(f){return f.name==="einstellungen_und_projektdaten.json"})[0];
       if(!main) throw new Error("Das ist keine BauLog-Sicherung (einstellungen_und_projektdaten.json fehlt).");
       var att=files.filter(function(f){return /^anhaenge\/.+\.json$/.test(f.name)}).map(function(f){ try{return JSON.parse(dec.decode(f.data))}catch(e){return null} }).filter(Boolean);
-      return {data:JSON.parse(dec.decode(main.data)),att:att};
+      var recs={};
+      [["notizen.json","notes"],["grundrisse.json","floors"],["plaene_pins.json","plans"]].forEach(function(x){ var f=files.filter(function(y){ return y.name===x[0] })[0]; if(f) try{ recs[x[1]]=JSON.parse(dec.decode(f.data)) }catch(e){} });
+      return {data:JSON.parse(dec.decode(main.data)),att:att,recs:recs};
     });
   }).then(function(r){
     var d=r.data, bad=Object.keys(d).filter(function(k){return k.indexOf("bf_")!==0||typeof d[k]!=="string"}); if(bad.length||!Object.keys(d).length) throw new Error("Die Datei enthält keine gültigen BauLog-Daten.");
-    return {data:d,att:r.att};
+    return {data:d,att:r.att,recs:r.recs||{}};
   });
 }
 
@@ -206,10 +241,10 @@ document.addEventListener("change",function(e){
   var f=el.files[0], res=$("shRes"); res.textContent="Lese Datei …";
   shRestoreFile(f).then(function(r){
     sh.pending=r;
-    res.innerHTML='Gefunden: '+Object.keys(r.data).length+' Einträge'+(r.att.length?', '+r.att.length+' Anhang-Dateien':'')+'. <button type="button" class="primary small" id="shGo">Jetzt wiederherstellen</button>';
+    res.innerHTML='Gefunden: '+Object.keys(r.data).length+' Einträge'+(r.att.length?', '+r.att.length+' Anhang-Dateien':'')+[["notes"," Notizen"],["plans"," Pläne"],["floors"," Grundrisse"]].map(function(x){ var n=(r.recs[x[0]]||[]).length; return n?", "+n+x[1]:"" }).join("")+'. <button type="button" class="primary small" id="shGo">Jetzt wiederherstellen</button>';
     $("shGo").addEventListener("click",function(){
       var g=$("shGo"); if(g.getAttribute("data-sure")!=="1"){ g.setAttribute("data-sure","1"); g.textContent="Wirklich? Der jetzige Stand wird ersetzt. Nochmal tippen"; return }
-      var recs=r.att; (recs.length?Promise.all(recs.map(function(a){ return a&&a.id&&a.pages?rmDocPut(a.id,a.pages):null })):Promise.resolve()).then(function(){ return shRestoreData(r.data) });
+      var recs=r.att; (recs.length?Promise.all(recs.map(function(a){ return a&&a.id&&a.pages?rmDocPut(a.id,a.pages):a&&a.id&&a.b64?dbWriteS("docs",function(st){ st.put(a) }):null })):Promise.resolve()).then(function(){ return shPutRecs(r.recs) }).then(function(lost){ if(lost) alert(lost+" Plan/Pläne aus dieser älteren Sicherung haben kein Bild und wurden nicht angelegt."); return shRestoreData(r.data) }).catch(function(){ res.textContent="Wiederherstellen fehlgeschlagen (Speicher voll?)." });
     });
   },function(err){ res.textContent="Nicht möglich: "+err.message });
   el.value="";

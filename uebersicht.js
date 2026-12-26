@@ -172,13 +172,17 @@ function ovBackup(){
   function add(n,o){ try{ files.push({name:n,data:enc.encode(JSON.stringify(o,null,1))}) }catch(e){} }
   var ls={}; try{ for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(!k||k.indexOf("bf_")!==0) continue; if(SH_EXCL.test(k)||k.indexOf("bf_ebph|")===0) continue; ls[k]=localStorage.getItem(k) } }catch(e){}
   add("einstellungen_und_projektdaten.json",ls);
-  add("notizen.json",(S.notes||[]).map(function(n){var c={};Object.keys(n).forEach(function(k){ if(typeof n[k]!=="object"||n[k]===null||Array.isArray(n[k])) c[k]=n[k] });return c}));
-  try{ add("grundrisse.json",fv.list||[]) }catch(e){}
-  try{ add("plaene_pins.json",(S.plans||[]).map(function(p){return {id:p.id,project:p.project,name:p.name,pins:p.pins,time:p.time}})) }catch(e){}
   add("info.json",{app:"BauLog "+VERSION,erstellt:new Date().toISOString(),hinweis:"Ohne Flow-Schlüssel, Flow-Adressen und Fotos. Zurückspielen: in BauLog unter Übersicht, Sicherung, Aus Sicherungsdatei wiederherstellen."});
   var withAtt=!$("ovAtt")||$("ovAtt").checked, pre=withAtt?dbAllS("docs").catch(function(){return []}):Promise.resolve([]);
-  return pre.then(function(docs){
-    docs.forEach(function(r){ if(r&&r.id&&r.pages&&r.pages.length) add("anhaenge/"+String(r.id).replace(/[^A-Za-z0-9_-]+/g,"_")+".json",{id:r.id,time:r.time,pages:r.pages}) });
+  /* Notizen, Grundrisse und Pläne vollständig (samt Plan- und Hintergrundbildern) direkt aus dem Gerätespeicher, damit sie sich zurückspielen lassen */
+  var full=[["notizen.json","notes"],["grundrisse.json","floors"],["plaene_pins.json","plans"]].reduce(function(ch,x){
+    return ch.then(function(){ return dbAllS(x[1]).catch(function(){ return [] }) }).then(function(l){ return shPack(l) }).then(function(l){ add(x[0],l) }) },Promise.resolve());
+  return full.then(function(){ return pre }).then(function(docs){
+    docs.forEach(function(r,i){ if(!r||!r.id) return;
+      var nm="anhaenge/"+String(r.id).replace(/[^A-Za-z0-9_-]+/g,"_")+"_"+i+".json";   /* Nummer: „d|…“ und „o|…“ ergäben sonst denselben Dateinamen */
+      if(r.pages&&r.pages.length) add(nm,{id:r.id,time:r.time,pages:r.pages});
+      else if(r.b64) add(nm,r);   /* abgelegte Originaldatei (PDF) */
+    });
     return ovZipOut(files,docs.length);
   });
 }

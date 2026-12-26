@@ -31,6 +31,14 @@
       x.s=eff; x.src=eff; x.m=Date.now(); ch=true;
       s.items.forEach(function(i){ if(!i.del&&i.mp==="m"&&i.mr===x.mr){ var off=+i.mo||0; i.s=sdStr(off>0?sdAdd(n,off,5):n); i.m=Date.now() } });
     });
+    /* Montagebeginn aus dem Plan auch beim Raum eintragen (Raumliste, Einsatzbrief). Nur wenn sich der Plan geändert hat,
+       damit eine Änderung von Hand am Raum stehen bleibt. */
+    var q=null;
+    s.items.forEach(function(i){ if(i.del||i.mp!=="m"||!i.mr||i.rms===i.s) return;
+      if(!q) q=pjGet(pr);
+      pjLive(q,"rm").forEach(function(m){ if(m.n===i.mr&&m.ms!==i.s){ m.ms=i.s; m.m=Date.now() } });
+      i.rms=i.s; ch=true });
+    if(q) pjPut(pr,q);
     if(chO){ o.rd=r; save(pr,o) }
     if(ch) schPut(pr,s);
     return conf;
