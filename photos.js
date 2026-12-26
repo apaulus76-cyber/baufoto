@@ -18,14 +18,36 @@ function scaledCanvas(img,max){
 }
 function canvasBlob(c,q){return new Promise(function(res){c.toBlob(function(b){res(b)},"image/jpeg",q)})}
 
+/* Aufnahmezeit aus den Bilddaten (EXIF DateTimeOriginal), sonst Dateidatum */
+function exifZeit(buf){
+  var v=new DataView(buf), n=v.byteLength, o=2;
+  if(n<12||v.getUint16(0)!==0xFFD8) return 0;
+  while(o+10<n){
+    var m=v.getUint16(o); if((m&0xFF00)!==0xFF00||m===0xFFDA) return 0;
+    if(m===0xFFE1&&v.getUint32(o+4)===0x45786966){
+      var t=o+10, le=v.getUint16(t)===0x4949, u16=function(p){ return v.getUint16(p,le) }, u32=function(p){ return v.getUint32(p,le) };
+      var find=function(ifd,tag){ var c=u16(ifd); for(var i=0;i<c;i++){ var e=ifd+2+i*12; if(u16(e)===tag) return e } return 0 };
+      var x=find(t+u32(t+4),0x8769); if(!x) return 0; var sub=t+u32(x+8), d=find(sub,0x9003)||find(sub,0x9004); if(!d) return 0;
+      var s="", a=t+u32(d+8); for(var k=0;k<19;k++) s+=String.fromCharCode(v.getUint8(a+k));
+      var r=/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)$/.exec(s); return r?new Date(+r[1],r[2]-1,+r[3],+r[4],+r[5],+r[6]).getTime():0;
+    }
+    o+=2+v.getUint16(o+2);
+  }
+  return 0;
+}
+function aufnahmeZeit(blob){
+  function ok(t){ return t>Date.UTC(2000,0,1)&&t<Date.now()+864e5 }
+  return blob.slice(0,262144).arrayBuffer().then(function(b){ var t=0; try{ t=exifZeit(b) }catch(e){} return ok(t)?t:ok(blob.lastModified)?blob.lastModified:Date.now() },function(){ return Date.now() });
+}
 function addBlob(blob,note,opts){
-  return blobToImage(blob).then(function(img){
+  return Promise.all([blobToImage(blob),aufnahmeZeit(blob)]).then(function(both){
+    var img=both[0], taken=both[1];
     var big=scaledCanvas(img,MAX_SIDE), small=scaledCanvas(img,360);
     return canvasBlob(big,0.88).then(function(jpg){
       var d=new Date(), loc=(opts&&opts.loc)||S.loc, n=S.photos.filter(function(x){return x.project===S.project&&x.loc===loc}).length+1;
       var p={
         id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),
-        project:S.project, loc:loc, time:d.getTime(),
+        project:S.project, loc:loc, time:taken,
         base:stamp(d)+"_"+pad(n,3), note:note||"", dims:[], dimScale:1, rev:1,
         blob:jpg, annBlob:null, thumb:small.toDataURL("image/jpeg",0.7), thumbAnn:null,
         up:{jpg:false,ann:false,json:false}, fail:null
@@ -33,6 +55,7 @@ function addBlob(blob,note,opts){
       if(opts&&opts.pin) p.pin=opts.pin;
       if(opts&&opts.tilt) p.tilt=opts.tilt;
       S.photos.push(p);
+      if(d.getTime()-taken>864e5) toast("Aufnahmedatum "+new Date(taken).toLocaleDateString("de-DE")+" übernommen.");
       if(p.pin) pnAttach(p);
       if(typeof ztOffer==="function") try{ ztOffer(p.project,"Foto") }catch(e){}
       renderAll();

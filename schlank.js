@@ -48,3 +48,16 @@
     bar.insertBefore(more,bar.firstChild); bar.insertBefore(act("Senden","protPdf","primary"),bar.firstChild); bar.insertBefore(act("Vorschau","protPrevBtn"),bar.firstChild);
   }
 })();
+
+/* 10.4: „Arbeitest du gerade am Projekt?“ erscheint nur noch auf „Heute“, nie über Fotos, Plänen oder Terminen. */
+(function(){
+  if(typeof window.ztOffer!=="function") return;
+  var orig=window.ztOffer, wait=null;
+  window.ztOffer=function(pr,why){ wait={pr:pr,why:why,t:Date.now()} };
+  function heute(){ var n=document.getElementById("navStart"); return !!n&&n.getAttribute("aria-current")==="page"&&!document.getElementById("sqSheet") }
+  setInterval(function(){
+    var a=document.getElementById("ztAsk");
+    if(!heute()){ if(a) a.hidden=true; return }
+    if(wait){ var w=wait; wait=null; if(Date.now()-w.t<8*36e5) orig(w.pr,w.why) }
+  },700);
+})();

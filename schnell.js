@@ -65,29 +65,29 @@
       [].forEach.call(document.querySelectorAll("#tkList .trow[data-id]"),function(row){ var t=l.filter(function(x){ return x.id===row.getAttribute("data-id") })[0]; if(!t||!t.mg) return; any=true;
         var b=row.querySelector(".ttxt b"); if(b&&!row.querySelector(".mgtag")){ var sp=document.createElement("span"); sp.className="mgtag"; sp.textContent=t.fn?" · Vorher/Nachher":" · Mangel"; sp.style.cssText="font-size:11px;font-weight:700;color:#B3261E;margin-left:6px"; b.appendChild(sp) }
         if(t.status!=="erledigt"&&!t.fn&&!row.querySelector("[data-mgn]")){ var nb=document.createElement("button"); nb.type="button"; nb.className="small"; nb.setAttribute("data-mgn",t.id); nb.textContent="Nachfoto"; nb.style.marginLeft="6px"; row.appendChild(nb) } });
-      var lst=document.getElementById("tkList"), bar=document.getElementById("mgBar");
-      if(lst&&any&&!bar){ bar=document.createElement("div"); bar.id="mgBar"; bar.style.margin="0 0 8px"; bar.innerHTML='<button type="button" class="small" data-mgpdf="1">Mängelliste (PDF)</button>'; lst.parentNode.insertBefore(bar,lst) }
-      else if(bar&&!any) bar.remove();
+      var lst=document.getElementById("tkList"), bar=document.getElementById("mgBar"), all=window.mgAll?mgAll(pr):[], open=all.filter(function(m){ return m.st!=="erledigt" }).length; if(all.length) any=true;
+      if(bar) { bar.remove(); bar=null }
+      if(lst&&any&&!bar){ bar=document.createElement("div"); bar.id="mgBar"; bar.style.margin="0 0 8px"; bar.innerHTML='<div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="small" data-mgall="1">Alle Mängel ('+open+' offen)</button><button type="button" class="small" data-mgpdf="1">Mängelliste (PDF)</button></div>'; lst.parentNode.insertBefore(bar,lst) }
     }catch(e){}
     return r;
   };
   document.addEventListener("click",function(e){
     var n=e.target.closest&&e.target.closest("[data-mgn]"); if(n){ e.preventDefault(); e.stopPropagation(); vnWait={pr:S.project,id:n.getAttribute("data-mgn"),t:Date.now()}; toast("Jetzt das Nachfoto aufnehmen."); var c=document.getElementById("cam"); if(c) c.click(); return }
+    var al=e.target.closest&&e.target.closest("[data-mgall]"); if(al){ e.preventDefault(); e.stopPropagation(); var op=function(){ ovOpen("mg") }; if(typeof navCloseAll==="function") navCloseAll(op); else op(); return }
     var p=e.target.closest&&e.target.closest("[data-mgpdf]"); if(p){ e.preventDefault(); e.stopPropagation(); if(p.disabled) return; p.disabled=true; var t=p.textContent; p.textContent="Wird erstellt …";
       mgPdf(S.project).then(function(f){ return deliver(f.b,f.n,"application/pdf").then(function(){ toast("Mängelliste: "+f.count+" Mangel/Mängel.") }) },function(er){ toast(er.message||"Nicht möglich") }).then(function(){ p.disabled=false; p.textContent=t }) }
   },true);
   /* PDF */
-  function ph(id){ return S.photos.filter(function(p){ return p.id===id&&!p.deleted&&p.blob })[0] }
   function mgPdf(pr){
-    var l=tkList(pr).filter(function(t){ return t.mg&&!t.del }).sort(function(a,b){ return (a.status==="erledigt")-(b.status==="erledigt")||String(a.lc||"").localeCompare(String(b.lc||""),"de") });
+    var l=mgAll(pr);
     if(!l.length) return Promise.reject(new Error("Keine Mängel im Projekt."));
-    var d=new OdPdf(), chain=Promise.resolve(), per=3, slot=0, open=l.filter(function(t){ return t.status!=="erledigt" }).length;
+    var d=new OdPdf(), chain=Promise.resolve(), per=3, open=l.filter(function(t){ return t.st!=="erledigt" }).length;
     l.forEach(function(t,i){ chain=chain.then(function(){
       if(i%per===0){ d.page(); bdHead(d,"Mängelliste",pr+" · "+open+" offen von "+l.length+" · Stand "+new Date().toLocaleDateString("de-DE")) }
       var top=76+(i%per)*236; d.rect(40,top,515,226,"#FFFFFF","#D5DEE9");
-      d.text(50,top+16,d.fit((i+1)+".  "+(function(){ var w=t.was.replace(/^Mangel\s*/,""); if(t.lc&&w.indexOf(t.lc+":")===0) w=w.slice(t.lc.length+1).trim(); return (t.lc?t.lc+" · ":"")+w })(),495,11,true),11,true);
-      d.text(50,top+31,"Zuständig: "+(t.wer||"niemand")+"   Frist: "+(t.bis?tkDate(t.bis):"–")+"   Status: "+(t.status==="erledigt"?"erledigt":"offen"),9,false,t.status==="erledigt"?"#1E7B4B":"#B3261E");
-      var v=ph(t.fv), n=ph(t.fn);
+      d.text(50,top+16,d.fit((i+1)+".  "+(t.ort?t.ort+" · ":"")+t.text,495,11,true),11,true);
+      d.text(50,top+31,d.fit("Zuständig: "+(t.wer||"niemand")+"   Frist: "+(t.bis?tkDate(t.bis):"–")+"   Status: "+t.st+(t.src==="pin"?"   Plan: "+t.plan+" ("+t.label+")":""),495,9),9,false,t.st==="erledigt"?"#1E7B4B":"#B3261E");
+      var v=t.before&&t.before.blob?t.before:null, n=t.after&&t.after.blob?t.after:null;
       function put(p,x,lab){ d.text(x,top+47,lab+(p?" · "+new Date(p.time).toLocaleDateString("de-DE"):""),8.5,true);
         if(!p){ d.text(x,top+120,"kein Foto auf diesem Gerät",9,false,"#667085"); return Promise.resolve() }
         return bdJpeg(p.annBlob||p.blob,1000,0.75).then(function(im){ var s=Math.min(240/im.w,165/im.h), w=im.w*s, h=im.h*s; d.img(im.u,im.w,im.h,x+(240-w)/2,top+52,w,h) }) }
