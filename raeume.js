@@ -91,7 +91,7 @@ function rmEbThumb(pr,id){ var d=null; try{d=store.get("bf_ebph|"+pr+"|"+id,null
 function rmLief(pr,p){
   var x=p.lf||{};
   function f(k,l,t){return '<div class="field"><label class="sub">'+l+'</label><input type="'+(t||"text")+'" data-lf="'+k+'" maxlength="160" value="'+esc(x[k]||"")+'" style="width:100%"></div>'}
-  return '<div class="help" style="margin:0 0 10px">Die Anlieferung ist ein eigener Vorgang. Hier stehen die Angaben dazu. Sie erscheinen im Einsatzbrief. Den Vorgang „Anlieferung“ legst du in den Terminen an (oder über die Vorlage).</div>'+f("d","Liefertermin","date")+f("a","Aufzug (Maße, Tragkraft, Nutzung)")+f("l","Lager vor Ort")+f("p","Parken / Zufahrt")+f("c","Ansprechpartner bei der Anlieferung")+'<div class="field"><label class="sub">Sonstiges</label><textarea data-lf="nt" rows="3" maxlength="500" style="width:100%">'+esc(x.nt||"")+'</textarea></div>';
+  return '<div class="help" style="margin:0 0 10px">Die Anlieferung ist ein eigener Vorgang. Hier stehen die Angaben dazu. Sie erscheinen im Einsatzbrief. Den Vorgang „Anlieferung“ legst du in den Terminen an (oder über die Vorlage).</div>'+f("d","Liefertermin","date")+(window.lfApi?lfApi.box(pr):"")+f("a","Aufzug (Maße, Tragkraft, Nutzung)")+f("l","Lager vor Ort")+f("p","Parken / Zufahrt")+f("c","Ansprechpartner bei der Anlieferung")+'<div class="field"><label class="sub">Sonstiges</label><textarea data-lf="nt" rows="3" maxlength="500" style="width:100%">'+esc(x.nt||"")+'</textarea></div>';
 }
 
 /* ---------- Kollegen (globale Liste auf diesem Gerät) ---------- */

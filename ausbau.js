@@ -129,7 +129,7 @@
     var late=t.filter(function(x){ return tkIsoLate(x.bis) }).length, dev=g.filter(function(x){ return window.b4Warn&&b4Warn(x) }).length;
     var rlLate=wait.filter(function(w){ return w.fr&&w.fr<today }).length;
     var r={name:pr,ort:kd.o||"",term:next?next.d:"",tname:next?next.t:"",open:t.length,late:late,total:g.length,
-      dev:g.filter(function(x){ return GST.indexOf(x.st)>=3 }).length,lf:lf.d||"",ph:phase(p,g,dc),wait:wait.length,
+      dev:g.filter(function(x){ return GST.indexOf(x.st)>=3 }).length,lf:window.lfApi?lfApi.next(pr):lf.d||"",ph:phase(p,g,dc),wait:wait.length,
       wdays:wait.length&&wait[0].m?Math.floor((now-wait[0].m)/864e5):0,wwho:wait.length?(wait[0].wer||wait[0].t):"",
       next:lf.ns||(t.length?t[0].was:""),nextby:lf.ns?[lf.nsw,lf.nsd?full(lf.nsd):""].filter(Boolean).join(" · "):"",nextlate:!!(lf.ns&&lf.nsd&&lf.nsd<today),closed:lf.closed==="1",data:!!(lf.ns||t.length||g.length||dc.length||lf.d||kd.k||kd.o||next||live(pr,"rm").length)};
     var red=[], yel=[], miss=[];
@@ -203,7 +203,7 @@
     var info=[["Etage",r.fl],["Montagestart",full(r.ms)],["Geplante Geräte",r.dev],["Besonderheiten",r.bes]].filter(function(x){ return x[1] });
     if(info.length) h+='<section><dl>'+info.map(function(x){ return '<dt>'+x[0]+'</dt><dd style="white-space:pre-line">'+v(x[1])+'</dd>' }).join("")+'</dl></section>';
     h+='<section><h2>Geräte ('+gr.length+')</h2>'+(gr.length?gr.map(function(g){
-        return '<div class="b4-item"><div><b>'+v(g.n)+'</b><div style="opacity:.75">'+v([g.hs,g.typ,g.sn&&"SN "+g.sn,g.an,g.li&&"Lieferung "+full(g.li),g.nt].filter(Boolean).join(" · "))+'</div></div>'
+        return '<div class="b4-item"><div><b>'+v(g.n)+'</b><div style="opacity:.75">'+v([g.hs,g.typ,g.sn&&"SN "+g.sn,g.an,(g.li||(window.lfApi&&lfApi.date(pr,g.rm)))&&"Lieferung "+full(g.li||lfApi.date(pr,g.rm))+(g.li&&window.lfApi&&lfApi.date(pr,g.rm)&&g.li!==lfApi.date(pr,g.rm)?" (abweichend vom Raum: "+full(lfApi.date(pr,g.rm))+")":""),g.nt].filter(Boolean).join(" · "))+'</div></div>'
           +'<select data-b4st="gr" data-pr="'+v(pr)+'" data-id="'+v(g.id)+'" aria-label="Status von '+v(g.n)+'">'+GST.map(function(s){ return '<option'+(s===(g.st||"geplant")?" selected":"")+'>'+s+'</option>' }).join("")+'</select>'
           +'<button type="button" class="small" data-b4="edit-gr" data-pr="'+v(pr)+'" data-id="'+v(g.id)+'">Bearbeiten</button></div>' }).join(""):'<div class="s3-empty">Keine Geräte in diesem Raum.</div>')
       +(r.n?'<div class="s3-bar"><button type="button" class="small" data-b4="new-gr" data-pr="'+v(pr)+'" data-rm="'+v(r.n)+'">+ Gerät in '+v(name)+'</button></div>':"")+'</section>';

@@ -67,7 +67,7 @@
     var h='<div class="e-head"><b>'+title+'</b><button type="button" class="small" data-ex="close" aria-label="Details schließen">✕</button></div><div style="opacity:.7;margin:0 0 10px">'+v(pr)+'</div>';
     if(k==="gr"){
       var rel=related(pr,x);
-      h+=inp("Gerät","n",x.n)+inp("Raum","rm",x.rm)+sel("Status","st",x.st||"geplant",GST)+inp("Liefertermin","li",x.li,"date")+inp("Hersteller","hs",x.hs)+inp("Typ","typ",x.typ)+inp("Seriennummer","sn",x.sn)+inp("Art.-Nr.","art",x.art)
+      h+=inp("Gerät","n",x.n)+inp("Raum","rm",x.rm)+sel("Status","st",x.st||"geplant",GST)+inp("Liefertermin (nur wenn abweichend vom Raum)","li",x.li,"date")+inp("Hersteller","hs",x.hs)+inp("Typ","typ",x.typ)+inp("Seriennummer","sn",x.sn)+inp("Art.-Nr.","art",x.art)
         +inp("Angebot Nr.","ang",x.ang)+inp("AB-Nr.","ab",x.ab)+inp("Lieferschein Nr.","ls",x.ls)+inp("Anschlüsse","an",x.an)+area("Notiz","nt",x.nt);
       if(rel.length) h+='<div><b>Zugehörige Dokumente</b><div class="e-acts">'+rel.map(function(d){ return '<button type="button" class="small" data-ex="two" data-id="'+v(d.id)+'">'+v(d.n||"Dokument")+'</button>' }).join("")+'</div></div>';
     } else if(k==="ae"){

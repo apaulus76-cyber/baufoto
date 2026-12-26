@@ -67,3 +67,64 @@
   c.textContent='@media (max-width:699px){#rail button{padding-left:0!important;padding-right:0!important;min-width:0}#rail button,#rail button *{font-size:9.5px!important;letter-spacing:-.4px;overflow:visible!important;text-overflow:clip!important}}';
   document.head.appendChild(c);
 })();
+
+/* 10.7: eine Kopfzeile, „Protokoll“ als ein Eintrag, am Handy Leiste unten, Warnungen einzeilig, Stift nur bei Fotos und Plänen. */
+(function(){
+  var rail=document.getElementById("rail"); if(!rail) return;
+  function $id(i){ return document.getElementById(i) }
+  var D='html[data-design="d"] ';
+  /* ---- Menü am Handy: Heute, Fotos, Aufgaben, Pläne, Mehr ---- */
+  var low=["navProj","schedBtn","dokBtn","navSend"], NAMES={navProj:"Projekte",schedBtn:"Termine",dokBtn:"Dokumente",navSend:"Senden"};
+  function menu(){
+    if(typeof V6_MORE==="undefined") return;
+    for(var i=V6_MORE.length-1;i>=0;i--) if(V6_MORE[i][0]==="protBtn"||low.indexOf(V6_MORE[i][0])>=0) V6_MORE.splice(i,1);
+    V6_MORE.forEach(function(m){ if(m[0]==="notesBtn") m[1]="Protokoll" });
+    low.slice().reverse().forEach(function(id){ if($id(id)) V6_MORE.unshift([id,NAMES[id],{navProj:"--i-proj",schedBtn:"--i-sched",dokBtn:"--i-plans",navSend:"--i-chat"}[id]]) });
+    var s=document.querySelector("#notesBtn span"); if(s) s.textContent="Protokoll"; $id("notesBtn").setAttribute("aria-label","Protokoll");
+    if(typeof V6_TITLE!=="undefined") V6_TITLE.notesBtn="Protokoll";
+  }
+  menu(); setTimeout(menu,900);
+  var c=document.createElement("style");
+  c.textContent=D+'body #rail>#protBtn{display:none!important}#v6more [data-v6m=protBtn]{display:none!important}'
+    +'@media (min-width:700px){'+low.map(function(i){ return '#v6more [data-v6m='+i+']' }).join(",")+'{display:none!important}}'
+    +'@media (max-width:699px){'
+      +low.map(function(i){ return D+'body #rail>#'+i+'#'+i }).join(",")+'{display:none!important}'
+      +D+'body #rail>#plansBtn#plansBtn{display:flex!important;order:6}'+D+'body #rail>#navMore{order:20}'
+      +D+'header{position:static!important;z-index:auto!important;transform:none!important;backdrop-filter:none!important}'
+      +D+'body #rail{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;margin:0!important;z-index:55!important;padding-bottom:env(safe-area-inset-bottom)!important;border-radius:0!important}'
+      +D+'body{padding-bottom:76px!important}'
+      +D+'body:has(#plansBtn[aria-current=page]) #rail>#navMore#navMore{background:transparent!important;box-shadow:none!important}'
+      +D+':is(#tasks,#plans,#notes,#floors,#sched,#doks,#protModal){bottom:calc(64px + env(safe-area-inset-bottom))!important}'
+      +D+'#v6more{top:auto!important;bottom:calc(70px + env(safe-area-inset-bottom))!important}'
+      +D+'body #rail>#navStart{order:1}'+D+'body #rail>#navHome{order:2}'+D+'body #rail>#tasksBtn{order:3}'
+      +'#rail button,#rail button *{font-size:11px!important;letter-spacing:0!important}'
+    +'}'
+    /* Kopfzeile: „Schließen“ und der wiederholte Titel entfallen, das Menü reicht */
+    +D+':is(#plans,#notes,#floors,#sched,#doks) .edtop>:is(#plClose,#notesClose,#flClose,#schClose,#dkClose){display:none!important}'
+    +'@media (min-width:700px){'+D+':is(#plans,#notes,#floors,#sched,#doks) .edtop>strong{display:none!important}}'
+    +D+':is(#plans,#notes,#floors,#sched,#doks) .edtop{justify-content:flex-end!important;gap:8px;padding-right:56px}'
+    +D+'#tkClose{display:none!important}'
+    +'#hdAct{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}#hdAct>*{width:auto;white-space:nowrap}.edtop.hdmoved{display:none!important}'
+    /* Warnungen: eine Zeile, antippen zeigt alles */
+    +'#alerts>*:not(.open){white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis;cursor:pointer;padding-top:6px!important;padding-bottom:6px!important}#alerts>*:not(.open)::after{content:""}'
+    +'body:not(:has(#navHome[aria-current=page],#plansBtn[aria-current=page])) #nbFab{display:none!important}'
+    +'#pvCat .a9lbl{flex:none;white-space:nowrap}#pvCat{flex-wrap:wrap}';
+  document.head.appendChild(c);
+  var al=$id("alerts"); if(al) al.addEventListener("click",function(e){ if(e.target.closest("button,a")) return; var x=e.target; while(x&&x.parentNode!==al) x=x.parentNode; if(x) x.classList.toggle("open") });
+  /* ---- ab Tablet: Knöpfe der Ansicht wandern in die obere Zeile ---- */
+  var host=document.createElement("div"); host.id="hdAct"; var at=$id("v6pills"), moved=[], cur=null;
+  var IDS=["plans","notes","floors","sched","doks"];
+  function place(){
+    at=$id("v6pills"); if(!at) return;
+    var open=null; if(window.innerWidth>=900) IDS.forEach(function(i){ var e=$id(i); if(e&&!e.hidden) open=e });
+    if(open===cur) return;
+    moved.forEach(function(m){ m.from.appendChild(m.el) }); moved=[]; if(cur){ var t=cur.querySelector(".edtop"); if(t) t.classList.remove("hdmoved") }
+    cur=open; if(!open){ host.remove(); return }
+    var top=open.querySelector(".edtop"); if(!top) return;
+    at.parentNode.insertBefore(host,at);
+    [].slice.call(top.children).forEach(function(el){ if(el.tagName==="STRONG"||/Close$/.test(el.id)) return; moved.push({el:el,from:top}); host.appendChild(el) });
+    top.classList.add("hdmoved");
+  }
+  setInterval(function(){ var m=$id("navMore"); if(m&&window.innerWidth<700&&$id("plansBtn").getAttribute("aria-current")==="page") m.removeAttribute("aria-current") },400);
+  setInterval(place,250); window.addEventListener("resize",place);
+})();

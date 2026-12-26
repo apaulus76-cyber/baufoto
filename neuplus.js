@@ -133,7 +133,7 @@
 
   /* ---------- Anlieferblatt ---------- */
   var LF=[["kd","k","Kunde / Praxis"],["kd","s","Straße"],["kd","o","PLZ und Ort"],["lf","d","Liefertermin","date"],["lf","zf","Zeitfenster"],["lf","c","Ansprechpartner vor Ort (Name, Telefon)"],["lf","p","Zufahrt / Parken"],["lf","et","Etage"],["lf","a","Aufzug (Maße, Tragkraft)"],["lf","th","Treppenhaus"],["lf","tm","Schmalste Tür (Breite × Höhe)"],["lf","l","Lager vor Ort"],["lf","nt","Sonstiges","area"]];
-  function sheetRows(pr){ var p=pjGet(pr); return LF.map(function(f){ var x=(p[f[0]]||{})[f[1]]||""; return [f[2],f[3]==="date"&&x?x.split("-").reverse().join("."):x] }) }
+  function sheetRows(pr){ var p=pjGet(pr); return LF.map(function(f){ var x=(p[f[0]]||{})[f[1]]||""; return [f[2],f[3]==="date"&&x?x.split("-").reverse().join("."):x] }).concat([].concat((p.lf||{}).rd||[]).map(function(r){ return ["Liefertermin "+r.r,r.d.split("-").reverse().join(".")] })) }
   function sheetText(pr){ return "Anlieferblatt "+pr+"\n\n"+sheetRows(pr).map(function(r){ return r[0]+": "+(r[1]||"–") }).join("\n") }
   function sheet(pr){
     var p=pjGet(pr), miss=sheetRows(pr).filter(function(r){ return !r[1] }).length;
@@ -141,7 +141,7 @@
       +LF.map(function(f){
         var x=(p[f[0]]||{})[f[1]]||"", a='data-b4f="'+f[0]+'.'+f[1]+'" data-pr="'+v(pr)+'" maxlength="'+(f[3]==="area"?600:120)+'"';
         return f[3]==="area"?'<label class="b4-wide">'+f[2]+'<textarea rows="3" '+a+'>'+v(x)+'</textarea></label>':'<label>'+f[2]+'<input type="'+(f[3]||"text")+'" value="'+v(x)+'" '+a+'></label>';
-      }).join("")+'</div><div class="s3-bar">'+btn("print",pr,"","Drucken / als PDF speichern","primary")+btn("mail-lf",pr,"","E-Mail vorbereiten")+btn("copy-lf",pr,"","Text kopieren")+'</div></section>';
+      }).join("")+'</div>'+(window.lfApi?lfApi.box(pr):"")+'<div class="s3-bar">'+btn("print",pr,"","Drucken / als PDF speichern","primary")+btn("mail-lf",pr,"","E-Mail vorbereiten")+btn("copy-lf",pr,"","Text kopieren")+'</div></section>';
   }
   function print(pr){
     var d=$("b4Print"); if(!d){ d=document.createElement("div"); d.id="b4Print"; document.body.appendChild(d) }

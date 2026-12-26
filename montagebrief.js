@@ -112,7 +112,7 @@
     return L;
   }
   function lieferLines(D){
-    var f=D.lf, L=[]; if(f.d) L.push(P("Liefertermin: "+de(f.d))); if(f.a) L.push(P("Aufzug: "+f.a)); if(f.l) L.push(P("Lager vor Ort: "+f.l)); if(f.p) L.push(P("Parken / Zufahrt: "+f.p)); if(f.c) L.push(P("Ansprechpartner Anlieferung: "+f.c)); if(f.nt) L.push(P(String(f.nt)));
+    var f=D.lf, L=[]; if(f.d) L.push(P("Liefertermin: "+de(f.d))); [].concat(f.rd||[]).forEach(function(x){ L.push(P("Liefertermin "+x.r+": "+de(x.d))) }); if(f.a) L.push(P("Aufzug: "+f.a)); if(f.l) L.push(P("Lager vor Ort: "+f.l)); if(f.p) L.push(P("Parken / Zufahrt: "+f.p)); if(f.c) L.push(P("Ansprechpartner Anlieferung: "+f.c)); if(f.nt) L.push(P(String(f.nt)));
     return L.length?L:[P("keine Angaben erfasst")];
   }
   function roomLines(D,r,mine){

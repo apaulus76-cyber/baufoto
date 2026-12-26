@@ -9,13 +9,13 @@
   function esc2(s){ return esc(String(s==null?"":s)) }
   function me(){ var p=store.get("bf_prof",null); return (p&&p.name)||"Ich" }
   function data(){
-    var pr=S.project, s=schGet(pr), C=schCompute(s,sdToday(),schTaskMap(pr)), live=schLive(s), gw=[], rm={};
+    var pr=S.project, conf=window.lfApi?lfApi.sync(pr):[], s=schGet(pr), C=schCompute(s,sdToday(),schTaskMap(pr)), live=schLive(s), gw=[], rm={};
     live.forEach(function(x){ var r=C.res[x.id]; if(!r) return;
       if(x.mp==="g") gw.push({it:x,s:r.s,e:r.e,done:r.prog>=100});
       else if((x.mp==="l"||x.mp==="m")&&x.mr){ var o=rm[x.mr]=rm[x.mr]||{name:x.mr}; o[x.mp]={it:x,s:r.s,e:r.e} } });
     var rooms=Object.keys(rm).map(function(k){ return rm[k] }).sort(function(a,b){ return ((a.l||a.m).s-(b.l||b.m).s)||a.name.localeCompare(b.name,"de",{numeric:true}) });
     gw.sort(function(a,b){ return a.s-b.s });
-    return {s:s,gw:gw,rooms:rooms,other:live.filter(function(x){ return !x.mp&&x.id!==PG&&x.id!==PM }).length};
+    return {s:s,conf:conf,gw:gw,rooms:rooms,other:live.filter(function(x){ return !x.mp&&x.id!==PG&&x.id!==PM }).length};
   }
   /* Warnungen: Gewerk nicht abgehakt und deine Montage steht an */
   function warns(D){
@@ -42,7 +42,7 @@
   function saveRoom(s,name,date,off,days,who){
     phase(s,PM,"Meine Montage",9001);
     var ls=sdNext(sdNum(date),5), ms=off>0?sdAdd(ls,off,5):ls;
-    upsert(s,function(i){ return i.mp==="l"&&i.mr===name },{p:PM,mp:"l",mr:name,ms:true,n:"Anlieferung "+name,s:sdStr(ls),d:1});
+    upsert(s,function(i){ return i.mp==="l"&&i.mr===name },{p:PM,mp:"l",mr:name,src:1,ms:true,n:"Anlieferung "+name,s:sdStr(ls),d:1});
     upsert(s,function(i){ return i.mp==="m"&&i.mr===name },{p:PM,mp:"m",mr:name,n:"Montage "+name,s:sdStr(ms),d:days,wv:who,mo:off});
   }
   function commit(s){ schPut(S.project,s); render(); try{ tkSync(false).then(function(){ if(on()) render() }) }catch(e){} }
@@ -63,6 +63,7 @@
   function render(){
     var D=data(), W=warns(D), bad={}; W.forEach(function(w){ bad[w.id]=1 });
     var h='<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px"><button type="button" class="primary" data-mo="grp">+ Liefergruppe</button><button type="button" data-mo="gw">+ Gewerk</button><button type="button" data-mo="gantt" style="margin-left:auto">Alle Termine'+(D.other?" ("+D.other+")":"")+'</button></div>';
+    h+=D.conf.map(function(c){ return '<div style="margin-bottom:6px;background:#FCEBEB;color:#791F1F;border:1px solid #F09595;border-radius:10px;padding:8px 10px">'+esc2(c.room)+': Anlieferblatt '+lfApi.de(c.sheet)+', Montageplan '+lfApi.de(c.plan)+'. <button type="button" class="small" data-mo="lfs" data-r="'+esc2(c.room)+'" data-d="'+c.sheet+'">'+lfApi.de(c.sheet)+' gilt</button> <button type="button" class="small" data-mo="lfs" data-r="'+esc2(c.room)+'" data-d="'+c.plan+'">'+lfApi.de(c.plan)+' gilt</button></div>' }).join("");
     h+=W.map(function(w){ return '<button type="button" data-mo="eg" data-id="'+w.id+'" style="display:block;width:100%;text-align:left;margin-bottom:6px;background:#FCEBEB;color:#791F1F;border:1px solid #F09595;border-radius:10px;padding:8px 10px;font:inherit">⚠ '+esc2(w.t)+'</button>' }).join("");
     var all=[]; D.gw.forEach(function(g){ all.push(g.s,g.e) }); D.rooms.forEach(function(r){ if(r.l) all.push(r.l.s); if(r.m) all.push(r.m.s,r.m.e) });
     if(!all.length){ view.innerHTML=h+'<div class="empty">Noch kein Montageplan. Lege mit „+ Liefergruppe“ die Räume an, die zusammen geliefert werden, und mit „+ Gewerk“ die Zeitfenster der Gewerke.</div>'; return }
@@ -114,7 +115,7 @@
         var rooms=[].map.call(m.querySelectorAll(".moR:checked"),function(c){ return c.value }).concat($("moNew").value.split(",").map(function(x){ return x.trim().slice(0,60) }).filter(Boolean));
         if(!rooms.length) return "Bitte mindestens einen Raum wählen."; if(isNaN(sdNum($("moDate").value))) return "Bitte den Liefertag wählen.";
         var s=schGet(S.project), days=+$("moDays").value, who=$("moWho").value.trim(), off=+$("moOff").value;
-        rooms.forEach(function(r){ saveRoom(s,r,$("moDate").value,off,days,who) });
+        rooms.forEach(function(r){ saveRoom(s,r,$("moDate").value,off,days,who); if(window.lfApi) lfApi.set(S.project,r,sdStr(sdNext(sdNum($("moDate").value),5))) });
         var eff=sdNext(sdNum($("moDate").value),5), moved=eff!==sdNum($("moDate").value)?" Liefertag ist kein Arbeitstag, verschoben auf "+sdLong(eff)+".":"";
         last={date:sdStr(sdNum($("moDate").value)+7),days:days,who:who}; commit(s); toast(rooms.length+" "+(rooms.length===1?"Raum":"Räume")+" eingeplant."+moved) });
   }
@@ -122,7 +123,7 @@
     var D=data(), r=D.rooms.filter(function(x){ return x.name===name })[0]; if(!r) return;
     var l=r.l||r.m, x=r.m&&r.m.it, off=x&&x.mo!=null?x.mo:0, days=x?(+x.d||1):2;
     open(name,fld("Liefertag",'<input type="date" id="moDate" value="'+sdStr(l.s)+'" style="width:100%">')+fld("Montage beginnt",sel("moOff",opts(OFF,off),off))+fld("Dauer (Arbeitstage)",sel("moDays",opts(DAYS,days),days))+fld("Kollege",'<input type="text" id="moWho" list="pjWho" maxlength="60" style="width:100%" value="'+esc2(x&&x.wv||"")+'">'),
-      function(){ if(isNaN(sdNum($("moDate").value))) return "Bitte den Liefertag wählen."; var s=schGet(S.project); saveRoom(s,name,$("moDate").value,+$("moOff").value,+$("moDays").value,$("moWho").value.trim()); commit(s); var eff=sdNext(sdNum($("moDate").value),5); if(eff!==sdNum($("moDate").value)) toast("Kein Arbeitstag, verschoben auf "+sdLong(eff)+".") },
+      function(){ if(isNaN(sdNum($("moDate").value))) return "Bitte den Liefertag wählen."; var s=schGet(S.project); saveRoom(s,name,$("moDate").value,+$("moOff").value,+$("moDays").value,$("moWho").value.trim()); if(window.lfApi) lfApi.set(S.project,name,sdStr(sdNext(sdNum($("moDate").value),5))); commit(s); var eff=sdNext(sdNum($("moDate").value),5); if(eff!==sdNum($("moDate").value)) toast("Kein Arbeitstag, verschoben auf "+sdLong(eff)+".") },
       function(){ var s=schGet(S.project); s.items.forEach(function(i){ if((i.mp==="l"||i.mp==="m")&&i.mr===name){ i.del=true; i.m=Date.now() } }); commit(s) });
   }
   function trade(id){
@@ -141,7 +142,7 @@
       g?function(){ var s=schGet(S.project); s.items.forEach(function(i){ if(i.id===g.it.id){ i.del=true; i.m=Date.now() } }); commit(s) }:null);
   }
   view.addEventListener("click",function(e){ var b=e.target.closest("[data-mo]"); if(!b) return; var a=b.getAttribute("data-mo");
-    if(a==="grp") group(); else if(a==="gw") trade(); else if(a==="eg") trade(b.getAttribute("data-id")); else if(a==="er") room(b.getAttribute("data-r")); else if(a==="gantt") show(false) });
+    if(a==="grp") group(); else if(a==="gw") trade(); else if(a==="eg") trade(b.getAttribute("data-id")); else if(a==="er") room(b.getAttribute("data-r")); else if(a==="lfs"){ lfApi.choose(S.project,b.getAttribute("data-r"),b.getAttribute("data-d")); render() } else if(a==="gantt") show(false) });
   view.addEventListener("change",function(e){ var id=e.target.getAttribute("data-mod"); if(!id) return; var s=schGet(S.project); s.items.forEach(function(i){ if(i.id===id){ i.pr=e.target.checked?100:0; i.m=Date.now() } }); commit(s) });
 
   /* Einstieg: Termine öffnen direkt den Montageplan, wenn es einen gibt oder noch gar keine Termine da sind */
