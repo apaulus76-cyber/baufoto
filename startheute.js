@@ -101,7 +101,7 @@
     var b=x.faellig.map(function(t){ var late=t.bis<today; return row("task",t.pr,t.id,t.t,(late?"überfällig seit "+de(t.bis):t.bis===today?"heute":"bis "+de(t.bis))+" · "+t.pr+(t.wer?" · "+t.wer:""),late,true) });
     var c=x.wartet.map(function(w){ var days=w.m?Math.floor((now-w.m)/864e5):0, late=w.kind==="plan"&&w.fr&&w.fr<today;
       return row(w.kind,w.pr,w.id,w.t,w.pr+(w.wer?" · "+w.wer:"")+(days>0?" · seit "+days+(days===1?" Tag":" Tagen"):"")+(late?" · Frist "+de(w.fr)+" überschritten":""),late,false) });
-    var home='<div class="s3-bar"><button type="button" class="primary" data-b4="neu" data-type="task">+ Aufgabe</button><button type="button" data-v6a="note">+ Notiz</button><button type="button" data-v6a="cam">+ Foto</button></div>'
+    var home='<div class="s3-bar"><button type="button" class="primary" data-b4="neu" data-type="task">+ Aufgabe</button><button type="button" data-b4="neu" data-type="term">+ Termin</button><button type="button" data-v6a="note">+ Notiz</button><button type="button" data-v6a="cam">+ Foto</button><button type="button" data-v6a="meeting">Besprechung starten</button></div>'
       +welcome()
       +((window.s3api.views||{}).table?window.s3api.views.table():"")
       +'<div class="s3-grid">'+box("Termine",a,"Keine Termine in den nächsten 7 Tagen.")+box("Fällig",b,"Nichts fällig in den nächsten 7 Tagen.")+box("Wartet auf",c,"Niemand schuldet dir eine Antwort.")+'</div>';

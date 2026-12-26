@@ -60,7 +60,7 @@
     if(!list.length){ window.newProject(); return }
     navCloseAll(function(){ A.open(list.indexOf(S.project)>=0?S.project:list[0],"ueb") });
   });
-  var MORE=[["navHome","Fotos","--i-home"],["dokBtn","Dokumente","--i-sched"],["notesBtn","Gespräch und Protokoll","--i-chat"],["plansBtn","Pläne und Grundriss","--i-plans"],["schedBtn","Termine","--i-sched"],["projSetBtn","Projekt: Angaben und Einstellungen","--i-proj"],["itBtn","IT und Technik","--i-set"],["chatBtn","Teams-Chat","--i-chat"],["vlBtn","Verlauf","--i-sched"],["searchBtn","Suche","--i-search"],["ovBtn","Übersicht: Kalender, Berichte, Statistik","--i-stat"],["a9tools","Werkzeuge: Sprache, Listen, Arbeitszeit","--i-home"],["a9profile","Mein Profil","--i-proj"],["settingsBtn","Einstellungen","--i-set"],["lvBtn","Live-Übersicht","--i-home"],["wnBtn","Neues Fenster","--i-home"]];
+  var MORE=[["protBtn","Protokoll","--i-sched"],["notesBtn","Gespräch und Notizen","--i-chat"],["plansBtn","Pläne und Pins","--i-plans"],["floorBtn","Grundriss zeichnen","--i-plans"],["projSetBtn","Projekt: Angaben und Einstellungen","--i-proj"],["itBtn","IT und Technik","--i-set"],["chatBtn","Teams-Chat","--i-chat"],["vlBtn","Verlauf","--i-sched"],["searchBtn","Suche","--i-search"],["ovBtn","Übersicht: Kalender, Berichte, Statistik","--i-stat"],["a9tools","Werkzeuge: Sprache, Listen, Arbeitszeit","--i-home"],["a9profile","Mein Profil","--i-proj"],["settingsBtn","Einstellungen","--i-set"],["lvBtn","Live-Übersicht","--i-home"],["wnBtn","Neues Fenster","--i-home"]];
   function menu(){
     if(typeof V6_MORE==="undefined") return;
     V6_MORE.forEach(function(m){ var b=byId(m[0]); if(b) b.classList.remove("v6more") });
@@ -73,7 +73,7 @@
   }
   var keepIds=["navStart","navProj","schedBtn","tasksBtn","navHome","dokBtn","navMore"];
   var css=document.createElement("style");
-  css.textContent='#navProj{display:none}html[data-design="d"] #rail>button:not(#'+keepIds.concat("protBtn","notesBtn","plansBtn","floorBtn","navNew","navSend").join("):not(#")+'){display:none!important}'
+  css.textContent='#navProj{display:none}html[data-design="d"] #rail>button:not(#'+keepIds.concat("protBtn","notesBtn","plansBtn","floorBtn","navSend").join("):not(#")+'){display:none!important}'
     +keepIds.slice(0,6).map(function(id,i){ return 'html[data-design="d"] #rail #'+id+'{display:flex!important;order:'+(i+1)+'}' }).join("")
     +'html[data-design="d"] #navProj::before{content:"";flex:none;display:inline-block;width:22px;height:22px;background:currentColor;-webkit-mask:var(--i-proj) center/contain no-repeat;mask:var(--i-proj) center/contain no-repeat}'
     +'#v6more{max-height:min(80vh,640px);overflow:auto}'
@@ -92,7 +92,7 @@
   var mark=window.v6Mark;
   window.v6Mark=v6Mark=function(){
     mark.apply(this,arguments);
-    var m=byId("navMore"); if(m&&window.innerWidth>=700&&["protBtn","floorBtn","schedBtn"].some(function(id){ var b=byId(id); return b&&b.getAttribute("aria-current")==="page" })) m.removeAttribute("aria-current");
+    var m=byId("navMore"); if(m&&window.innerWidth>=700&&["protBtn","notesBtn","plansBtn","floorBtn"].some(function(id){ var b=byId(id); return b&&b.getAttribute("aria-current")==="page" })) m.removeAttribute("aria-current");
     var p=byId("projSet"), h=document.querySelector("header h1");
     if(h&&p&&!p.hidden&&typeof pj!=="undefined"){ var t=pj.itMode?"IT und Technik":"Projekt"; if(h.textContent!==t) h.textContent=t }
   };
