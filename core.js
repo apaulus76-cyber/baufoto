@@ -1,7 +1,7 @@
 "use strict";
 /* © 2026 Alexander Paulus. Alle Rechte vorbehalten. Entwickler und alleiniger Urheber: Alexander Paulus. */
 /* BauLog: Grundlagen: Hilfen, Zustand, Datenbank, Konfiguration (klassisches Skript, gemeinsamer Scope mit den anderen Dateien) */
-var VERSION="10.9";
+var VERSION="10.10";
 var DEFAULT_LOCS = ["Behandlung 1","Behandlung 2","Behandlung 3","Behandlung 4","Behandlung 5","Aufzug","Parksituation","Hygiene","Technik","Labor","Flur","Treppenhaus"];
 var NOTE_AREA = "03 Notizen";
 var MAX_SIDE = 2400;                 // längste Bildkante gespeichert und hochgeladen
@@ -166,7 +166,7 @@ function dictToggle(btn,ta,info){
 function unsynced(){
   var n=0, oldest=0, drafts=0, dOldest=0, rOldest=0;   /* drafts: Notizen, die noch nicht mit „Fertig“ freigegeben sind (n zählt sie weiter mit) */
   var ex=extraPending(); if(ex.n){ n+=ex.n; if(!oldest||ex.oldest<oldest) oldest=ex.oldest; if(!rOldest||ex.oldest<rOldest) rOldest=ex.oldest; }
-  S.photos.forEach(function(p){ if(p.deleted) return; if(photoState(p)!=="u"){ n++; if(!oldest||p.time<oldest) oldest=p.time; if(!rOldest||p.time<rOldest) rOldest=p.time; } });
+  S.photos.forEach(function(p){ if(p.deleted) return; if(photoState(p)!=="u"){ n++; var t=p.added||p.time; if(!oldest||t<oldest) oldest=t; if(!rOldest||t<rOldest) rOldest=t; } });
   S.notes.forEach(function(x){
     if(x.deleted||noteEmpty(x)) return;
     if(!x.ready||!noteAllUp(x)){ n++; if(!oldest||x.time<oldest) oldest=x.time;

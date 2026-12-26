@@ -171,7 +171,7 @@ function hlResHtml(){
 }
 function hlTab(){
   var w=hlWishes();
-  return '<div class="help" style="margin:0 0 8px">Suche ein Stichwort (zum Beispiel „Feiertag“, „Einsatzbrief“, „Wandverstärkung“, „löschen“). Du bekommst das Thema und den Ort in der App. Freie Fragen kann die Suche nicht beantworten, dafür gibt es unten die Wunschliste.</div>'+
+  return '<a href="handbuch.html" class="small primary" id="hbLink" style="display:inline-block;margin:0 0 10px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);font-weight:700;text-decoration:none;color:inherit">Handbuch mit Bildern öffnen</a><div class="help" style="margin:0 0 8px">Suche ein Stichwort (zum Beispiel „Feiertag“, „Einsatzbrief“, „Wandverstärkung“, „löschen“). Du bekommst das Thema und den Ort in der App. Freie Fragen kann die Suche nicht beantworten, dafür gibt es unten die Wunschliste.</div>'+
     '<input type="search" id="hlQ" placeholder="Wo finde ich … / Wie mache ich …" value="'+esc(hl.q)+'" autocomplete="off" style="width:100%;margin-bottom:8px"><div id="hlRes">'+hlResHtml()+'</div>'+
     '<h3 style="margin:16px 0 6px">Frage oder Wunsch notieren</h3><div class="help">Notiere, was du dir wünschst oder was dir fehlt. Mit „Alle kopieren“ nimmst du die Liste in den Chat mit Claude mit.</div>'+
     '<textarea id="hlW" rows="3" maxlength="600" style="width:100%" placeholder="z. B. Einsatzbrief auch per Mail an die Techniker"></textarea><div class="acts"><button type="button" class="primary" data-hl="wAdd">Merken</button><button type="button" data-hl="wCopy"'+(w.length?'':' disabled')+'>Alle kopieren</button></div>'+

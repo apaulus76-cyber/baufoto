@@ -47,7 +47,7 @@ function addBlob(blob,note,opts){
       var d=new Date(), loc=(opts&&opts.loc)||S.loc, n=S.photos.filter(function(x){return x.project===S.project&&x.loc===loc}).length+1;
       var p={
         id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),
-        project:S.project, loc:loc, time:taken,
+        project:S.project, loc:loc, time:taken, added:d.getTime(),
         base:stamp(d)+"_"+pad(n,3), note:note||"", dims:[], dimScale:1, rev:1,
         blob:jpg, annBlob:null, thumb:small.toDataURL("image/jpeg",0.7), thumbAnn:null,
         up:{jpg:false,ann:false,json:false}, fail:null
