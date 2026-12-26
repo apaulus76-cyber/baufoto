@@ -39,10 +39,10 @@
     var r=oR.apply(this,arguments);
     try{ if(off()) return r; var bis=document.getElementById("tkBis"), box=document.getElementById("tkRepF");
       if(!box&&bis){ var anc=bis.parentNode.parentNode; box=document.createElement("div"); box.id="tkRepF"; box.style.marginBottom="10px";
-        box.innerHTML='<label for="tkRep" style="font-size:13px;color:var(--muted);font-weight:600">Wiederholung</label><select id="tkRep" style="width:100%;min-height:46px;font:inherit">'+R.map(function(q){ return '<option value="'+q[0]+'">'+q[1]+'</option>' }).join("")+'</select>'; anc.parentNode.insertBefore(box,anc.nextSibling) }
+        box.innerHTML='<label for="tkRep" style="font-size:14px;color:var(--muted);font-weight:600">Wiederholung</label><select id="tkRep" style="width:100%;min-height:46px;font:inherit">'+R.map(function(q){ return '<option value="'+q[0]+'">'+q[1]+'</option>' }).join("")+'</select>'; anc.parentNode.insertBefore(box,anc.nextSibling) }
       var sel=document.getElementById("tkRep"); if(sel){ var t=tk.edit?tkList(S.project).filter(function(x){ return x.id===tk.edit })[0]:null; sel.value=t&&t.rep?t.rep:""; if(!tk.edit&&lastEdit) sel.value=""; lastEdit=tk.edit }
       [].forEach.call(document.querySelectorAll("#tkList .trow[data-id]"),function(row){ var t2=tkList(S.project).filter(function(x){ return x.id===row.getAttribute("data-id") })[0]; if(!t2||!t2.rep||row.querySelector(".tkrep")) return; var b=row.querySelector(".ttxt b"); if(!b) return;
-        var sp=document.createElement("span"); sp.className="tkrep"; sp.textContent=" ↻ "+lab(t2.rep); sp.style.cssText="font-size:11px;font-weight:600;color:var(--muted,#667085);margin-left:6px"; b.appendChild(sp) });
+        var sp=document.createElement("span"); sp.className="tkrep"; sp.textContent=" ↻ "+lab(t2.rep); sp.style.cssText="font-size:14px;font-weight:600;color:var(--muted,#667085);margin-left:6px"; b.appendChild(sp) });
     }catch(e){}
     return r;
   };

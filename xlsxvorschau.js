@@ -48,7 +48,7 @@
     return {rows:rows,cols:maxc,trunc:trunc};
   }
   function table(sh){
-    var t=document.createElement("table"); t.style.cssText="border-collapse:collapse;font:13px/1.35 system-ui,-apple-system,sans-serif;color:#111;background:#fff";
+    var t=document.createElement("table"); t.style.cssText="border-collapse:collapse;font:14px/1.35 system-ui,-apple-system,sans-serif;color:#111;background:#fff";
     var hd=document.createElement("tr"), th=document.createElement("th"); th.style.cssText="background:#e8ecf1;border:1px solid #c9d0da;padding:2px 6px;position:sticky;top:0"; hd.appendChild(th);
     for(var c=0;c<sh.cols;c++){ var h=document.createElement("th"); h.textContent=colL(c); h.style.cssText=th.style.cssText; hd.appendChild(h) } t.appendChild(hd);
     for(var r=0;r<sh.rows.length;r++){ var row=sh.rows[r]; if(!row) continue; var tr=document.createElement("tr"), n=document.createElement("th"); n.textContent=r+1; n.style.cssText="background:#e8ecf1;border:1px solid #c9d0da;padding:2px 6px;text-align:right;font-weight:600";
@@ -70,7 +70,7 @@
           [].forEach.call(tabs.children,function(b,j){ b.setAttribute("aria-pressed",j===i?"true":"false"); b.style.fontWeight=j===i?"700":"400" });
           view.textContent="Blatt wird gelesen …";
           var s=sheets[i], p=cache[i]||(cache[i]=s.p&&files[s.p]?xml(files,s.p).then(function(x){ return parseSheet(x,sst) }):Promise.reject(new Error("Blatt nicht gefunden")));
-          p.then(function(sh){ view.innerHTML=""; if(!sh.cols){ view.textContent="Dieses Blatt ist leer."; return } view.appendChild(table(sh)); if(sh.trunc){ var n=document.createElement("div"); n.style.cssText="font-size:12px;color:#555;margin:6px 2px"; n.textContent="Gekürzt: gezeigt werden höchstens "+MR+" Zeilen und "+MC+" Spalten. Mit „Teilen“ öffnest du die ganze Datei in Excel."; view.appendChild(n) } },function(e){ view.textContent="Blatt nicht lesbar: "+e.message });
+          p.then(function(sh){ view.innerHTML=""; if(!sh.cols){ view.textContent="Dieses Blatt ist leer."; return } view.appendChild(table(sh)); if(sh.trunc){ var n=document.createElement("div"); n.style.cssText="font-size:14px;color:#555;margin:6px 2px"; n.textContent="Gekürzt: gezeigt werden höchstens "+MR+" Zeilen und "+MC+" Spalten. Mit „Teilen“ öffnest du die ganze Datei in Excel."; view.appendChild(n) } },function(e){ view.textContent="Blatt nicht lesbar: "+e.message });
         }
         sheets.forEach(function(s,i){ var b=document.createElement("button"); b.type="button"; b.className="small"; b.textContent=s.n; b.onclick=function(){ show(i) }; tabs.appendChild(b) });
         show(0); return box;
@@ -86,7 +86,7 @@
     body.textContent="Excel-Datei wird aufbereitet …";
     window.xlsxPreview(rec.blob).then(function(el){
       if(!body.isConnected) return; body.innerHTML="";
-      var hint=document.createElement("div"); hint.style.cssText="font-size:12px;opacity:.8;margin:2px 0 6px;color:#fff"; hint.textContent="Vorschau der Tabellenblätter: Formatierung, Diagramme und Bilder werden nicht gezeigt. Mit „Teilen“ öffnest du die Datei in Excel.";
+      var hint=document.createElement("div"); hint.style.cssText="font-size:14px;opacity:.8;margin:2px 0 6px;color:#fff"; hint.textContent="Vorschau der Tabellenblätter: Formatierung, Diagramme und Bilder werden nicht gezeigt. Mit „Teilen“ öffnest du die Datei in Excel.";
       body.appendChild(hint); body.appendChild(el);
     },function(e){ if(body.isConnected) body.textContent="Die Excel-Datei lässt sich hier nicht anzeigen: "+(e&&e.message?e.message:"unbekannter Fehler")+". Mit „Teilen“ öffnest du sie in Excel." });
     return r;

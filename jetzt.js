@@ -10,11 +10,11 @@
   var css=document.createElement("style");
   css.textContent='body[data-v6] #startView>#jt#jt:not([hidden]){display:block!important}#jt{margin:0 0 12px;max-width:760px}'
     +'#jt .jtc{background:var(--surface,#fff);border:3px solid #0b4fd6;border-radius:16px;padding:14px}'
-    +'#jt .jtk{font-size:13px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;opacity:.65}#jt h2{margin:4px 0 2px;font-size:23px}#jt p{margin:0;font-size:15px}#jt p a{white-space:nowrap}'
+    +'#jt .jtk{font-size:14px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;opacity:.65}#jt h2{margin:4px 0 2px;font-size:23px}#jt p{margin:0;font-size:15px}#jt p a{white-space:nowrap}'
     +'#jt button{min-height:56px;font-size:17px;border-radius:14px;width:100%}'
     +'#jt .jtg{display:flex;gap:12px;align-items:center;text-align:left;border:0!important;border-top:1.5px solid var(--line)!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;min-height:64px;padding:6px 0;color:inherit}'
     +'#jt .jtx{flex:none;width:44px;height:44px;border-radius:12px;border:3px solid #64748b;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800}'
-    +'#jt .jtg.da .jtx{border-color:#b45309;color:#b45309}#jt .jtg.on .jtx{background:#15803d;border-color:#15803d;color:#fff}#jt .jtg small{display:block;font-size:13px;opacity:.7;font-weight:500}'
+    +'#jt .jtg.da .jtx{border-color:#b45309;color:#b45309}#jt .jtg.on .jtx{background:#15803d;border-color:#15803d;color:#fff}#jt .jtg small{display:block;font-size:14px;opacity:.7;font-weight:500}'
     +'#jt .jtbig{background:#0b4fd6!important;color:#fff!important;border:0!important;min-height:72px;font-size:21px;font-weight:800;margin-top:10px}'
     +'#jt .jtzt{margin-top:8px;font-weight:800;border:2px solid #15803d!important;color:#14532d!important;background:#fff!important}#jt .jtzt.run{background:#15803d!important;color:#fff!important}'
     +'#jt .jtq{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}#jt .jtq button{font-weight:700;padding:6px}'
@@ -72,6 +72,11 @@
   }
   new MutationObserver(function(){ if($("noteEd").hidden) $("noteEd").classList.remove("jt-diktat") }).observe($("noteEd"),{attributes:true,attributeFilter:["hidden"]});
   function line(a,b,act,extra){ return '<button type="button" class="jtl" data-jt="'+act+'"'+(extra||"")+'><span>'+a+'</span><span>'+b+'</span></button>' }
+  /* Telefonat, Gespräch, Notiz: ein Tipp öffnet das Notizbuch mit diesem Projekt */
+  function fest(pr){
+    if(!window.nbNew) return "";
+    return '<div class="jtn" role="group" aria-label="Schnell festhalten"><div class="jtk">Schnell festhalten · '+esc(kurz(pr))+'</div><div class="jtq">'+[["telefonat","Telefonat","phone"],["gespraech","Gespräch","users"],["notiz","Notiz","notebook-pen"]].map(function(a){ return '<button type="button" data-jt="nb" data-k="'+a[0]+'" data-pr="'+esc(pr)+'">'+(window.dzIcon?dzIcon(a[2],24):"")+'<span>'+a[1]+'</span></button>' }).join("")+'</div></div>';
+  }
   function html(){
     var D=data(), c=D.cur, h="", pr=c?c.pr:S.project;
     if(c){
@@ -85,6 +90,7 @@
       if(!c.g.length) h+='<p style="margin-top:8px">Für diesen Raum sind noch keine Geräte erfasst.</p>'+line("Geräte eintragen","›","open",' data-pr="'+esc(c.pr)+'" data-sec="geraete"');
       h+='<button type="button" class="jtbig" data-jt="room">'+(window.dzIcon?dzIcon("check",24):"")+'Raum fertig'+(offen?" · "+offen+(offen===1?" Gerät":" Geräte"):"")+'</button>'+quick(c.pr,c.r.n)+'</div>';
     } else h+=quick(pr,"");
+    h+=fest(pr);
     D.due.filter(function(x){ return !c||x.key!==c.key }).slice(0,3).forEach(function(x){ h+=line("Auch offen: <b>"+esc(x.r.n)+"</b>",esc(kurz(x.pr)),"pick",' data-key="'+esc(x.key)+'"') });
     if(D.soon[0]){ var n=D.soon[0]; h+=line("Danach: <b>"+esc(n.r.n)+"</b>","Montage "+wann(n.r.ms)+" · "+esc(kurz(n.pr)),"open",' data-pr="'+esc(n.pr)+'" data-sec="geraete"') }
     if(c){
@@ -109,6 +115,7 @@
     var b=e.target.closest("button[data-jt]"); if(!b) return;
     var a=b.getAttribute("data-jt"), pr=b.getAttribute("data-pr");
     if(a==="ende"){ feierabend(); return }
+    if(a==="nb"){ nbNew(b.getAttribute("data-k"),pr); return }
     if(a==="foto"){ ziel(pr,b.getAttribute("data-room")); window.bfFotoBlatt=Date.now(); $("cam").click(); return }
     if(a==="notiz"){
       var room=b.getAttribute("data-room"); ziel(pr,room); newNote(room||S.loc||"");

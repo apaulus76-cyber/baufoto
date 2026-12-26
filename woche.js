@@ -10,8 +10,8 @@
   var box=document.createElement("section"); box.id="wk8"; box.hidden=true; start.insertBefore(box,start.firstChild);
   var css=document.createElement("style");
   css.textContent='body[data-v6] #startView>#wk8#wk8:not([hidden]){display:block!important}#wk8{background:var(--surface,#fff);border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 12px}'
-    +'#wk8 h2{margin:0;font-size:18px}#wk8 h3{margin:12px 0 2px;font-size:14px}.wk8r{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);min-height:44px}.wk8r>button{flex:1;text-align:left;border:0!important;box-shadow:none!important;background:none!important;padding:6px 0}.wk8d{flex:none;width:64px;font-size:13px;opacity:.75}.wk8r input{width:22px;height:22px;flex:none}'
-    +'#wk8 .seg button{font-size:13px;padding:4px 12px}#wk8 .seg button[aria-pressed=true]{background:#1e2a3a;color:#fff}';
+    +'#wk8 h2{margin:0;font-size:18px}#wk8 h3{margin:12px 0 2px;font-size:14px}.wk8r{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);min-height:44px}.wk8r>button{flex:1;text-align:left;border:0!important;box-shadow:none!important;background:none!important;padding:6px 0}.wk8d{flex:none;width:64px;font-size:14px;opacity:.75}.wk8r input{width:22px;height:22px;flex:none}'
+    +'#wk8 .seg button{font-size:14px;padding:4px 12px}#wk8 .seg button[aria-pressed=true]{background:#1e2a3a;color:#fff}';
   document.head.appendChild(css);
   function data(){
     var t=sdToday(), dow=(new Date(isoToday()+"T12:00:00").getDay()+6)%7, a=t-dow, b=a+13, team=who==="team";

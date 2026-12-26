@@ -35,7 +35,7 @@ function ezStatus(){
     '<div class="help" id="ezState"></div>'+
     '<div class="help">Damit iPad, Handy und Laptop gleich eingerichtet sind: Auf einem eingerichteten Gerät den Code erzeugen und auf dem neuen Gerät einfügen. Der Code enthält Adressen und Schlüssel. Nur an <b>eigene</b> Geräte schicken (z. B. AirDrop oder Mail an dich selbst), nie an andere. Die Kalender-Adresse ist nicht enthalten, weil sie nur auf einem Gerät stehen darf.</div>'+
     '<div class="acts"><button type="button" id="ezMake">Code erzeugen und kopieren</button></div>'+
-    '<textarea id="ezOut" rows="3" readonly hidden style="width:100%;font-size:12px"></textarea>'+
+    '<textarea id="ezOut" rows="3" readonly hidden style="width:100%;font-size:14px"></textarea>'+
     '<label for="ezIn" class="sub" style="margin-top:8px;display:block">Code von einem anderen Gerät einfügen</label>'+
     '<textarea id="ezIn" rows="3" style="width:100%;font-size:14px" placeholder="BAULOG1:…" autocapitalize="off" spellcheck="false"></textarea>'+
     '<div class="acts"><button type="button" id="ezUse" class="primary">Code übernehmen</button></div><div class="help" id="ezMsg"></div>';

@@ -103,7 +103,7 @@ function fmDupOpen(){
     h+='<div style="border-top:1px solid #ddd;padding:8px 0"><div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-start">';
     x.items.forEach(function(p){
       var keep=x.keep===p.loc, n=(p.note||"").trim();
-      h+='<label style="display:flex;flex-direction:column;gap:4px;width:150px;cursor:pointer"><img alt="" src="'+(p.thumb||"")+'" style="width:150px;height:100px;object-fit:cover;border-radius:6px;border:2px solid '+(keep?'#2e7d32':'#ccc')+'"><span style="font-size:13px"><input type="radio" name="fmg'+i+'" value="'+esc(p.loc)+'"'+(keep?' checked':'')+'> Behalten<br><b>'+esc(p.loc)+'</b>'+(n?'<br>'+esc(n.slice(0,60)):'')+'</span></label>';
+      h+='<label style="display:flex;flex-direction:column;gap:4px;width:150px;cursor:pointer"><img alt="" src="'+(p.thumb||"")+'" style="width:150px;height:100px;object-fit:cover;border-radius:6px;border:2px solid '+(keep?'#2e7d32':'#ccc')+'"><span style="font-size:14px"><input type="radio" name="fmg'+i+'" value="'+esc(p.loc)+'"'+(keep?' checked':'')+'> Behalten<br><b>'+esc(p.loc)+'</b>'+(n?'<br>'+esc(n.slice(0,60)):'')+'</span></label>';
     });
     h+='</div></div>'; if(x.keep) del+=x.items.length-1;
   });

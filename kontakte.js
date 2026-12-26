@@ -156,7 +156,7 @@ function ktDialog(list,opt){
       '<div class="acts" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="primary" data-kt="read">Erkennen</button><button type="button" data-kt="cancel">Abbrechen</button></div></div>';
   } else {
     h+='<div class="help" style="margin:0 0 8px">'+list.length+' Person'+(list.length===1?'':'en')+' erkannt. Bitte prüfen, bei Bedarf ändern oder abwählen. Es wird nur hinzugefügt, nichts überschrieben.</div>'+
-      '<div class="field" style="margin:0 0 10px"><label for="ktFa" style="font-size:13px">Firma für alle ohne eigene Firma (optional)</label><input type="text" id="ktFa" maxlength="80" value="'+esc(opt.firma||"")+'" placeholder="z. B. DV-Plan GmbH" autocomplete="off" style="width:100%"></div><div id="ktRows">';
+      '<div class="field" style="margin:0 0 10px"><label for="ktFa" style="font-size:14px">Firma für alle ohne eigene Firma (optional)</label><input type="text" id="ktFa" maxlength="80" value="'+esc(opt.firma||"")+'" placeholder="z. B. DV-Plan GmbH" autocomplete="off" style="width:100%"></div><div id="ktRows">';
     list.forEach(function(o,i){
       var dup=ktDup(o,ex), noname=!o.n;
       h+='<div class="ktr" data-i="'+i+'" style="border:1px solid var(--line,#ddd);border-radius:12px;padding:10px;margin:0 0 8px;'+(dup?'opacity:.75;':'')+'"><label class="chk" style="display:flex;gap:8px;align-items:center;margin:0 0 6px"><input type="checkbox" data-f="ok"'+((dup||noname)?'':' checked')+'><span><b>Übernehmen</b>'+(dup?' <span style="color:var(--bad,#B3261E)">· gibt es schon (gleicher Name oder gleiche Mail)</span>':'')+(noname?' <span style="color:var(--bad,#B3261E)">· Name fehlt</span>':'')+'</span></label>'+

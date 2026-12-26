@@ -88,7 +88,7 @@ function ovCal(){
     var yy=d.getUTCFullYear(); h+='<h3 style="margin:6px 0">'+yy+'</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px">';
     for(var mm=0;mm<12;mm++){
       var f1=Math.round(Date.UTC(yy,mm,1)/864e5), l1=Math.round(Date.UTC(yy,mm+1,0)/864e5), st1=f1-((sdDow(f1)+6)%7);
-      h+='<div class="ovday" style="padding:6px"><b>'+['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'][mm]+'</b><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;font-size:11px;text-align:center;margin-top:4px">';
+      h+='<div class="ovday" style="padding:6px"><b>'+['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'][mm]+'</b><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;font-size:14px;text-align:center;margin-top:4px">';
       for(var n3=st1;n3<=l1||(n3-st1)%7;n3++){ var inm2=n3>=f1&&n3<=l1, has=inm2&&(ev[n3]||[]).length;
         h+='<span data-ovd="'+n3+'" style="padding:3px 0;border-radius:6px;'+(inm2?'':'opacity:.25;')+(n3===today?'background:#2563EB;color:#fff;':has?'background:#DBE7FF;font-weight:700;':'')+(sdHolName(n3)&&inm2?'color:#B3261E;':'')+'">'+new Date(n3*864e5).getUTCDate()+'</span>' }
       h+='</div></div>';

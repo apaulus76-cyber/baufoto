@@ -19,7 +19,7 @@
     +'#s3X .a5-add{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}#s3X .a5-add input,#s3X .a5-add select{flex:1 1 200px;min-width:0;min-height:40px;font:inherit;padding:4px 8px}#s3X .a5-add button{width:auto;min-height:40px}'
     +'#s3X .a5-ph{display:flex;flex-wrap:wrap;gap:8px}#s3X .a5-ph img{width:110px;height:82px;object-fit:cover;border-radius:6px}'
     +'#a5Dlg{width:min(760px,96vw);max-height:92vh;border:1px solid rgba(128,128,128,.4);border-radius:12px;padding:16px;background:var(--surface,#fff);color:inherit}#a5Dlg::backdrop{background:rgba(0,0,0,.4)}'
-    +'#a5Dlg textarea{width:100%;box-sizing:border-box;font:13px monospace}#a5Dlg table{border-collapse:collapse;font-size:13px}#a5Dlg td,#a5Dlg th{border:1px solid rgba(128,128,128,.3);padding:3px 6px;text-align:left}';
+    +'#a5Dlg textarea{width:100%;box-sizing:border-box;font:14px monospace}#a5Dlg table{border-collapse:collapse;font-size:14px}#a5Dlg td,#a5Dlg th{border:1px solid rgba(128,128,128,.3);padding:3px 6px;text-align:left}';
   document.head.appendChild(css);
 
   /* ---------- Excel einfügen ---------- */
@@ -183,9 +183,9 @@
         +td("Nächster Schritt",v(r.next)+(r.nextby?'<small'+(r.nextlate?' style="color:#B3261E"':"")+'>'+v(r.nextby)+'</small>':""),"a9-s")+'</tr>' }).join("")
       +'</table></div>'+(rest||full_?'<button type="button" class="small" data-a5="all">'+(full_?"Nur Projekte mit Daten":"Alle "+open_.length+" Projekte zeigen")+'</button> ':"")+(closed?'<button type="button" class="small" data-a5="closed">'+(show?"Abgeschlossene ausblenden":"Abgeschlossene zeigen ("+closed+")")+'</button>':"")+'</section>';
   }
-  css.textContent+='#s3X .a9 h2{display:flex;flex-wrap:wrap;gap:12px;align-items:center}#s3X .a9-sum{display:flex;gap:10px;font-size:13px;font-weight:400}#s3X .a9-sum i,#s3X .a9-amp{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:4px}'
-    +'#s3X .a9-t td{vertical-align:top;white-space:normal}#s3X .a9-t th{white-space:nowrap;padding:4px 5px}#s3X .a9-t td{padding:4px 5px}#s3X .a9-t small{display:block;font-size:12px;opacity:.75}#s3X .a9-t small.a5-late{opacity:1}#s3X .a9-t td.a9-n{min-width:150px}#s3X .a9-t td.a9-s{min-width:130px}#s3X .a9-t .a9-amp{width:14px;height:14px;margin-top:11px}'
-    +'@media (min-width:900px){#s3X .a9-t{font-size:13px}#s3X .a9-t td:first-child{min-width:0;width:26px}#s3X .a9-t th:first-child button{width:26px;overflow:hidden;white-space:nowrap;font-size:0}#s3X .a9-t th:first-child button::before{content:"●";font-size:13px}#s3X .a9-t th{white-space:normal;vertical-align:bottom}#s3X .a9-t td.a9-n{min-width:120px}#s3X .a9-t td.a9-s{min-width:90px}}'
+  css.textContent+='#s3X .a9 h2{display:flex;flex-wrap:wrap;gap:12px;align-items:center}#s3X .a9-sum{display:flex;gap:10px;font-size:14px;font-weight:400}#s3X .a9-sum i,#s3X .a9-amp{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:4px}'
+    +'#s3X .a9-t td{vertical-align:top;white-space:normal}#s3X .a9-t th{white-space:nowrap;padding:4px 5px}#s3X .a9-t td{padding:4px 5px}#s3X .a9-t small{display:block;font-size:14px;opacity:.75}#s3X .a9-t small.a5-late{opacity:1}#s3X .a9-t td.a9-n{min-width:150px}#s3X .a9-t td.a9-s{min-width:130px}#s3X .a9-t .a9-amp{width:14px;height:14px;margin-top:11px}'
+    +'@media (min-width:900px){#s3X .a9-t{font-size:14px}#s3X .a9-t td:first-child{min-width:0;width:26px}#s3X .a9-t th:first-child button{width:26px;overflow:hidden;white-space:nowrap;font-size:0}#s3X .a9-t th:first-child button::before{content:"●";font-size:14px}#s3X .a9-t th{white-space:normal;vertical-align:bottom}#s3X .a9-t td.a9-n{min-width:120px}#s3X .a9-t td.a9-s{min-width:90px}}'
     +'@media (max-width:899px){#s3X .a9-t,#s3X .a9-t tbody,#s3X .a9-t tr,#s3X .a9-t td{display:block}#s3X .a9-t tr:first-child{display:none}#s3X .a9-t tr{position:relative;border-top:1px solid rgba(128,128,128,.3);padding:6px 0}#s3X .a9-t td{border:0;padding:1px 0 1px 26px;min-width:0}#s3X .a9-t td:empty{display:none}'
     +'#s3X .a9-t td.a9-c{position:absolute;left:0;top:6px;padding:0}#s3X .a9-t td:not(.a9-c):not(.a9-n)::before{content:attr(data-l)": ";opacity:.6}#s3X .a9-t td small{display:inline;margin-left:6px}#s3X .a9-t td.a9-n small{display:block;margin:0}}';
   window.a9={rows:rows,phases:PHASES,phase:function(pr){ var p=pjGet(pr); return phase(p,live(pr,"gr"),live(pr,"dc")) }};

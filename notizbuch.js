@@ -116,6 +116,8 @@
   }
   function hide(){ var m=document.getElementById("nbModal"); if(m) m.hidden=true; nb.sure=null; badge() }
   function show(){ panel().hidden=false; render(); setTimeout(function(){ var t=document.getElementById("nbTxt"); if(t) t.focus() },60) }
+  /* Direkt von „Heute“: Art und Projekt vorbelegt, Schreibfeld im selben Tipp aktiv (sonst öffnet das iPhone keine Tastatur) */
+  window.nbNew=function(k,pr){ nb.k=k; nb.pr=pr||""; var s=document.getElementById("nbPr"); if(s) s.value=nb.pr; show(); var t=document.getElementById("nbTxt"); if(t) t.focus() };
   window.nbOpen=function(i){ if(i){ var x=all().filter(function(q){return q.id===i})[0]; if(x) nb.f=x.projectId?"done":"open"; nb.focus=i||"" } show(); if(i) setTimeout(function(){ var e=document.querySelector('#nbBody [data-id="'+i+'"]'); if(e&&e.scrollIntoView){ e.scrollIntoView({block:"center"}); e.style.outline="2px solid #2563EB" } },120) };
 
   function card(x){

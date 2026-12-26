@@ -161,7 +161,7 @@ function renderList(){
   fltBar(all);
   if(rm){
     mine=all.filter(function(p){return p.loc===rm}).slice().sort(function(a,b){return seq(b)-seq(a)});
-    $("list").innerHTML=v6Head(rm,mine.length)+'<div class="photos">'+mine.map(phTile).join("")+'<label class="v6addtile" for="cam">Foto hinzufügen</label></div>'+(mine.length?"":'<div class="empty">Noch kein Foto in „'+esc(rm)+'“. Tippe auf „Foto hinzufügen“ oder „Foto aufnehmen“.</div>');
+    $("list").innerHTML=v6Head(rm,mine.length)+'<div class="photos">'+mine.map(phTile).join("")+'<label class="v6addtile" for="cam">Foto hinzufügen</label></div>'+(mine.length?"":'<div class="empty">Noch kein Foto in „'+esc(rm)+'“. Tippe unten auf „Foto aufnehmen“.</div>');
     return;
   }
   if(all.length>=2){ mine=all.filter(fltPass); var fi=$("flInfo"); if(fi) fi.textContent=(mine.length===all.length?"":mine.length+" von "+all.length+" Fotos angezeigt.") }

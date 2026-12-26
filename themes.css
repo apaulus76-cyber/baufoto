@@ -31,8 +31,8 @@
 /* ---------- gemeinsame Bausteine aller Designs ---------- */
 html[data-design]{ color-scheme:light }
 html[data-design] body{background:var(--bg)}
-html[data-design] h1{font-size:12px;letter-spacing:.08em}
-html[data-design] h2{font-size:12px;letter-spacing:.08em;margin:26px 0 10px}
+html[data-design] h1{font-size:14px;letter-spacing:.08em}
+html[data-design] h2{font-size:14px;letter-spacing:.08em;margin:26px 0 10px}
 html[data-design] button,html[data-design] .btnlbl,html[data-design] label.lib,html[data-design] .shoot{
   border-radius:var(--r);-webkit-tap-highlight-color:transparent;
 }
@@ -45,20 +45,20 @@ html[data-design] button:focus-visible,html[data-design] .chip:focus-visible,htm
 html[data-design] button.primary,html[data-design] .btnlbl.primary{background:linear-gradient(180deg,var(--accent2),var(--accent));border-color:transparent;color:var(--accent-ink);box-shadow:0 6px 14px -6px var(--accent)}
 html[data-design] button.danger{background:var(--bad-bg);color:var(--bad);border-color:transparent}
 html[data-design] button.small{border-radius:999px;min-height:36px;padding:0 14px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-color:transparent}
-html[data-design] .pill{font-size:13px}
+html[data-design] .pill{font-size:14px}
 html[data-design] .chip{border-radius:999px;border:1.5px solid var(--line);padding:9px 16px;min-height:44px}
 html[data-design] .chip[aria-pressed=true]{background:linear-gradient(180deg,var(--accent2),var(--accent));border-color:transparent;box-shadow:0 6px 14px -8px var(--accent)}
 html[data-design] .chip.plus{background:transparent;color:var(--accent);border-color:var(--accent);border-style:dashed}
-html[data-design] .chip .n{background:var(--accent-soft);color:var(--accent);padding:1px 7px;border-radius:999px;font-family:var(--font);font-weight:700;font-size:12px}
+html[data-design] .chip .n{background:var(--accent-soft);color:var(--accent);padding:1px 7px;border-radius:999px;font-family:var(--font);font-weight:700;font-size:14px}
 html[data-design] .chip[aria-pressed=true] .n{background:#ffffff33;color:#fff}
 html[data-design] .photos{gap:10px}
 html[data-design] button.ph,html[data-design] button.rt{border-radius:16px;box-shadow:0 6px 16px -8px rgba(30,64,120,.35)}
 html[data-design] .gh{margin:22px 0 10px;color:var(--ink)}
-html[data-design] .gh span{background:var(--accent-soft);color:var(--accent);padding:2px 10px;border-radius:999px;font-family:var(--font);font-weight:700;font-size:12px}
+html[data-design] .gh span{background:var(--accent-soft);color:var(--accent);padding:2px 10px;border-radius:999px;font-family:var(--font);font-weight:700;font-size:14px}
 html[data-design] .badge,html[data-design] .nb{}
 html[data-design] .hint{border-top:0;background:var(--accent-soft);color:var(--muted);border-radius:14px;padding:12px 14px;margin-top:22px}
 html[data-design] .empty{text-align:center;padding:34px 12px;border:1.5px dashed var(--line);border-radius:16px;background:var(--surface)}
-html[data-design] .target{font-family:var(--font);font-size:13px;margin-top:12px;padding:8px 12px;border-radius:12px;background:var(--accent-soft);color:var(--accent)}
+html[data-design] .target{font-family:var(--font);font-size:14px;margin-top:12px;padding:8px 12px;border-radius:12px;background:var(--accent-soft);color:var(--accent)}
 html[data-design] .taskbar{border-radius:14px;margin-top:12px}
 html[data-design] .alert{border-radius:12px}
 html[data-design] .toast{border-radius:14px;box-shadow:0 10px 30px -10px rgba(10,30,70,.5)}
@@ -70,7 +70,7 @@ html[data-design] .noteRow input{border-radius:999px;min-height:44px;padding:0 1
 html[data-design] .modal{background:rgba(14,32,66,.5)}
 html[data-design] .sheet{border-radius:26px 26px 0 0;background:var(--bg);box-shadow:0 -12px 40px -12px rgba(10,30,70,.35)}
 html[data-design] .sheet::before{content:"";display:block;width:44px;height:5px;border-radius:99px;background:var(--line);margin:-4px auto 14px}
-html[data-design] .sheet h2.sec{border-top:0;margin-top:26px;padding-top:0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+html[data-design] .sheet h2.sec{border-top:0;margin-top:26px;padding-top:0;font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 html[data-design] .plist,html[data-design] .pfd,html[data-design] .ntcop,html[data-design] .trow{border-radius:14px;border-color:var(--line);background:var(--surface)}
 html[data-design] .plist button[aria-selected="true"]{background:var(--accent-soft);color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
 html[data-design] .editor{background:var(--bg)}
@@ -92,14 +92,14 @@ html[data-design="a"] header{background:linear-gradient(180deg,#ffffff,#f6faff);
 html[data-design="a"] header .row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 html[data-design="a"] header .projbtn{grid-column:1/-1;display:flex;align-items:center;gap:10px;min-height:54px;font-size:17px;padding:0 14px;background:var(--surface);border:1.5px solid var(--line);color:var(--ink);box-shadow:0 4px 14px -10px rgba(30,70,140,.5)}
 html[data-design="a"] header .projbtn::before{color:var(--accent)}
-html[data-design="a"] header .row>button:not(.projbtn){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:64px;padding:8px 4px;font-size:13px;font-weight:600;background:var(--accent-soft);border-color:transparent;color:var(--accent);border-radius:16px}
+html[data-design="a"] header .row>button:not(.projbtn){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:64px;padding:8px 4px;font-size:14px;font-weight:600;background:var(--accent-soft);border-color:transparent;color:var(--accent);border-radius:16px}
 html[data-design="a"] header .row>button:not(.projbtn):active{background:#d2e4ff}
 html[data-design="a"] header .row>button:not(.projbtn)::before{width:24px;height:24px}
 html[data-design="a"] .status{background:var(--surface);border:0;box-shadow:0 6px 18px -12px rgba(30,70,140,.5);border-radius:16px;margin-top:18px}
 html[data-design="a"] .bar{background:rgba(255,255,255,.96);border-top:0;border-radius:26px 26px 0 0;box-shadow:0 -10px 30px -14px rgba(30,70,140,.5);}
 html[data-design="a"] .bar .in{align-items:stretch}
 html[data-design="a"] .shoot{flex:1.5;border-radius:18px}
-html[data-design="a"] .lib,html[data-design="a"] .bar button.lib{flex-direction:column;justify-content:center;gap:3px;font-size:12px;padding:0 10px;white-space:nowrap;min-width:84px;border-radius:18px}
+html[data-design="a"] .lib,html[data-design="a"] .bar button.lib{flex-direction:column;justify-content:center;gap:3px;font-size:14px;padding:0 10px;white-space:nowrap;min-width:84px;border-radius:18px}
 html[data-design="a"] .lib::before{width:22px;height:22px}
 
 /* =====================================================================
@@ -127,7 +127,7 @@ html[data-design="b"] .queue{padding:0 12px}
 html[data-design="b"] .bar{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));padding:10px 12px;border:1px solid var(--line);border-radius:28px;background:rgba(255,255,255,.97);box-shadow:0 18px 40px -16px rgba(15,60,120,.55)}
 html[data-design="b"] .bar .in{align-items:stretch;gap:8px}
 html[data-design="b"] .shoot{flex:1;border-radius:999px;min-height:56px}
-html[data-design="b"] .lib,html[data-design="b"] .bar button.lib{flex-direction:column;justify-content:center;gap:2px;width:76px;min-width:76px;min-height:56px;padding:0 2px;border-radius:20px;font-size:10.5px;white-space:nowrap}
+html[data-design="b"] .lib,html[data-design="b"] .bar button.lib{flex-direction:column;justify-content:center;gap:2px;width:76px;min-width:76px;min-height:56px;padding:0 2px;border-radius:20px;font-size:14px;white-space:nowrap}
 html[data-design="b"] .lib::before{width:22px;height:22px}
 html[data-design="b"] body{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 html[data-design="b"] .toast{bottom:calc(200px + env(safe-area-inset-bottom))}
@@ -147,7 +147,7 @@ html[data-design="c"] header{background:rgba(236,243,252,.78);-webkit-border-bot
 html[data-design="c"] header .row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 html[data-design="c"] header .projbtn{grid-column:1/-1;display:flex;align-items:center;gap:10px;min-height:50px;font-size:17px;padding:0 14px;background:rgba(255,255,255,.85);border:1px solid var(--line);color:var(--ink)}
 html[data-design="c"] header .projbtn::before{color:var(--accent)}
-html[data-design="c"] header .row>button:not(.projbtn){display:flex;align-items:center;justify-content:flex-start;gap:8px;min-height:44px;padding:0 10px;font-size:13px;font-weight:600;background:rgba(255,255,255,.6);border:1px solid rgba(180,200,230,.7);color:var(--ink);border-radius:10px}
+html[data-design="c"] header .row>button:not(.projbtn){display:flex;align-items:center;justify-content:flex-start;gap:8px;min-height:44px;padding:0 10px;font-size:14px;font-weight:600;background:rgba(255,255,255,.6);border:1px solid rgba(180,200,230,.7);color:var(--ink);border-radius:10px}
 html[data-design="c"] header .row>button:not(.projbtn)::before{width:18px;height:18px;color:var(--accent)}
 html[data-design="c"] .status{background:rgba(255,255,255,.7);border:1px solid var(--line);border-radius:12px;}
 html[data-design="c"] .chip{border-radius:10px;padding:9px 14px}
@@ -156,7 +156,7 @@ html[data-design="c"] .bar{background:rgba(236,243,252,.82);-webkit-border-top:1
 html[data-design="c"] .bar .in{align-items:center;gap:10px}
 html[data-design="c"] #liveBtn{order:1} html[data-design="c"] .shoot{order:2} html[data-design="c"] label.lib{order:3}
 html[data-design="c"] .shoot{flex:0 0 auto;width:min(46vw,190px);min-height:62px;border-radius:999px;font-size:18px}
-html[data-design="c"] .lib,html[data-design="c"] .bar button.lib{flex:1;flex-direction:column;justify-content:center;gap:3px;font-size:11px;padding:0 2px;min-height:58px;background:rgba(255,255,255,.75);white-space:nowrap;min-width:0}
+html[data-design="c"] .lib,html[data-design="c"] .bar button.lib{flex:1;flex-direction:column;justify-content:center;gap:3px;font-size:14px;padding:0 2px;min-height:58px;background:rgba(255,255,255,.75);white-space:nowrap;min-width:0}
 html[data-design="c"] .lib::before{width:22px;height:22px}
 html[data-design="c"] .sheet{border-radius:20px 20px 0 0}
 

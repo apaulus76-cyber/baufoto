@@ -14,7 +14,7 @@
     +'#s3X h2{margin:0 0 6px;font-size:16px}'
     +'#s3X .s3-row{display:flex;gap:8px;align-items:center;border-top:1px solid rgba(128,128,128,.18)}'
     +'#s3X .s3-main{flex:1;min-width:0;text-align:left;background:none;border:0;padding:9px 0;min-height:44px;font:inherit;color:inherit;cursor:pointer}'
-    +'#s3X .s3-main b{display:block;font-weight:600}#s3X .s3-main span{display:block;font-size:13px;opacity:.75}'
+    +'#s3X .s3-main b{display:block;font-weight:600}#s3X .s3-main span{display:block;font-size:14px;opacity:.75}'
     +'#s3X .s3-late span{color:var(--bad,#B3261E);opacity:1}'
     +'#s3X .s3-ok{width:44px;height:44px;flex:none}'
     +'#s3X .s3-empty{opacity:.7;padding:8px 0}'
@@ -201,6 +201,7 @@
     var pr=sel.pr, p={}; try{ p=pjGet(pr) }catch(e){}
     var kd=p.kd||{}, lf=p.lf||{}, h='<h2 style="margin:0;font-size:20px">'+esc(pr)+" · "+SEC.filter(function(c){ return c[0]===sel.sec })[0][1]+'</h2>';
     var isPin=pinned().indexOf(pr)>=0, V=window.s3api.views||{};
+    if(sel.sec==="geraete"&&window.v6on&&v6on()&&V.geraete) return V.geraete(pr);   /* eigener Kopf mit Zurück-Pfeil */
     h+='<div class="s3-bar"><button type="button" class="small" data-s3="home">← Heute</button><button type="button" class="small" data-s3="pin" data-pr="'+esc(pr)+'" aria-pressed="'+isPin+'">'+(isPin?"★ In „Meine Projekte“":"☆ Zu „Meine Projekte“")+'</button></div>';
     if(sel.sec==="ueb"){
       var x=data(), mine=function(a){ return a.filter(function(y){ return y.pr===pr }) };
@@ -264,6 +265,7 @@
       var t=x.querySelector(".s3-tree"), top=t?t.scrollTop:0; x._h=h; x.innerHTML=h; var t2=x.querySelector(".s3-tree"); if(t2) t2.scrollTop=top; applyFilter(x) }
     cleanFilter(x);
     x.classList.toggle("s3-notree",!!store.get("bf_notree",false));
+    x.classList.toggle("s3-dz",!!x.querySelector(".dz-dev"));
     el.classList.toggle("s3-all",all&&!sel);
   }
   function go(pr){ if(pr&&pr!==S.project&&typeof pickProject==="function") pickProject(pr) }

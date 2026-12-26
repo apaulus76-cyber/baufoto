@@ -20,7 +20,7 @@
     +'#snModal input:not([type=checkbox]),#snModal textarea{width:100%;box-sizing:border-box;min-height:44px;font:inherit;padding:6px 8px}'
     +'#snModal label.snrow{display:flex;flex-direction:row;gap:10px;align-items:center;min-height:44px;border-top:1px solid rgba(128,128,128,.2)}.snrow input{width:22px;height:22px;flex:none}.snrow small{display:block;opacity:.65}'
     +'.snph{display:flex;gap:8px;overflow:auto}.snph label{position:relative;flex:none}.snph img{width:88px;height:66px;object-fit:cover;border-radius:6px;display:block}.snph input{position:absolute;top:4px;left:4px;width:22px;height:22px}'
-    +'.snlog{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:13px;padding:4px 0}.snlog button{width:auto}.snacts{flex-wrap:wrap;position:sticky;bottom:-16px;background:var(--surface,#fff);padding:10px 0}'
+    +'.snlog{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:14px;padding:4px 0}.snlog button{width:auto}.snacts{flex-wrap:wrap;position:sticky;bottom:-16px;background:var(--surface,#fff);padding:10px 0}'
     +'body.snnoteams :is(#tfBtn,#remBtn,.sn-upl,#protUp){display:none!important}'
     /* Termine: selten Genutztes erst unter „Mehr …“ */
     +'body:not(.a10sch) #schTools>:not(#schToday):not(#a10schBtn):not(#schSend){display:none!important}'
@@ -66,7 +66,7 @@
 
 /* 10.6: Auf dem Handy werden die Namen im Menü nicht mehr abgeschnitten. */
 (function(){ var c=document.createElement("style");
-  c.textContent='@media (max-width:699px){#rail button{padding-left:0!important;padding-right:0!important;min-width:0}#rail button,#rail button *{font-size:9.5px!important;letter-spacing:-.4px;overflow:visible!important;text-overflow:clip!important}}';
+  c.textContent='@media (max-width:699px){#rail button{padding-left:0!important;padding-right:0!important;min-width:0}#rail button,#rail button *{font-size:14px!important;letter-spacing:-.4px;overflow:visible!important;text-overflow:clip!important}}';
   document.head.appendChild(c);
 })();
 
@@ -102,7 +102,7 @@
       +D+'body #ztAsk{bottom:calc(72px + env(safe-area-inset-bottom))!important}'
       +D+'#v6more{top:auto!important;bottom:calc(70px + env(safe-area-inset-bottom))!important}'
       +D+'body #rail>#navStart{order:1}'+D+'body #rail>#navHome{order:2}'+D+'body #rail>#tasksBtn{order:3}'
-      +'#rail button,#rail button *{font-size:11px!important;letter-spacing:0!important}'
+      +'#rail button,#rail button *{font-size:14px!important;letter-spacing:0!important}'
     +'}'
     /* Kopfzeile: „Schließen“ und der wiederholte Titel entfallen, das Menü reicht */
     +D+':is(#plans,#notes,#floors,#sched,#doks) .edtop>:is(#plClose,#notesClose,#flClose,#schClose,#dkClose){display:none!important}'

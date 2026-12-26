@@ -53,8 +53,8 @@
   var css=document.createElement("style");
   css.textContent='#sched[data-moon]>:is(#schTools,#schSum,#schBody,#schMsg,#tplBar),#sched[data-moon] #schAdd{display:none!important}'
     +'body:not(.a10sch) #schTools>#moBtn{display:inline-block!important}'
-    +'#moView .mor{display:flex;border-bottom:1px solid var(--line);position:relative}#moView .mol{position:sticky;left:0;z-index:2;background:var(--surface,#fff);width:'+LW+'px;flex:none;padding:4px 6px;font-size:13px;font-weight:600;overflow:hidden;border:0;text-align:left;color:inherit;min-height:44px}'
-    +'#moView .mot{position:relative;flex:none}#moView .mob{position:absolute;min-height:0!important;line-height:1.2;margin:0;border:0;border-radius:6px;font:600 12px system-ui;padding:0 5px;white-space:nowrap;overflow:hidden;text-align:left;cursor:pointer}'
+    +'#moView .mor{display:flex;border-bottom:1px solid var(--line);position:relative}#moView .mol{position:sticky;left:0;z-index:2;background:var(--surface,#fff);width:'+LW+'px;flex:none;padding:4px 6px;font-size:14px;font-weight:600;overflow:hidden;border:0;text-align:left;color:inherit;min-height:44px}'
+    +'#moView .mot{position:relative;flex:none}#moView .mob{position:absolute;min-height:0!important;line-height:1.2;margin:0;border:0;border-radius:6px;font:600 14px system-ui;padding:0 5px;white-space:nowrap;overflow:hidden;text-align:left;cursor:pointer}'
     +'#moView .mog{border:1.5px dashed #8a94a6;background:var(--bg,#eef1f5);color:inherit}#moView .mog.ok{border-style:solid;border-color:#1E7B4B;background:#DDF1E4;color:#14532D}#moView .mog.bad{border-color:#B3261E}';
   document.head.appendChild(css);
   function on(){ return !$("sched").hidden&&$("sched").hasAttribute("data-moon") }
@@ -73,15 +73,15 @@
     var idx=function(d){ for(var i=0;i<days.length;i++) if(days[i]>=d) return i; return days.length-1 }, W2=days.length*CW, td=sdToday();
     var line=days.indexOf(td)>=0?'<div style="position:absolute;top:0;bottom:0;left:'+(days.indexOf(td)*CW+CW/2)+'px;width:2px;background:#B3261E;opacity:.45"></div>':'';
     var row=function(label,inner,hgt){ return '<div class="mor">'+label+'<div class="mot" style="width:'+W2+'px;height:'+hgt+'px">'+line+inner+'</div></div>' };
-    var kw=days.map(function(d,i){ return (!i||sdWeek(d)!==sdWeek(days[i-1]))?'<span style="position:absolute;top:2px;left:'+(i*CW+2)+'px;font-size:11px;font-weight:700;white-space:nowrap">KW '+sdWeek(d)+'</span>':'' }).join("")
-      +days.map(function(d,i){ return '<span style="position:absolute;top:18px;left:'+(i*CW)+'px;width:'+CW+'px;text-align:center;font-size:11px;'+(d===td?'color:#B3261E;font-weight:700':'opacity:.7')+'">'+sdShort(d).slice(0,-1).replace(/\.\d\d$/,"")+'.</span>' }).join("");
+    var kw=days.map(function(d,i){ return (!i||sdWeek(d)!==sdWeek(days[i-1]))?'<span style="position:absolute;top:2px;left:'+(i*CW+2)+'px;font-size:14px;font-weight:700;white-space:nowrap">KW '+sdWeek(d)+'</span>':'' }).join("")
+      +days.map(function(d,i){ return '<span style="position:absolute;top:18px;left:'+(i*CW)+'px;width:'+CW+'px;text-align:center;font-size:14px;'+(d===td?'color:#B3261E;font-weight:700':'opacity:.7')+'">'+sdShort(d).slice(0,-1).replace(/\.\d\d$/,"")+'.</span>' }).join("");
     var t='<div style="overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface,#fff)"><div style="width:'+(LW+W2)+'px">'+row('<div class="mol" style="min-height:36px"></div>',kw,36);
     if(D.gw.length) t+=D.gw.map(function(g){ var a=idx(g.s), b=idx(g.e);
       return row('<button type="button" class="mol" data-mo="eg" data-id="'+g.it.id+'">'+(g.done?"✓ ":"")+esc2(g.it.g)+'</button>','<button type="button" class="mob mog'+(g.done?" ok":bad[g.it.id]?" bad":"")+'" data-mo="eg" data-id="'+g.it.id+'" style="top:9px;height:28px;left:'+(a*CW+1)+'px;width:'+((b-a+1)*CW-2)+'px">'+esc2(g.it.nt||g.it.g)+'</button>',46) }).join("");
     if(D.rooms.length) t+='<div style="height:6px;background:var(--line)"></div>';
     var names=[]; D.rooms.forEach(function(r){ var w=r.m&&r.m.it.wv||""; if(w&&names.indexOf(w)<0) names.push(w) }); names.sort();
     t+=D.rooms.map(function(r){ var inner="", w=r.m&&r.m.it.wv||"", c=w?COL[names.indexOf(w)%COL.length]:["#e2e6ec","#222"];
-      if(r.l) inner+='<span title="Anlieferung '+sdFmt(r.l.s)+'" style="position:absolute;top:3px;left:'+(idx(r.l.s)*CW+4)+'px;width:'+(CW-8)+'px;height:16px;border-radius:4px;background:#FAC775;color:#412402;font-size:10px;line-height:16px;text-align:center">▼</span>';
+      if(r.l) inner+='<span title="Anlieferung '+sdFmt(r.l.s)+'" style="position:absolute;top:3px;left:'+(idx(r.l.s)*CW+4)+'px;width:'+(CW-8)+'px;height:16px;border-radius:4px;background:#FAC775;color:#412402;font-size:14px;line-height:16px;text-align:center">▼</span>';
       if(r.m){ var a=idx(r.m.s), b=idx(r.m.e); inner+='<button type="button" class="mob" data-mo="er" data-r="'+esc2(r.name)+'" style="top:22px;height:22px;left:'+(a*CW+1)+'px;width:'+((b-a+1)*CW-2)+'px;background:'+c[0]+';color:'+c[1]+'">'+esc2((b-a+1)*CW>=w.length*8+10?w:w.split(" ")[0])+'</button>' }
       return row('<button type="button" class="mol" data-mo="er" data-r="'+esc2(r.name)+'">'+esc2(r.name)+'</button>',inner,48) }).join("");
     t+='</div></div>';

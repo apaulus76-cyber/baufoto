@@ -55,7 +55,7 @@
       +'<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center">'
       +(mic?'<button type="button" id="skMic" class="small">Sprechen</button>':'')
       +'<button type="button" class="small primary" data-sk="go" id="skGo">Verstehen lassen</button>'
-      +'<label style="display:flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" id="skSay"'+(st.say?" checked":"")+'> Antwort vorlesen</label></div>'
+      +'<label style="display:flex;align-items:center;gap:6px;font-size:14px"><input type="checkbox" id="skSay"'+(st.say?" checked":"")+'> Antwort vorlesen</label></div>'
       +'<div class="sub" id="skSt" style="margin-top:6px">'+esc(st.msg||(hasKi()?"Du bekommst Prüfkarten. Gespeichert wird erst nach „Übernehmen“. Gesendet werden nur dein Satz, das Datum sowie Projekt- und Raumnamen an die Firmen-KI."+(mic?"":" Auf iPhone und iPad: Mikrofon der Tastatur zum Sprechen nutzen."):"Keine KI-Adresse eingetragen: BauLog nutzt die einfache Texterkennung."))+'</div></section>';
   }
   function paint(){

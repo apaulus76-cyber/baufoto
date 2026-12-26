@@ -93,7 +93,7 @@ function tfView(rec){
   if(/^image\/(jpeg|png)$/.test(rec.type)){ var u=URL.createObjectURL(rec.blob); body.innerHTML='<img alt="" style="max-width:100%;display:block;margin:0 auto;background:#fff">'; body.firstChild.src=u; return }
   if(rec.type==="application/pdf"){
     rmFilePages(new File([rec.blob],rec.name,{type:rec.type}),function(i,n){ body.textContent="Seite "+i+" von "+n+" wird aufbereitet …" }).then(function(pages){
-      body.innerHTML=pages.map(function(pg,i){ return '<div style="margin:0 auto 10px;max-width:900px"><div style="font-size:12px;opacity:.8;margin:2px 0">Seite '+(i+1)+' von '+pages.length+'</div><img alt="Seite '+(i+1)+'" style="width:100%;background:#fff" src="'+pg.u+'"></div>' }).join("");
+      body.innerHTML=pages.map(function(pg,i){ return '<div style="margin:0 auto 10px;max-width:900px"><div style="font-size:14px;opacity:.8;margin:2px 0">Seite '+(i+1)+' von '+pages.length+'</div><img alt="Seite '+(i+1)+'" style="width:100%;background:#fff" src="'+pg.u+'"></div>' }).join("");
     },function(e){ body.textContent="Nicht lesbar: "+e.message });
     return;
   }

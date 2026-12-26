@@ -16,7 +16,7 @@
   st.textContent=".pin.cw,.pin.cx{background:#667085}.pin.cw.s1{background:#e0a100;color:#111}.pin.cw.s2{background:#2e7d32}.pin.cw.s3{background:#1f6fd1}.pin.cx{background:#7a4fb0}"
     +".pin.dev{outline:4px solid #b3261e;outline-offset:2px}.pwst{display:flex;gap:6px;flex-wrap:wrap}.pwst button{flex:1;min-width:84px;min-height:46px}.pwst button.on{outline:3px solid currentColor;font-weight:700}"
     +".pwrow{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr auto;gap:4px;align-items:center;margin-bottom:4px}.pwrow input{width:100%;font:inherit;min-height:40px;padding:4px 6px}.pwab{font-weight:700;text-align:center}.pwab.bad{color:#b3261e}.pwab.good{color:#2e7d32}"
-    +"#pvProg{font-size:13px;margin:4px 0;font-weight:600}";
+    +"#pvProg{font-size:14px;margin:4px 0;font-weight:600}";
   document.head.appendChild(st);
 
   /* Auswahl neuer Pins: Knöpfe ergänzen */
@@ -50,7 +50,7 @@
   var host=document.createElement("div"); host.id="pnWx"; host.hidden=true;
   host.innerHTML='<div class="field" id="pnStF"><label>Baufortschritt</label><div class="pwst" id="pnStg"></div></div>'
     +'<div class="field" id="pnMsF"><label>Maße in mm (Soll aus dem Plan, Kontrollmaß von dir)</label><div id="pnMs"></div>'
-    +'<div class="row" style="gap:8px;align-items:center;margin-top:4px"><button type="button" class="small" id="pnMsAdd">+ Maß</button><label style="font-size:13px">Toleranz ± <input type="number" id="pnTol" min="0" step="1" style="width:64px;font:inherit"> mm</label></div></div>';
+    +'<div class="row" style="gap:8px;align-items:center;margin-top:4px"><button type="button" class="small" id="pnMsAdd">+ Maß</button><label style="font-size:14px">Toleranz ± <input type="number" id="pnTol" min="0" step="1" style="width:64px;font:inherit"> mm</label></div></div>';
   var cf=document.getElementById("pnCat").closest(".field"); cf.parentNode.insertBefore(host,cf.nextSibling);
   var stg=document.getElementById("pnStg"); stg.innerHTML=STG.map(function(n,i){ return '<button type="button" data-s="'+i+'" style="border-left:6px solid '+COL[i]+'">'+n+'</button>' }).join("");
   function msRender(){

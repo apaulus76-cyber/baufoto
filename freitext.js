@@ -206,7 +206,7 @@
   var AR=[["","Eigener Termin"],["kd","Kundentermin"],["bb","Baustellenbesuch"],["me","Meeting"]];
   function projList(){ var l=[]; try{ l=tkProjects().slice() }catch(e){} (S.plist||[]).forEach(function(n){ if(l.indexOf(n)<0) l.push(n) }); if(S.project&&l.indexOf(S.project)<0) l.push(S.project); return l.sort(function(a,b){ return a.localeCompare(b,"de") }) }
   function opts(a,cur){ return a.map(function(o){ return '<option value="'+esc(o[0])+'"'+(String(cur||"")===o[0]?" selected":"")+'>'+esc(o[1])+'</option>' }).join("") }
-  function fld(k,lab,inner,show){ return '<label class="ftf" data-k="'+show+'" style="display:flex;flex-direction:column;gap:2px;font-size:12px">'+lab+inner+'</label>' }
+  function fld(k,lab,inner,show){ return '<label class="ftf" data-k="'+show+'" style="display:flex;flex-direction:column;gap:2px;font-size:14px">'+lab+inner+'</label>' }
   function ftClose(){ var d=document.getElementById("ftDlg"); if(d){ d.remove(); try{ if(window.bfArtReset) bfArtReset() }catch(e){} } }
   function rowHtml(r,i){
     var pl=projList().map(function(n){ return [n,n] }), rs=rooms(r.pr).map(function(x){ return [x.id,nz(x.n)||"Raum"] });
@@ -225,7 +225,7 @@
     h+=fld("rm",'Raum','<select data-f="rm" style="'+st+'"><option value="">– kein Raum –</option>'+opts(rs,r.rm)+'</select>',"mo dem");
     h+=fld("wer",'Zuständig / Gewerk','<input type="text" data-f="wer" maxlength="80" value="'+esc(r.wer)+'" style="'+st+'">',"task anm mangel");
     h+=fld("loc",'Ort','<input type="text" data-f="loc" maxlength="60" value="'+esc(r.loc)+'" style="'+st+'">',"mangel term");
-    h+='</div><label class="ftf" style="display:flex;flex-direction:column;gap:2px;font-size:12px;margin-top:6px"><span data-lb="txt">Text</span><input type="text" data-f="txt" maxlength="300" value="'+esc(r.txt)+'" style="width:100%;font:inherit;min-height:38px"></label>';
+    h+='</div><label class="ftf" style="display:flex;flex-direction:column;gap:2px;font-size:14px;margin-top:6px"><span data-lb="txt">Text</span><input type="text" data-f="txt" maxlength="300" value="'+esc(r.txt)+'" style="width:100%;font:inherit;min-height:38px"></label>';
     h+=fld("nt",'Hinweise zum Termin (was ist zu tun?)','<textarea data-f="nt" rows="3" maxlength="1500" style="width:100%;font:inherit;padding:8px">'+esc(r.nt||"")+'</textarea>',"term").replace('<label class="ftf"','<label class="ftf" style="margin-top:6px"').replace('style="margin-top:6px" style="display:flex','style="margin-top:6px;display:flex');
     if(r.mine&&!r.wer) h+='<div class="sub" style="margin-top:4px">„für mich“ erkannt. Trage unter Einstellungen / Kollegen deinen Namen ein, dann wird er hier automatisch gesetzt.</div>';
     h+='<div class="help bad ftErr" style="margin-top:4px" hidden></div></div>';

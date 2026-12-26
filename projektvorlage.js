@@ -83,7 +83,7 @@
     try{ var pr=S.project, m={}; tkList(pr).forEach(function(t){ if(t.src==="meilenstein") m[t.id]=t });
       [].slice.call(document.querySelectorAll("#tkList .trow[data-id]")).forEach(function(row){ var t=m[row.getAttribute("data-id")]; if(!t||row.querySelector(".tplauto")) return;
         var s=schGet(pr).items.filter(function(x){ return x.id===t.mi })[0], b=row.querySelector(".ttxt b"); if(!b) return;
-        var sp=document.createElement("span"); sp.className="tplauto"; sp.textContent=" Auto"; sp.title="automatisch angelegt aus Meilenstein"+(s?" „"+s.n+"“":""); sp.style.cssText="font-size:11px;font-weight:600;color:var(--muted,#667085);border:1px solid var(--line);border-radius:6px;padding:0 4px;margin-left:6px"; b.appendChild(sp) }) }catch(e){}
+        var sp=document.createElement("span"); sp.className="tplauto"; sp.textContent=" Auto"; sp.title="automatisch angelegt aus Meilenstein"+(s?" „"+s.n+"“":""); sp.style.cssText="font-size:14px;font-weight:600;color:var(--muted,#667085);border:1px solid var(--line);border-radius:6px;padding:0 4px;margin-left:6px"; b.appendChild(sp) }) }catch(e){}
     return r;
   };
   window.addEventListener("bf-remote",function(){ try{ run(S.project) }catch(e){} });

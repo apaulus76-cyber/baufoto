@@ -28,7 +28,7 @@
   function open(pre){
     if(off()) return; if(!S.project) return toast("Wähle zuerst ein Projekt."); close(); var pr=S.project, L=locs(pr);
     var o=document.createElement("div"); o.id="bhDlg"; o.style.cssText="position:fixed;inset:0;z-index:9100;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center";
-    var fld=function(id,lab,inner){ return '<label for="'+id+'" style="display:block;font-size:13px;font-weight:600;margin:8px 0 3px">'+lab+'</label>'+inner };
+    var fld=function(id,lab,inner){ return '<label for="'+id+'" style="display:block;font-size:14px;font-weight:600;margin:8px 0 3px">'+lab+'</label>'+inner };
     var inp=function(id,v,ph,type){ return '<input id="'+id+'" type="'+(type||"text")+'" value="'+esc(v||"")+'" placeholder="'+esc(ph||"")+'" maxlength="300" style="width:100%;min-height:44px;font:inherit">' };
     var ta=function(id,v,ph){ return '<textarea id="'+id+'" rows="3" maxlength="1500" placeholder="'+esc(ph||"")+'" style="width:100%;font:inherit">'+esc(v||"")+'</textarea>' };
     o.innerHTML='<div role="dialog" aria-label="Behinderungsanzeige" style="background:var(--surface,#fff);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px 14px 20px">'

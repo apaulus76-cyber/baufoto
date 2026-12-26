@@ -99,7 +99,7 @@
     else if(st.prev){ var p=st.prev; h+='<div class="help" style="margin-top:8px"><b>'+(p.kind==="mangel"?"Mangel anlegen?":"Aufgabe anlegen?")+'</b><div>'+esc(p.was)+'</div><div class="sub">Projekt: '+esc(p.pr||"–")+' · Zuständig: '+esc(p.wer||"niemand")+' · Frist: '+esc(fmtD(p.bis))+'</div><div class="row" style="gap:8px;margin-top:6px"><button type="button" class="small primary" data-bf="ok">Anlegen</button><button type="button" class="small" data-bf="no">Verwerfen</button></div></div>' }
     if(st.msg) h+='<div class="sub" style="margin-top:6px">'+esc(st.msg)+'</div>';
     h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px"><button type="button" class="small" data-bf="mg">Mängelliste (PDF)</button><button type="button" class="small" data-bf="bd">Behinderungsanzeige</button><button type="button" class="small" data-bf="qr">QR-Etiketten</button>'
-      +'<label style="display:flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" id="bfSq"'+(store.get("bf_sqoff",false)===true?"":" checked")+'> Foto-Schnellmodus</label></div></section>';
+      +'<label style="display:flex;align-items:center;gap:6px;font-size:14px"><input type="checkbox" id="bfSq"'+(store.get("bf_sqoff",false)===true?"":" checked")+'> Foto-Schnellmodus</label></div></section>';
     return h;
   }
   function paint(keep){

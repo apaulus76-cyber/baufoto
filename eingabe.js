@@ -6,15 +6,15 @@
   var css=document.createElement("style");
   css.textContent='.e-card{border:1px solid var(--line,#d5dee9);border-radius:10px;margin:0 0 8px;background:var(--surface,#fff)}'
     +'.e-card>summary{padding:12px;cursor:pointer;font-weight:700;display:flex;justify-content:space-between;gap:8px}.e-card>summary span+span{font-weight:400;opacity:.75;white-space:nowrap}'
-    +'.e-card.e-req>summary{color:#9a2a22}.e-card.e-req.e-full>summary{color:inherit}.e-in{padding:0 12px 10px}.e-hint{font-size:13px;opacity:.7;margin:0 0 8px}'
-    +'.e-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:12px 10px}.e-f{min-width:0}.e-f.e-wide{grid-column:1/-1}.e-f>span{display:block;font-size:13px;margin:0 0 3px}'
+    +'.e-card.e-req>summary{color:#9a2a22}.e-card.e-req.e-full>summary{color:inherit}.e-in{padding:0 12px 10px}.e-hint{font-size:14px;opacity:.7;margin:0 0 8px}'
+    +'.e-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:12px 10px}.e-f{min-width:0}.e-f.e-wide{grid-column:1/-1}.e-f>span{display:block;font-size:14px;margin:0 0 3px}'
     +'.e-card input[type=text],.e-card input[type=tel],.e-card input[type=email],.e-card input[type=date],.e-card select,.e-card textarea,.e-add input{width:100%;box-sizing:border-box;min-height:44px;font:inherit;padding:6px 10px;border:1px solid var(--line,#d5dee9);border-radius:8px;background:var(--surface,#fff);color:inherit}'
     +'.e-seg{display:flex;flex-wrap:wrap;gap:6px}.e-seg button,.e-chip{min-height:44px;min-width:56px;width:auto;padding:4px 12px;font:inherit;border:1px solid var(--line,#d5dee9);border-radius:8px;background:var(--surface,#fff);color:inherit;cursor:pointer}'
     +'.e-seg button[aria-pressed=true]{background:#1e2a3a;border-color:#1e2a3a;color:#fff}'
     +'.e-row{border-top:1px solid rgba(128,128,128,.2);padding:6px 0;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.e-row>.e-name{flex:1 1 220px;min-width:0}'
     +'.e-row>label.e-name{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer}.e-row input[type=checkbox]{width:22px;height:22px;flex:none;margin:0}'
-    +'.e-more>summary{cursor:pointer;min-height:44px;line-height:44px;font-size:13px;opacity:.7;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.e-more[open]{flex-basis:100%}.e-more[open]>summary{max-width:none}'
-    +'.e-sub{font-weight:700;font-size:13px;margin:10px 0 2px}.e-dev>summary{justify-content:flex-start}.e-dev>summary span+span{margin-left:auto}.e-bad{color:#B3261E!important;opacity:1!important}'
+    +'.e-more>summary{cursor:pointer;min-height:44px;line-height:44px;font-size:14px;opacity:.7;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.e-more[open]{flex-basis:100%}.e-more[open]>summary{max-width:none}'
+    +'.e-sub{font-weight:700;font-size:14px;margin:10px 0 2px}.e-dev>summary{justify-content:flex-start}.e-dev>summary span+span{margin-left:auto}.e-bad{color:#B3261E!important;opacity:1!important}'
     +'.e-add{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}';
   document.head.appendChild(css);
   var openSet={}, onlyEmpty=false;
