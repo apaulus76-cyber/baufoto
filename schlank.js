@@ -61,3 +61,9 @@
     if(wait){ var w=wait; wait=null; if(Date.now()-w.t<8*36e5) orig(w.pr,w.why) }
   },700);
 })();
+
+/* 10.6: Auf dem Handy werden die Namen im Menü nicht mehr abgeschnitten. */
+(function(){ var c=document.createElement("style");
+  c.textContent='@media (max-width:699px){#rail button{padding-left:0!important;padding-right:0!important;min-width:0}#rail button,#rail button *{font-size:9.5px!important;letter-spacing:-.4px;overflow:visible!important;text-overflow:clip!important}}';
+  document.head.appendChild(c);
+})();

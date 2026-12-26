@@ -43,6 +43,8 @@
     running=true;
     return run().then(function(res){ running=false;
       if(res.state==="ok"||res.state==="bad") store.set(KEY,{v:VERSION,t:Date.now(),ok:res.state==="ok"});
+      /* Andere Version als im Manifest: meist läuft gerade ein Update. Erst beim nächsten Start melden, wenn es dann immer noch so ist. */
+      if(res.state==="bad"&&res.v!==res.mv&&!force&&store.get("bf_scwait","")!==res.mv){ store.set("bf_scwait",res.mv); return res }
       banner(res); return res;
     },function(){ running=false; return null });
   }
