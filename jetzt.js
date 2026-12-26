@@ -54,13 +54,13 @@
   function ztBtn(pr){
     if(typeof ztRun!=="function") return "";
     var r=ztRun();
-    if(r) return '<button type="button" class="jtzt run" data-jt="stop">■ Zeit stoppen · '+ztHm(Date.now()-r.s)+' h'+(r.pr!==pr?" · "+esc(kurz(r.pr)):"")+'</button>';
-    return '<button type="button" class="jtzt" data-jt="go" data-pr="'+esc(pr)+'">▶ Zeit starten</button>';
+    if(r) return '<button type="button" class="jtzt run" data-jt="stop">'+(window.dzIcon?dzIcon("square",24):"")+'<span>Stopp '+ztHm(Date.now()-r.s)+' h</span></button>';
+    return '<button type="button" class="jtzt" data-jt="go" data-pr="'+esc(pr)+'">'+(window.dzIcon?dzIcon("timer",24):"")+'<span>Zeit starten</span></button>';
   }
   /* Foto und Diktat direkt zum Raum: ein Tipp öffnet die Kamera bzw. startet die Notiz */
   function quick(pr,room){
     var d=' data-pr="'+esc(pr)+'" data-room="'+esc(room||"")+'"';
-    return '<div class="jtq"><button type="button" data-jt="foto"'+d+'>📷 Foto / Mangel</button><button type="button" data-jt="notiz"'+d+'>🎤 Notiz diktieren</button></div>';
+    return '<div class="jtq"><button type="button" data-jt="foto"'+d+'>'+(window.dzIcon?dzIcon("camera",24):"")+'<span>Foto</span></button><button type="button" data-jt="notiz"'+d+'>'+(window.dzIcon?dzIcon("mic",24):"")+'<span>Diktieren</span></button>'+ztBtn(pr)+'</div>';
   }
   function ziel(pr,room){ if(pr!==S.project) pickProject(pr); if(room&&allLocs().indexOf(room)>=0) chooseLoc(room) }
   /* Diktatansicht: großes Textfeld oben statt Zeichenblatt; ein Knopf führt zurück zur vollen Notiz */
@@ -83,15 +83,15 @@
           +(on?esc(g.st):da?"geliefert · antippen = montiert":esc(g.st||"geplant")+" · antippen = geliefert")+'</small></span></button>';
       }).join("");
       if(!c.g.length) h+='<p style="margin-top:8px">Für diesen Raum sind noch keine Geräte erfasst.</p>'+line("Geräte eintragen","›","open",' data-pr="'+esc(c.pr)+'" data-sec="geraete"');
-      h+='<button type="button" class="jtbig" data-jt="room">✓ Raum fertig'+(offen?" · "+offen+(offen===1?" Gerät":" Geräte"):"")+'</button>'+quick(c.pr,c.r.n)+ztBtn(c.pr)+'</div>';
-    } else h+=quick(pr,"")+ztBtn(pr);
+      h+='<button type="button" class="jtbig" data-jt="room">'+(window.dzIcon?dzIcon("check",24):"")+'Raum fertig'+(offen?" · "+offen+(offen===1?" Gerät":" Geräte"):"")+'</button>'+quick(c.pr,c.r.n)+'</div>';
+    } else h+=quick(pr,"");
     D.due.filter(function(x){ return !c||x.key!==c.key }).slice(0,3).forEach(function(x){ h+=line("Auch offen: <b>"+esc(x.r.n)+"</b>",esc(kurz(x.pr)),"pick",' data-key="'+esc(x.key)+'"') });
     if(D.soon[0]){ var n=D.soon[0]; h+=line("Danach: <b>"+esc(n.r.n)+"</b>","Montage "+wann(n.r.ms)+" · "+esc(kurz(n.pr)),"open",' data-pr="'+esc(n.pr)+'" data-sec="geraete"') }
     if(c){
       var tk=tkList(c.pr).filter(function(k){ return k.status!=="erledigt" }), late=tk.filter(function(k){ return k.bis&&k.bis<isoToday() }).length;
       if(tk.length) h+=line("Offene Punkte",tk.length+(late?' · <b style="color:#B3261E">'+late+" überfällig</b>":"")+" ›","open",' data-pr="'+esc(c.pr)+'" data-sec="aufgaben"');
     }
-    if(window.feierabend) h+='<button type="button" class="jtfa" data-jt="ende">🌙 Feierabend</button>';
+    if(window.feierabend) h+='<button type="button" class="jtfa" data-jt="ende">'+(window.dzIcon?dzIcon("moon",20):"")+'Feierabend</button>';
     return h;
   }
   function paint(){

@@ -34,6 +34,7 @@
     +'#pvPins .pin.n8{background:var(--pc)!important;color:#fff!important}#pvPins .pin.n8 b{font-size:12px!important;white-space:nowrap}#pvPins .pin.hi{outline:4px solid #2b7bf0;outline-offset:2px}'
     +'#pvRooms .rm8{position:absolute;box-sizing:border-box;border:calc(2px * var(--inv,1)) solid;pointer-events:none}'
     +'#pvRooms button{pointer-events:auto;position:absolute;left:0;top:0;transform:scale(var(--inv,1));transform-origin:0 0;min-height:0!important;padding:3px 7px;font:600 12px system-ui;border:0;border-radius:0 0 8px 0;color:#fff;white-space:nowrap}'
+    +'#rm8ed{position:absolute;box-sizing:border-box;border:3px dashed #0B4FD6;background:rgba(11,79,214,.18);cursor:move;touch-action:none}#rm8ed b{position:absolute;width:48px;height:48px;border-radius:24px;background:rgba(255,255,255,.9);border:4px solid #0B4FD6;box-sizing:border-box}#rm8ed [data-h=nw]{left:-24px;top:-24px;cursor:nwse-resize}#rm8ed [data-h=ne]{right:-24px;top:-24px;cursor:nesw-resize}#rm8ed [data-h=sw]{left:-24px;bottom:-24px;cursor:nesw-resize}#rm8ed [data-h=se]{right:-24px;bottom:-24px;cursor:nwse-resize}#rm8bar{position:absolute;left:8px;right:8px;bottom:8px;display:flex;gap:8px;justify-content:center}#rm8bar button{min-height:52px;flex:1;max-width:240px}'
     +'#pl8draw{position:absolute;z-index:5;cursor:crosshair;touch-action:none;background:rgba(43,123,240,.06)}#pl8draw i{position:absolute;border:2px dashed #2b7bf0;background:rgba(43,123,240,.18)}';
   document.head.appendChild(css);
 
@@ -59,12 +60,64 @@
   function sheet(title,body){ m.innerHTML='<div class="sheet" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><h3 style="margin:0 0 8px">'+esc(title)+'</h3>'+body+'<div class="acts"><button type="button" data-x>Schließen</button></div></div>'; m.hidden=false }
   layer.addEventListener("pointerdown",function(e){ if(e.target.closest("button")) e.stopPropagation() });
   layer.addEventListener("click",function(e){ var b=e.target.closest("[data-rm8]"); if(!b) return; var r=b.getAttribute("data-rm8"), z=roomState(pv.plan.project,r);
-    sheet(r,'<p>Stand: <b>'+z.k+'</b></p>'+(z.m?'<label class="chk"><input type="checkbox" data-mont="'+esc(r)+'"'+(z.k==="montiert"?" checked":"")+'><span>Fertig montiert</span></label>':'<div class="help">Zum Abhaken den Raum zuerst im Montageplan einplanen.</div>')+'<button type="button" class="danger small" data-rmdel="'+esc(r)+'" style="margin-top:8px">Fläche entfernen</button>') });
+    sheet(r,'<p>Stand: <b>'+z.k+'</b></p>'+(z.m?'<label class="chk"><input type="checkbox" data-mont="'+esc(r)+'"'+(z.k==="montiert"?" checked":"")+'><span>Fertig montiert</span></label>':'<div class="help">Zum Abhaken den Raum zuerst im Montageplan einplanen.</div>')+'<div style="display:flex;flex-direction:column;gap:8px;margin-top:10px"><button type="button" class="primary" data-rmedit="'+esc(r)+'" style="min-height:48px">Fläche verschieben oder Größe ändern</button><button type="button" data-rmname="'+esc(r)+'" style="min-height:48px">Anderer Raum oder eigene Bezeichnung</button><button type="button" class="danger small" data-rmdel="'+esc(r)+'">Fläche entfernen</button></div>') });
   window.mont8=function(pr,room,on){ var s=schGet(pr); s.items.forEach(function(x){ if(!x.del&&x.mp==="m"&&x.mr===room){ x.pr=on?100:0; x.m=Date.now() } }); schPut(pr,s) };
   m.addEventListener("click",function(e){ if(e.target===m||e.target.closest("[data-x]")){ m.hidden=true; return }
     var d=e.target.closest("[data-rmdel]"); if(d){ var r=d.getAttribute("data-rmdel"), pr=pv.plan.project; saveAreas(pr,areas(pr).filter(function(a){ return !(a.p===pv.plan.id&&a.r===r) })); m.hidden=true; rooms(); return }
-    var c=e.target.closest("[data-pick]"); if(c){ m.hidden=true; drawMode(c.getAttribute("data-pick")) } });
+    var ed=e.target.closest("[data-rmedit]"); if(ed){ m.hidden=true; editMode(ed.getAttribute("data-rmedit")); return }
+    var nm=e.target.closest("[data-rmname]"); if(nm){ var alt=nm.getAttribute("data-rmname"); pickRoom("Fläche „"+alt+"“ gehört zu",function(neu){ umbenennen(alt,neu) }); return }
+    var c=e.target.closest("[data-pick]"); if(c){ gewaehlt(c.hasAttribute("data-neu")?anlegen(c.getAttribute("data-pick")):c.getAttribute("data-pick")); return }
+    if(e.target.closest("[data-own]")){ var n=anlegen($("rm8Name").value); if(!n){ toast("Bitte eine Bezeichnung eintippen."); return } gewaehlt(n) } });
+  m.addEventListener("keydown",function(e){ if(e.key==="Enter"&&e.target.id==="rm8Name"){ var n=anlegen(e.target.value); if(n) gewaehlt(n) } });
   m.addEventListener("change",function(e){ var r=e.target.getAttribute("data-mont"); if(!r) return; mont8(pv.plan.project,r,e.target.checked); m.hidden=true; rooms() });
+
+  /* Raumauswahl: vorhandene Räume, der nächste Behandlungsraum oder eine eigene Bezeichnung (wird als Raum im Projekt angelegt) */
+  var onPick=null;
+  function roomNames(){ var l=allLocs(); if(window.lfApi) lfApi.rooms(pv.plan.project).forEach(function(k){ if(l.indexOf(k)<0) l.push(k) }); return l }
+  function pickRoom(title,done){
+    onPick=done; var l=roomNames(), max=0; l.forEach(function(k){ var t=/^Behandlung (\d+)$/.exec(k); if(t&&+t[1]>max) max=+t[1] });
+    var next="Behandlung "+(max+1);
+    sheet(title,'<div style="display:flex;gap:6px;margin-bottom:8px"><input id="rm8Name" maxlength="60" placeholder="Eigene Bezeichnung" aria-label="Eigene Bezeichnung" style="flex:1;min-width:0;min-height:48px"><button type="button" class="primary" data-own style="min-height:48px">Übernehmen</button></div>'
+      +'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px">'+l.map(function(k){ return '<button type="button" data-pick="'+esc(k)+'" style="min-height:48px">'+esc(k)+'</button>' }).join("")
+      +'<button type="button" data-pick="'+next+'" data-neu style="min-height:48px;border-style:dashed">+ '+next+'</button></div>');
+  }
+  function anlegen(n){ var pr=pv.plan.project; n=String(n||"").replace(/[.\\\/:*?"<>|#%]+/g,"-").trim().slice(0,60); if(!n) return "";
+    var hit=roomNames().filter(function(k){ return k.toLowerCase()===n.toLowerCase() })[0]; if(hit) return hit;
+    pjSet(pr,"rm",{id:pjId("rm"),n:n}); try{ renderChips() }catch(e){} return n }
+  function gewaehlt(n){ m.hidden=true; var f=onPick; onPick=null; if(f&&n) f(n) }
+
+  /* Fläche nachträglich ändern: verschieben (in der Fläche ziehen) und an den vier Ecken größer oder kleiner ziehen */
+  function editMode(room){
+    drawMode("");
+    var P=pv.plan, ar=areas(P.project).filter(function(a){ return a.p===P.id&&a.r===room })[0]; if(!ar) return;
+    var o=document.createElement("div"); o.id="pl8draw"; draw=o;
+    o.style.cssText="left:"+stage.offsetLeft+"px;top:"+stage.offsetTop+"px;width:"+stage.offsetWidth+"px;height:"+stage.offsetHeight+"px;cursor:default";
+    o.innerHTML='<div id="rm8ed">'+["nw","ne","sw","se"].map(function(k){ return '<b data-h="'+k+'" aria-label="Ecke ziehen"></b>' }).join("")+'</div><div id="rm8bar"><button type="button" data-ed="ab">Abbrechen</button><button type="button" class="primary" data-ed="ok">Fläche speichern</button></div>';
+    row.appendChild(o); [].forEach.call(layer.children,function(d){ if(d.firstChild&&d.firstChild.getAttribute("data-rm8")===room) d.style.visibility="hidden" }); $("pvHelp").textContent="„"+room+"“: In der Fläche ziehen zum Verschieben, an den Ecken zum Ändern der Größe.";
+    var box=o.firstChild, k={x0:ar.x,y0:ar.y,x1:ar.x+ar.w,y1:ar.y+ar.h}, g=null;
+    function zeig(){ box.style.left=(pv.tx+k.x0*P.w*pv.s)+"px"; box.style.top=(pv.ty+k.y0*P.h*pv.s)+"px"; box.style.width=((k.x1-k.x0)*P.w*pv.s)+"px"; box.style.height=((k.y1-k.y0)*P.h*pv.s)+"px" }
+    zeig();
+    function c(v){ return Math.max(0,Math.min(1,v)) }
+    box.addEventListener("pointerdown",function(e){ e.preventDefault(); box.setPointerCapture(e.pointerId); var q=plToPlan(e.clientX,e.clientY); g={h:e.target.getAttribute("data-h")||"",q:q,k:Object.assign({},k)} });
+    box.addEventListener("pointermove",function(e){ if(!g) return; var q=plToPlan(e.clientX,e.clientY), dx=q.x-g.q.x, dy=q.y-g.q.y, s=g.k;
+      if(!g.h){ var w=s.x1-s.x0, h=s.y1-s.y0; k.x0=Math.max(0,Math.min(1-w,s.x0+dx)); k.y0=Math.max(0,Math.min(1-h,s.y0+dy)); k.x1=k.x0+w; k.y1=k.y0+h }
+      else { if(g.h[1]==="w") k.x0=Math.min(c(s.x0+dx),s.x1-.02); else k.x1=Math.max(c(s.x1+dx),s.x0+.02); if(g.h[0]==="n") k.y0=Math.min(c(s.y0+dy),s.y1-.02); else k.y1=Math.max(c(s.y1+dy),s.y0+.02) }
+      zeig() });
+    box.addEventListener("pointerup",function(){ g=null }); box.addEventListener("pointercancel",function(){ g=null });
+    o.lastChild.addEventListener("click",function(e){ var b=e.target.closest("[data-ed]"); if(!b) return;
+      if(b.getAttribute("data-ed")==="ok"){ var pr=P.project, l=areas(pr), r4=function(v){ return Math.round(v*10000)/10000 }, alt={x:ar.x,y:ar.y,w:ar.w,h:ar.h};
+        l.forEach(function(a){ if(a.p===P.id&&a.r===room){ a.x=r4(k.x0); a.y=r4(k.y0); a.w=r4(k.x1-k.x0); a.h=r4(k.y1-k.y0); a.m=Date.now() } }); saveAreas(pr,l);
+        rueck("Fläche geändert",function(){ var z=areas(pr); z.forEach(function(a){ if(a.p===P.id&&a.r===room) Object.assign(a,alt,{m:Date.now()}) }); saveAreas(pr,z) }) }
+      drawMode(""); plModeUi(); rooms() });
+  }
+  function rueck(msg,fn){ if(window.jtUndo) jtUndo(msg,function(){ fn(); if(pv.plan) rooms() }); else toast(msg) }
+  function umbenennen(alt,neu){
+    var pr=pv.plan.project, id=pv.plan.id; if(neu===alt) return; var l=areas(pr);
+    if(l.some(function(a){ return a.p===id&&a.r===neu })){ toast("„"+neu+"“ hat auf diesem Plan schon eine Fläche."); return }
+    var a=l.filter(function(z){ return z.p===id&&z.r===alt })[0]; if(!a) return;
+    var rest=l.filter(function(z){ return z!==a }); rest.push({p:id,r:neu,x:a.x,y:a.y,w:a.w,h:a.h}); saveAreas(pr,rest); rooms();
+    rueck("Fläche heißt jetzt „"+neu+"“",function(){ var z=areas(pr).filter(function(q){ return !(q.p===id&&q.r===neu) }); z.push({p:id,r:alt,x:a.x,y:a.y,w:a.w,h:a.h}); saveAreas(pr,z) });
+  }
 
   function drawMode(room){
     if(draw){ draw.remove(); draw=null }
@@ -83,9 +136,8 @@
       var pr=pv.plan.project, l=areas(pr).filter(function(z){ return !(z.p===pv.plan.id&&z.r===room) }); l.push({p:pv.plan.id,r:room,x:x,y:y,w:Math.round(W*10000)/10000,h:Math.round(H*10000)/10000}); saveAreas(pr,l);
       drawMode(""); plModeUi(); rooms() });
   }
-  rb.addEventListener("click",function(){ if(draw){ drawMode(""); plModeUi(); return }
-    var l=allLocs(); if(window.lfApi) lfApi.rooms(pv.plan.project).forEach(function(k){ if(l.indexOf(k)<0) l.push(k) });
-    sheet("Welcher Raum?",'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px">'+l.map(function(k){ return '<button type="button" data-pick="'+esc(k)+'">'+esc(k)+'</button>' }).join("")+'</div>') });
+  rb.addEventListener("click",function(){ if(draw){ drawMode(""); plModeUi(); rooms(); return }
+    pickRoom("Welcher Raum?",drawMode) });
   $("pvBack").addEventListener("click",function(){ drawMode("") });
 
   /* ---------- Pins und Liste ---------- */
