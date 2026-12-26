@@ -94,7 +94,7 @@
       +D+'body #rail{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;margin:0!important;z-index:55!important;padding-bottom:env(safe-area-inset-bottom)!important;border-radius:0!important}'
       +D+'body{padding-bottom:76px!important}'
       +D+'body:has(#plansBtn[aria-current=page]) #rail>#navMore#navMore{background:transparent!important;box-shadow:none!important}'
-      +D+':is(#tasks,#plans,#notes,#floors,#sched,#doks,#protModal){bottom:calc(64px + env(safe-area-inset-bottom))!important}'
+      +D+':is(#tasks,#plans,#notes,#floors,#sched,#doks,#protModal,#planView){bottom:calc(64px + env(safe-area-inset-bottom))!important}'
       +D+'#v6more{top:auto!important;bottom:calc(70px + env(safe-area-inset-bottom))!important}'
       +D+'body #rail>#navStart{order:1}'+D+'body #rail>#navHome{order:2}'+D+'body #rail>#tasksBtn{order:3}'
       +'#rail button,#rail button *{font-size:11px!important;letter-spacing:0!important}'

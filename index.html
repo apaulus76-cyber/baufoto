@@ -527,7 +527,7 @@
   <div class="sheet" role="dialog" aria-modal="true" aria-label="Pin">
     <div class="field"><label for="pnName">Name des Pins (z. B. Behandlung 2, Wand Nord)</label><input type="text" id="pnName" maxlength="60" autocomplete="off"></div>
     <div class="field"><label for="pnLoc">Ort der Fotos (Ordner im Team)</label><select id="pnLoc" style="width:100%"></select></div>
-    <div class="row" style="margin-bottom:8px;gap:8px"><div class="field" style="flex:1;margin:0"><label for="pnDir">Blickrichtung</label><select id="pnDir" style="width:100%"><option value="">keine</option><option value="N">oben</option><option value="NO">oben rechts</option><option value="O">rechts</option><option value="SO">unten rechts</option><option value="S">unten</option><option value="SW">unten links</option><option value="W">links</option><option value="NW">oben links</option></select></div><div class="field" style="flex:1;margin:0"><label for="pnDue">Frist</label><input type="date" id="pnDue" style="width:100%"></div><div class="field" style="flex:1;margin:0"><label for="pnSt">Status</label><select id="pnSt" style="width:100%"><option value="offen">offen</option><option value="erledigt">erledigt</option></select></div></div>
+    <div class="row" style="margin-bottom:8px;gap:8px"><div class="field" style="flex:1;margin:0"><label for="pnDir">Blickrichtung</label><select id="pnDir" style="width:100%"><option value="">keine</option><option value="N">oben</option><option value="NO">oben rechts</option><option value="O">rechts</option><option value="SO">unten rechts</option><option value="S">unten</option><option value="SW">unten links</option><option value="W">links</option><option value="NW">oben links</option></select></div><div class="field" style="flex:1;margin:0"><label for="pnDue">Frist</label><input type="date" id="pnDue" style="width:100%"></div><div class="field" style="flex:1;margin:0"><label for="pnSt">Status</label><select id="pnSt" style="width:100%"><option value="offen">offen</option><option value="in Arbeit">in Arbeit</option><option value="erledigt">erledigt</option></select></div></div>
     <div class="row" style="margin-bottom:8px"><input type="text" id="pnNote" maxlength="300" placeholder="Kommentar für die nächsten Fotos (optional)" aria-label="Kommentar für die nächsten Fotos" autocomplete="off"><button id="pnDict" type="button" class="small" hidden>Diktieren</button></div>
     <div class="row" style="margin-bottom:10px">
       <label class="btnlbl primary" for="pnCam" style="flex:1">Foto aufnehmen</label>
@@ -911,5 +911,7 @@
 <script src="fotobuch.js"></script>
 <script src="liefer.js"></script>
 <script src="montage.js"></script>
+<script src="planliste.js"></script>
+<script src="woche.js"></script>
 </body>
 </html>
