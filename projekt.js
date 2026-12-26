@@ -70,6 +70,12 @@ function pjMerge(a,b){
   var o={stl:{l:st,m:Math.max(a.stl.m,b.stl.m)},ppl:{l:pp},chat:(b.chat.m>a.chat.m?b.chat:a.chat)};
   PJ_LISTS.forEach(function(k){ o[k]={l:tkMerge(a[k].l,b[k].l)} });
   o.lf=(b.lf.m>a.lf.m?b.lf:a.lf);
+  /* Termine je Raum (rd) und Raumflächen (pr) einzeln zusammenführen */
+  [["rd",function(x){return x.r}],["pr",function(x){return x.p+"|"+x.r}]].forEach(function(k){
+    var m={}, l=[].concat(a.lf[k[0]]||[],b.lf[k[0]]||[]); if(!l.length) return;
+    l.forEach(function(x){ if(!x||!x.r) return; var id=k[1](x); if(!m[id]||(+x.m||0)>(+m[id].m||0)) m[id]=x });
+    var c={}; Object.keys(o.lf).forEach(function(n){ c[n]=o.lf[n] }); c[k[0]]=Object.keys(m).sort().map(function(n){return m[n]}); o.lf=c;
+  });
   o.kd=(b.kd.m>a.kd.m?b.kd:a.kd);
   return o;
 }

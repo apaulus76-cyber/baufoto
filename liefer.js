@@ -6,8 +6,11 @@
   if(typeof pjGet!=="function"||typeof schGet!=="function") return;
   function lf(pr){ return pjGet(pr).lf||{} }
   /* Als Liste gespeichert, weil lange Raumnamen als Schlüssel gekürzt würden */
-  function rd(o){ var m={}; if(Array.isArray(o.rd)) o.rd.forEach(function(x){ if(x&&x.r) m[x.r]=x.d }); else if(o.rd) return o.rd; return m }
-  function save(pr,o){ var p=pjGet(pr); if(o.rd&&!Array.isArray(o.rd)) o.rd=Object.keys(o.rd).map(function(k){ return {r:k,d:o.rd[k]} }); o.m=Date.now(); p.lf=o; pjPut(pr,p) }
+  function rd(o){ var m={}; if(Array.isArray(o.rd)) o.rd.forEach(function(x){ if(x&&x.r&&x.d) m[x.r]=x.d }); else if(o.rd) return o.rd; return m }
+  function save(pr,o){ var p=pjGet(pr), now=Date.now();
+    /* Jeder Raum bekommt einen eigenen Zeitstempel (leeres Datum = entfernt), damit sich zwei Geräte nicht gegenseitig überschreiben */
+    if(o.rd&&!Array.isArray(o.rd)){ var nw=o.rd, old={}; [].concat((p.lf||{}).rd||[]).forEach(function(x){ if(x&&x.r) old[x.r]=x }); Object.keys(nw).forEach(function(k){ if(!old[k]||old[k].d!==nw[k]) old[k]={r:k,d:nw[k],m:now} }); Object.keys(old).forEach(function(k){ if(!nw[k]&&old[k].d) old[k]={r:k,d:"",m:now} }); o.rd=Object.keys(old).map(function(k){ return old[k] }) }
+    o.m=now; p.lf=o; pjPut(pr,p) }
   function date(pr,room){ var o=lf(pr); return (room&&rd(o)[room])||o.d||"" }
   /* Schreibt ein Datum aus dem Montageplan ins Anlieferblatt */
   function set(pr,room,d){ var o=lf(pr), r=rd(o); if(!o.d) o.d=d; if(d&&d!==o.d) r[room]=d; else delete r[room]; o.rd=r; save(pr,o) }
@@ -21,8 +24,11 @@
         if(sdStr(sdNext(sdNum(want),5))!==have){ conf.push({room:x.mr,sheet:want,plan:have}); return }
         x.src=1; ch=true; return }
       if(!want) return;
-      var n=sdNext(sdNum(want),5); if(sdStr(n)===have) return;
-      x.s=sdStr(n); x.m=Date.now(); ch=true;
+      var n=sdNext(sdNum(want),5), eff=sdStr(n);
+      if(eff===have){ if(x.src!==eff){ x.src=eff; ch=true } return }
+      /* Anlieferblatt seit dem letzten Abgleich unverändert: dann wurde der Termin in den Terminen verschoben */
+      if(x.src===eff){ x.src=have; ch=true; if(have===o.d) delete r[x.mr]; else r[x.mr]=have; chO=true; return }
+      x.s=eff; x.src=eff; x.m=Date.now(); ch=true;
       s.items.forEach(function(i){ if(!i.del&&i.mp==="m"&&i.mr===x.mr){ var off=+i.mo||0; i.s=sdStr(off>0?sdAdd(n,off,5):n); i.m=Date.now() } });
     });
     if(chO){ o.rd=r; save(pr,o) }

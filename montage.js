@@ -124,7 +124,7 @@
     var l=r.l||r.m, x=r.m&&r.m.it, off=x&&x.mo!=null?x.mo:0, days=x?(+x.d||1):2;
     open(name,fld("Liefertag",'<input type="date" id="moDate" value="'+sdStr(l.s)+'" style="width:100%">')+fld("Montage beginnt",sel("moOff",opts(OFF,off),off))+fld("Dauer (Arbeitstage)",sel("moDays",opts(DAYS,days),days))+fld("Kollege",'<input type="text" id="moWho" list="pjWho" maxlength="60" style="width:100%" value="'+esc2(x&&x.wv||"")+'">'),
       function(){ if(isNaN(sdNum($("moDate").value))) return "Bitte den Liefertag wählen."; var s=schGet(S.project); saveRoom(s,name,$("moDate").value,+$("moOff").value,+$("moDays").value,$("moWho").value.trim()); if(window.lfApi) lfApi.set(S.project,name,sdStr(sdNext(sdNum($("moDate").value),5))); commit(s); var eff=sdNext(sdNum($("moDate").value),5); if(eff!==sdNum($("moDate").value)) toast("Kein Arbeitstag, verschoben auf "+sdLong(eff)+".") },
-      function(){ var s=schGet(S.project); s.items.forEach(function(i){ if((i.mp==="l"||i.mp==="m")&&i.mr===name){ i.del=true; i.m=Date.now() } }); commit(s) });
+      function(){ var s=schGet(S.project); s.items.forEach(function(i){ if((i.mp==="l"||i.mp==="m")&&i.mr===name){ i.del=true; i.m=Date.now() } }); if(window.lfApi) lfApi.set(S.project,name,""); commit(s) });
   }
   function trade(id){
     var D=data(), g=D.gw.filter(function(x){ return x.it.id===id })[0];

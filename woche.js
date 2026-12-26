@@ -17,7 +17,7 @@
     var t=sdToday(), dow=(new Date(isoToday()+"T12:00:00").getDay()+6)%7, a=t-dow, b=a+13, team=who==="team";
     var ev=[], gw=[], mg=[];
     s3api.projects().forEach(function(pr){
-      var s=schGet(pr), live=schLive(s); if(live.length){
+      if(window.lfApi) try{ lfApi.sync(pr) }catch(e){} var s=schGet(pr), live=schLive(s); if(live.length){
         var C=schCompute(s,t,schTaskMap(pr)), crew={}; live.forEach(function(x){ if(x.mp==="m") crew[x.mr]=x.wv||"" });
         live.forEach(function(x){ var r=C.res[x.id]; if(!r) return;
           if(x.mp==="g"){ if(r.prog<100&&r.s<=b) gw.push({pr:pr,t:x.g,s:r.s,e:r.e,late:r.e<t}); return }

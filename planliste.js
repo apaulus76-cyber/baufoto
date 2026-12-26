@@ -38,8 +38,12 @@
   document.head.appendChild(css);
 
   /* ---------- Räume (im Projekt gespeichert, damit sie mit dem Team abgeglichen werden) ---------- */
-  function areas(pr){ var l=(pjGet(pr).lf||{}).pr; return Array.isArray(l)?l:[] }
-  function saveAreas(pr,l){ var p=pjGet(pr), o=p.lf||{}; o.pr=l; o.m=Date.now(); p.lf=o; pjPut(pr,p) }
+  function areas(pr){ var l=(pjGet(pr).lf||{}).pr; return Array.isArray(l)?l.filter(function(a){ return !a.del }):[] }
+  function saveAreas(pr,l){ var p=pjGet(pr), o=p.lf||{}, now=Date.now(), id=function(a){ return a.p+"|"+a.r }, old={};
+    [].concat(o.pr||[]).forEach(function(a){ old[id(a)]=a });
+    l.forEach(function(a){ if(!a.m) a.m=now; old[id(a)]=a });
+    var keep={}; l.forEach(function(a){ keep[id(a)]=1 }); Object.keys(old).forEach(function(k){ if(!keep[k]&&!old[k].del){ old[k]={p:old[k].p,r:old[k].r,del:1,m:now} } });
+    o.pr=Object.keys(old).map(function(k){ return old[k] }); o.m=Date.now(); p.lf=o; pjPut(pr,p) }
   function roomState(pr,room){
     var s=schGet(pr), t=sdToday(), l=null, m=null; schLive(s).forEach(function(x){ if(x.mr===room){ if(x.mp==="l") l=x; if(x.mp==="m") m=x } });
     if(m&&+m.pr>=100) return {k:"montiert",c:"#2E7D32",m:m};

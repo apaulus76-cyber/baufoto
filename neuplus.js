@@ -133,7 +133,7 @@
 
   /* ---------- Anlieferblatt ---------- */
   var LF=[["kd","k","Kunde / Praxis"],["kd","s","Straße"],["kd","o","PLZ und Ort"],["lf","d","Liefertermin","date"],["lf","zf","Zeitfenster"],["lf","c","Ansprechpartner vor Ort (Name, Telefon)"],["lf","p","Zufahrt / Parken"],["lf","et","Etage"],["lf","a","Aufzug (Maße, Tragkraft)"],["lf","th","Treppenhaus"],["lf","tm","Schmalste Tür (Breite × Höhe)"],["lf","l","Lager vor Ort"],["lf","nt","Sonstiges","area"]];
-  function sheetRows(pr){ var p=pjGet(pr); return LF.map(function(f){ var x=(p[f[0]]||{})[f[1]]||""; return [f[2],f[3]==="date"&&x?x.split("-").reverse().join("."):x] }).concat([].concat((p.lf||{}).rd||[]).map(function(r){ return ["Liefertermin "+r.r,r.d.split("-").reverse().join(".")] })) }
+  function sheetRows(pr){ var p=pjGet(pr); return LF.map(function(f){ var x=(p[f[0]]||{})[f[1]]||""; return [f[2],f[3]==="date"&&x?x.split("-").reverse().join("."):x] }).concat([].concat((p.lf||{}).rd||[]).filter(function(r){return r.d}).map(function(r){ return ["Liefertermin "+r.r,r.d.split("-").reverse().join(".")] })) }
   function sheetText(pr){ return "Anlieferblatt "+pr+"\n\n"+sheetRows(pr).map(function(r){ return r[0]+": "+(r[1]||"–") }).join("\n") }
   function sheet(pr){
     var p=pjGet(pr), miss=sheetRows(pr).filter(function(r){ return !r[1] }).length;
